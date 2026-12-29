@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+@theme {
+  --color-vanta-black: #080808;
+  --color-vanta-charcoal: #111111;
+  --color-vanta-bone: #F2F0EB;
+  --color-vanta-stone: #B6B0A7;
+  --color-vanta-concrete: #898989;
+  --color-vanta-ink-muted: #595651;
+  --color-vanta-ash: #1A1A1A;
+  --color-vanta-hairline-dark: rgba(242, 240, 235, 0.14);
+  --color-vanta-hairline-light: rgba(17, 17, 17, 0.14);
+
+  --font-display: "Barlow Condensed", sans-serif;
+  --font-sans: "DM Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+}
+
+@layer base {
+  html {
+    background-color: #080808;
+    color: #F2F0EB;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    overflow-x: clip;
+  }
+
+  button,
+  a {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 1.5px solid currentColor;
+    outline-offset: 3px;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle photographic film grain texture for campaign surfaces */
+.editorial-grain {
+  background-image: radial-gradient(rgba(242, 240, 235, 0.045) 0.5px, transparent 0.5px);
+  background-size: 4px 4px;
+}
+
+/* Minimal scrollbar refinement for dark horizontal rails and drawers */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

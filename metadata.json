@@ -1,0 +1,6 @@
+{
+  "name": "VANTA",
+  "description": "VANTA — Contemporary minimalist streetwear and editorial fashion label. Wear your identity.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
