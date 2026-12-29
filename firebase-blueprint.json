@@ -1,0 +1,348 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private customer profile record isolated per authenticated Firebase user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Customer full name.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Customer email address.",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional customer mobile number.",
+          "maxLength": 24
+        },
+        "defaultAddressId": {
+          "type": "string",
+          "description": "Optional reference to the customer's default saved address document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["uid", "fullName", "email", "createdAt", "updatedAt"]
+    },
+    "CustomerAddress": {
+      "title": "CustomerAddress",
+      "description": "Saved delivery address belonging strictly to an authenticated customer.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Address document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owning customer Firebase UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "description": "Optional short label such as Home or Studio.",
+          "maxLength": 40
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Recipient full name.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "description": "Recipient phone number.",
+          "minLength": 10,
+          "maxLength": 24
+        },
+        "line1": {
+          "type": "string",
+          "description": "Primary street address line.",
+          "minLength": 5,
+          "maxLength": 200
+        },
+        "line2": {
+          "type": "string",
+          "description": "Optional apartment, suite, or landmark.",
+          "maxLength": 200
+        },
+        "city": {
+          "type": "string",
+          "description": "City name.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "state": {
+          "type": "string",
+          "description": "State or union territory.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "postalCode": {
+          "type": "string",
+          "description": "Postal or PIN code.",
+          "minLength": 4,
+          "maxLength": 12
+        },
+        "country": {
+          "type": "string",
+          "description": "Country name.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "isDefault": {
+          "type": "boolean",
+          "description": "Whether this is the customer's default shipping address."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "fullName",
+        "phone",
+        "line1",
+        "city",
+        "state",
+        "postalCode",
+        "country",
+        "isDefault",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WishlistEntry": {
+      "title": "WishlistEntry",
+      "description": "Saved catalog product entry for an authenticated customer.",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "description": "Catalog product ID matching the document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owning customer Firebase UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "colorId": {
+          "type": "string",
+          "description": "Optional preferred colorway ID.",
+          "maxLength": 64
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when saved."
+        }
+      },
+      "required": ["productId", "userId", "addedAt"]
+    },
+    "CustomerOrder": {
+      "title": "CustomerOrder",
+      "description": "Preview order record stored strictly under the owning customer.",
+      "type": "object",
+      "properties": {
+        "orderRef": {
+          "type": "string",
+          "description": "Unique order reference matching the document ID.",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owning customer Firebase UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdDateDisplay": {
+          "type": "string",
+          "description": "Formatted order date string for display.",
+          "maxLength": 40
+        },
+        "itemsCount": {
+          "type": "number",
+          "description": "Total number of garment units ordered."
+        },
+        "subtotalInr": {
+          "type": "number",
+          "description": "Order subtotal in INR."
+        },
+        "shippingInr": {
+          "type": "number",
+          "description": "Shipping amount in INR."
+        },
+        "discountInr": {
+          "type": "number",
+          "description": "Discount amount in INR."
+        },
+        "totalInr": {
+          "type": "number",
+          "description": "Order total in INR."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "placed",
+            "confirmed",
+            "processing",
+            "shipped",
+            "out-for-delivery",
+            "delivered",
+            "cancelled"
+          ],
+          "description": "Fulfillment lifecycle status."
+        },
+        "deliveryMethod": {
+          "type": "string",
+          "enum": ["standard", "express"],
+          "description": "Chosen delivery tier."
+        },
+        "deliveryLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "deliveryEstimate": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["upi", "card", "cod"],
+          "description": "Chosen preview payment method."
+        },
+        "paymentLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "paymentStatusLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "shippingAddress": {
+          "type": "object",
+          "description": "Snapshot of recipient shipping address."
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded snapshot of purchased line items (max 20)."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "trackingCarrier": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "trackingNumber": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "orderRef",
+        "userId",
+        "createdDateDisplay",
+        "itemsCount",
+        "subtotalInr",
+        "shippingInr",
+        "discountInr",
+        "totalInr",
+        "status",
+        "deliveryMethod",
+        "deliveryLabel",
+        "deliveryEstimate",
+        "paymentMethod",
+        "paymentLabel",
+        "paymentStatusLabel",
+        "customerName",
+        "email",
+        "phone",
+        "shippingAddress",
+        "items",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profile isolated strictly to the owning authenticated user."
+    },
+    "/users/{userId}/addresses/{addressId}": {
+      "schema": { "$ref": "#/entities/CustomerAddress" },
+      "description": "Saved delivery addresses owned by the customer."
+    },
+    "/users/{userId}/wishlist/{productId}": {
+      "schema": { "$ref": "#/entities/WishlistEntry" },
+      "description": "Saved wishlist items owned by the customer."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/CustomerOrder" },
+      "description": "Order records owned strictly by the customer."
+    }
+  }
+}

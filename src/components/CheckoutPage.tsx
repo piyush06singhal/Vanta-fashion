@@ -1,4 +1,4 @@
-import { FormEvent, useRef, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -8,7 +8,14 @@ import {
   Info,
   Lock,
 } from 'lucide-react';
-import { BagItem, CheckoutDraft, PreviewOrder, Product } from '../types';
+import {
+  BagItem,
+  CheckoutDraft,
+  CustomerAddress,
+  PreviewOrder,
+  Product,
+  UserProfile,
+} from '../types';
 import { formatInr } from '../data/catalog';
 import {
   CheckoutFieldErrors,
@@ -27,10 +34,12 @@ interface CheckoutPageProps {
   items: BagItem[];
   products: Product[];
   draft: CheckoutDraft;
+  profile?: UserProfile | null;
+  savedAddresses?: CustomerAddress[];
   onChangeDraft: (next: CheckoutDraft) => void;
   onBackToBag: () => void;
   onContinueShopping: () => void;
-  onCompleteOrder: (order: PreviewOrder) => void;
+  onCompleteOrder: (order: PreviewOrder) => Promise<void>;
 }
 
 const INPUT_BASE =
@@ -48,6 +57,8 @@ export function CheckoutPage({
   items,
   products,
   draft,
+  profile,
+  savedAddresses = [],
   onChangeDraft,
   onBackToBag,
   onContinueShopping,
@@ -58,6 +69,44 @@ export function CheckoutPage({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
   const submittingRef = useRef(false);
+  const prefilledRef = useRef(false);
+
+  useEffect(() => {
+    if (prefilledRef.current) return;
+    if (!profile && savedAddresses.length === 0) return;
+
+    const defaultAddr =
+      savedAddresses.find((a) => a.isDefault) ?? savedAddresses[0] ?? null;
+    const nextDraft: CheckoutDraft = { ...draft };
+    let changed = false;
+
+    if (!nextDraft.fullName && (defaultAddr?.fullName || profile?.fullName)) {
+      nextDraft.fullName = defaultAddr?.fullName || profile?.fullName || '';
+      changed = true;
+    }
+    if (!nextDraft.email && profile?.email) {
+      nextDraft.email = profile.email;
+      changed = true;
+    }
+    if (!nextDraft.phone && (defaultAddr?.phone || profile?.phone)) {
+      nextDraft.phone = defaultAddr?.phone || profile?.phone || '';
+      changed = true;
+    }
+    if (!nextDraft.line1 && defaultAddr) {
+      nextDraft.line1 = defaultAddr.line1;
+      nextDraft.line2 = defaultAddr.line2 ?? '';
+      nextDraft.city = defaultAddr.city;
+      nextDraft.state = defaultAddr.state;
+      nextDraft.postalCode = defaultAddr.postalCode;
+      nextDraft.country = defaultAddr.country || 'India';
+      changed = true;
+    }
+
+    prefilledRef.current = true;
+    if (changed) {
+      onChangeDraft(nextDraft);
+    }
+  }, [profile, savedAddresses, draft, onChangeDraft]);
 
   const summary = computeBagSummary(items, products, draft.deliveryMethod);
   const selectedPayment =
@@ -129,11 +178,20 @@ export function CheckoutPage({
       notes: draft.notes.trim() || undefined,
     };
 
-    window.setTimeout(() => {
-      onCompleteOrder(order);
-      submittingRef.current = false;
-      setIsSubmitting(false);
-    }, 320);
+    void (async () => {
+      try {
+        await onCompleteOrder(order);
+      } catch (err) {
+        setFormErrorMessage(
+          err instanceof Error
+            ? err.message
+            : 'Unable to record your order right now. Your shopping bag has been preserved.'
+        );
+      } finally {
+        submittingRef.current = false;
+        setIsSubmitting(false);
+      }
+    })();
   };
 
   return (
@@ -376,6 +434,54 @@ export function CheckoutPage({
                   <legend className="pr-4 font-mono-tabular text-[11px] font-medium uppercase tracking-[0.2em] text-[#111111]">
                     02 — Delivery Address
                   </legend>
+
+                  {savedAddresses.length > 0 && (
+                    <div className="mt-5">
+                      <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-[#595651]">
+                        Use a Saved Address
+                      </p>
+                      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {savedAddresses.map((addr) => {
+                          const matches =
+                            draft.line1 === addr.line1 &&
+                            draft.postalCode === addr.postalCode;
+                          return (
+                            <button
+                              key={addr.id}
+                              type="button"
+                              onClick={() => {
+                                onChangeDraft({
+                                  ...draft,
+                                  fullName: addr.fullName,
+                                  phone: addr.phone,
+                                  line1: addr.line1,
+                                  line2: addr.line2 ?? '',
+                                  city: addr.city,
+                                  state: addr.state,
+                                  postalCode: addr.postalCode,
+                                  country: addr.country || 'India',
+                                });
+                                setErrors({});
+                              }}
+                              className={`border p-3.5 text-left text-xs transition-colors ${
+                                matches
+                                  ? 'border-[#111111] bg-[#EAE6DE]'
+                                  : 'border-[#111111]/18 hover:border-[#111111]/45'
+                              }`}
+                            >
+                              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#595651]">
+                                {addr.label || 'Saved'} {addr.isDefault ? '· Default' : ''}
+                              </p>
+                              <p className="mt-1 font-medium text-[#111111]">{addr.fullName}</p>
+                              <p className="truncate text-[#3B3935]">
+                                {addr.line1}, {addr.city} {addr.postalCode}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
                     <div className="sm:col-span-2">

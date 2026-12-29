@@ -12,7 +12,9 @@ interface HeaderProps {
     | 'campaign'
     | 'bag'
     | 'checkout'
-    | 'order-confirmation';
+    | 'order-confirmation'
+    | 'account'
+    | 'auth';
   bagCount: number;
   wishlistCount: number;
   activeSegment: AudienceSegment;
@@ -91,6 +93,7 @@ export function Header({
   const isMenActive = currentView === 'collection' && activeSegment === 'men';
   const isWomenActive = currentView === 'collection' && activeSegment === 'women';
   const isLookbookActive = currentView === 'campaigns' || currentView === 'campaign';
+  const isAccountActive = currentView === 'account' || currentView === 'auth';
 
   return (
     <>
@@ -213,7 +216,9 @@ export function Header({
             <button
               type="button"
               onClick={onOpenAccount}
-              className="hidden items-center gap-2 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[#F2F0EB]/85 whitespace-nowrap shrink-0 transition-colors hover:text-[#F2F0EB] md:flex"
+              className={`hidden items-center gap-2 py-1 text-[11px] font-medium uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-colors md:flex ${
+                isAccountActive ? 'text-[#F2F0EB] underline underline-offset-4' : 'text-[#F2F0EB]/85 hover:text-[#F2F0EB]'
+              }`}
               aria-label="Account and saved pieces"
             >
               <User className="h-3.5 w-3.5 stroke-[1.6]" />
@@ -334,7 +339,9 @@ export function Header({
                   className="flex h-12 items-center justify-center gap-2 border border-[#F2F0EB]/25 text-xs uppercase tracking-[0.18em] text-[#F2F0EB]"
                 >
                   <User className="h-3.5 w-3.5" />
-                  <span>Account</span>
+                  <span>
+                    Account{wishlistCount > 0 ? ` (${wishlistCount})` : ''}
+                  </span>
                 </button>
               </div>
               <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.18em] text-[#B6B0A7]">

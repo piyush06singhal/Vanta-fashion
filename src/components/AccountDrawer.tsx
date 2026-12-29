@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Trash2, X } from 'lucide-react';
 import { PreviewOrder, Product } from '../types';
@@ -11,7 +11,11 @@ interface AccountDrawerProps {
   products: Product[];
   orders: PreviewOrder[];
   memberName: string | null;
-  onSetMemberName: (name: string | null) => void;
+  memberEmail?: string | null;
+  isAuthenticated: boolean;
+  onSignOut: () => void;
+  onOpenAuth: (mode: 'login' | 'register') => void;
+  onOpenAccountPage: (section?: 'overview' | 'orders' | 'wishlist') => void;
   onClose: () => void;
   onRemoveWishlist: (productId: string) => void;
   onOpenProduct: (product: Product) => void;
@@ -25,14 +29,17 @@ export function AccountDrawer({
   products,
   orders,
   memberName,
-  onSetMemberName,
+  memberEmail,
+  isAuthenticated,
+  onSignOut,
+  onOpenAuth,
+  onOpenAccountPage,
   onClose,
   onRemoveWishlist,
   onOpenProduct,
   onOpenOrder,
   initialTab = 'wishlist',
 }: AccountDrawerProps) {
-  const [nameInput, setNameInput] = useState('');
   const [tab, setTab] = useState<'wishlist' | 'orders'>(initialTab);
 
   useEffect(() => {
@@ -51,14 +58,6 @@ export function AccountDrawer({
   }, [open, onClose]);
 
   const savedProducts = products.filter((p) => wishlistIds.includes(p.id));
-
-  const handleSignIn = (e: FormEvent) => {
-    e.preventDefault();
-    const cleaned = nameInput.trim();
-    if (!cleaned) return;
-    onSetMemberName(cleaned);
-    setNameInput('');
-  };
 
   return (
     <AnimatePresence>
@@ -102,47 +101,67 @@ export function AccountDrawer({
               </button>
             </div>
 
-            {/* Member preview sign-in strip */}
+            {/* Authenticated Member / Sign-In Strip */}
             <div className="border-b border-[#111111]/14 bg-[#EAE6DE] px-6 py-5">
-              {memberName ? (
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#111111]">
-                      Welcome back, {memberName}
-                    </p>
-                    <p className="mt-1 text-xs text-[#595651]">
-                      Local studio preview session · Region: India (INR)
-                    </p>
+              {isAuthenticated ? (
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#111111]">
+                        {memberName || 'VANTA Client'}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#595651]">
+                        {memberEmail || 'Signed in · India (INR)'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onSignOut}
+                      className="text-[11px] uppercase tracking-[0.16em] text-[#595651] underline underline-offset-4 hover:text-[#111111]"
+                    >
+                      Sign Out
+                    </button>
                   </div>
                   <button
                     type="button"
-                    onClick={() => onSetMemberName(null)}
-                    className="text-[11px] uppercase tracking-[0.16em] text-[#595651] underline underline-offset-4 hover:text-[#111111]"
+                    onClick={() => {
+                      onClose();
+                      onOpenAccountPage('overview');
+                    }}
+                    className="inline-flex h-10 w-full items-center justify-center gap-2 bg-[#111111] text-[10px] font-semibold uppercase tracking-[0.18em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A]"
                   >
-                    Sign Out
+                    <span>Open Account Dashboard</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
               ) : (
-                <form onSubmit={handleSignIn} className="space-y-3">
+                <div className="space-y-3">
                   <p className="text-[11px] uppercase tracking-[0.16em] text-[#595651]">
-                    Personalize your local preview session
+                    Sign in to sync addresses, wishlist & orders
                   </p>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={nameInput}
-                      onChange={(e) => setNameInput(e.target.value)}
-                      placeholder="Your name"
-                      className="flex-1 border-b border-[#111111]/35 bg-transparent py-2 text-sm text-[#111111] placeholder-[#595651]/70 outline-none focus:border-[#111111]"
-                    />
+                  <div className="grid grid-cols-2 gap-2.5">
                     <button
-                      type="submit"
-                      className="bg-[#111111] px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A]"
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenAuth('login');
+                      }}
+                      className="h-10 bg-[#111111] text-[10px] font-semibold uppercase tracking-[0.18em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A]"
                     >
-                      Save
+                      Sign In
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenAuth('register');
+                      }}
+                      className="h-10 border border-[#111111]/30 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
+                    >
+                      Register
                     </button>
                   </div>
-                </form>
+                </div>
               )}
             </div>
 

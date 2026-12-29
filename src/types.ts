@@ -105,12 +105,52 @@ export interface PreviewOrderItem {
   filterClass?: string;
 }
 
+export type OrderStatus =
+  | 'placed'
+  | 'confirmed'
+  | 'processing'
+  | 'shipped'
+  | 'out-for-delivery'
+  | 'delivered'
+  | 'cancelled';
+
+export interface UserProfile {
+  uid: string;
+  fullName: string;
+  email: string;
+  phone?: string;
+  defaultAddressId?: string;
+}
+
+export interface CustomerAddress {
+  id: string;
+  userId: string;
+  label?: string;
+  fullName: string;
+  phone: string;
+  line1: string;
+  line2?: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  isDefault: boolean;
+}
+
+export interface WishlistEntry {
+  productId: string;
+  userId: string;
+  colorId?: string;
+}
+
 export interface PreviewOrder {
   orderRef: string;
+  userId?: string;
   createdAt: string;
   itemsCount: number;
   totalInr: number;
   status?: string;
+  orderStatus?: OrderStatus;
   subtotalInr?: number;
   shippingInr?: number;
   discountInr?: number;
@@ -133,4 +173,6 @@ export interface PreviewOrder {
   };
   items?: PreviewOrderItem[];
   notes?: string;
+  trackingCarrier?: string;
+  trackingNumber?: string;
 }

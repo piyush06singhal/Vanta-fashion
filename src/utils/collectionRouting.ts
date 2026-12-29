@@ -169,6 +169,9 @@ export function filterAndSortProducts(
   }
 }
 
+export type AccountSection = 'overview' | 'profile' | 'orders' | 'order-detail' | 'addresses' | 'wishlist';
+export type AuthMode = 'login' | 'register' | 'forgot-password';
+
 export interface ParsedRoute {
   view:
     | 'home'
@@ -178,13 +181,17 @@ export interface ParsedRoute {
     | 'campaign'
     | 'bag'
     | 'checkout'
-    | 'order-confirmation';
+    | 'order-confirmation'
+    | 'account'
+    | 'auth';
   filters: CollectionFilterState;
   section?: string;
   productId?: string;
   colorId?: string;
   campaignSlug?: string;
   orderRef?: string;
+  accountSection?: AccountSection;
+  authMode?: AuthMode;
 }
 
 export function buildProductHash(productId: string, colorId?: string): string {
@@ -211,6 +218,19 @@ export function buildOrderConfirmationHash(orderRef?: string): string {
   return `#order/${encodeURIComponent(orderRef)}`;
 }
 
+export function buildAccountHash(section: AccountSection = 'overview', orderRef?: string): string {
+  if (section === 'overview') return '#account';
+  if (section === 'order-detail' && orderRef) {
+    return `#account/orders/${encodeURIComponent(orderRef)}`;
+  }
+  if (section === 'order-detail') return '#account/orders';
+  return `#account/${section}`;
+}
+
+export function buildAuthHash(mode: AuthMode = 'login'): string {
+  return `#${mode}`;
+}
+
 export function parseHashRoute(hash: string): ParsedRoute {
   const cleaned = hash.replace(/^#\/?/, '').trim();
   if (!cleaned) {
@@ -220,6 +240,45 @@ export function parseHashRoute(hash: string): ParsedRoute {
   const [rawPath, rawQuery = ''] = cleaned.split('?');
   const path = rawPath.toLowerCase().replace(/\/+$/, '');
   const params = new URLSearchParams(rawQuery);
+
+  if (path === 'login' || path === 'register' || path === 'forgot-password') {
+    return {
+      view: 'auth',
+      authMode: path,
+      filters: { ...DEFAULT_COLLECTION_FILTERS },
+    };
+  }
+
+  if (path === 'account') {
+    return {
+      view: 'account',
+      accountSection: 'overview',
+      filters: { ...DEFAULT_COLLECTION_FILTERS },
+    };
+  }
+
+  if (path.startsWith('account/orders/')) {
+    const rawRef = rawPath.slice('account/orders/'.length).replace(/\/+$/, '');
+    return {
+      view: 'account',
+      accountSection: 'order-detail',
+      orderRef: decodeURIComponent(rawRef) || undefined,
+      filters: { ...DEFAULT_COLLECTION_FILTERS },
+    };
+  }
+
+  if (path === 'account/profile') {
+    return { view: 'account', accountSection: 'profile', filters: { ...DEFAULT_COLLECTION_FILTERS } };
+  }
+  if (path === 'account/orders') {
+    return { view: 'account', accountSection: 'orders', filters: { ...DEFAULT_COLLECTION_FILTERS } };
+  }
+  if (path === 'account/addresses') {
+    return { view: 'account', accountSection: 'addresses', filters: { ...DEFAULT_COLLECTION_FILTERS } };
+  }
+  if (path === 'account/wishlist') {
+    return { view: 'account', accountSection: 'wishlist', filters: { ...DEFAULT_COLLECTION_FILTERS } };
+  }
 
   if (path === 'bag') {
     return {

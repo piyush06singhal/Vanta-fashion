@@ -13,8 +13,12 @@ import {
   ProductCategory,
 } from './types';
 import {
+  AccountSection,
+  AuthMode,
   CollectionFilterState,
   DEFAULT_COLLECTION_FILTERS,
+  buildAccountHash,
+  buildAuthHash,
   buildBagHash,
   buildCampaignHash,
   buildCheckoutHash,
@@ -24,6 +28,8 @@ import {
   parseHashRoute,
 } from './utils/collectionRouting';
 import { DEFAULT_CHECKOUT_DRAFT } from './utils/commerce';
+import { updateDocumentMeta } from './utils/seo';
+import { useAuth } from './contexts/AuthContext';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { FeaturedCollection } from './components/FeaturedCollection';
@@ -39,6 +45,8 @@ import { CampaignDetailPage } from './components/CampaignDetailPage';
 import { BagPage } from './components/BagPage';
 import { CheckoutPage } from './components/CheckoutPage';
 import { OrderConfirmationPage } from './components/OrderConfirmationPage';
+import { AccountPage } from './components/AccountPage';
+import { AuthPage } from './components/AuthPage';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { ShoppingBagDrawer } from './components/ShoppingBagDrawer';
 import { SearchOverlay } from './components/SearchOverlay';
@@ -50,7 +58,6 @@ const STORAGE_KEYS = {
   wishlist: 'vanta_wishlist_v1',
   orders: 'vanta_orders_v1',
   newsletter: 'vanta_newsletter_v1',
-  member: 'vanta_member_v1',
   checkoutDraft: 'vanta_checkout_draft_v1',
 };
 
@@ -62,7 +69,9 @@ type AppView =
   | 'campaign'
   | 'bag'
   | 'checkout'
-  | 'order-confirmation';
+  | 'order-confirmation'
+  | 'account'
+  | 'auth';
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -74,23 +83,23 @@ function loadJson<T>(key: string, fallback: T): T {
 }
 
 export default function App() {
+  const {
+    authReady,
+    user,
+    profile,
+    addresses,
+    wishlistEntries,
+    orders: cloudOrders,
+    isVerified,
+    signOutUser,
+    syncAddWishlist,
+    syncRemoveWishlist,
+    persistOrder,
+  } = useAuth();
+
   const initialRoute = parseHashRoute(typeof window !== 'undefined' ? window.location.hash : '');
 
-  const [currentView, setCurrentView] = useState<AppView>(() => {
-    if (
-      initialRoute.view === 'product' &&
-      !PRODUCTS.some((p) => p.id === initialRoute.productId)
-    ) {
-      return 'collection';
-    }
-    if (
-      initialRoute.view === 'campaign' &&
-      !CAMPAIGNS.some((c) => c.slug === initialRoute.campaignSlug)
-    ) {
-      return 'campaigns';
-    }
-    return initialRoute.view;
-  });
+  const [currentView, setCurrentView] = useState<AppView>(() => initialRoute.view);
   const [collectionFilters, setCollectionFilters] = useState<CollectionFilterState>(
     initialRoute.filters
   );
@@ -108,15 +117,26 @@ export default function App() {
       : null
   );
   const [activeOrderRef, setActiveOrderRef] = useState<string | undefined>(
-    initialRoute.view === 'order-confirmation' ? initialRoute.orderRef : undefined
+    initialRoute.view === 'order-confirmation' || initialRoute.accountSection === 'order-detail'
+      ? initialRoute.orderRef
+      : undefined
+  );
+  const [activeAccountSection, setActiveAccountSection] = useState<AccountSection>(
+    initialRoute.accountSection ?? 'overview'
+  );
+  const [activeAuthMode, setActiveAuthMode] = useState<AuthMode>(
+    initialRoute.authMode ?? 'login'
+  );
+  const [pendingAccountTarget, setPendingAccountTarget] = useState<AccountSection | null>(
+    initialRoute.view === 'account' ? (initialRoute.accountSection ?? 'overview') : null
   );
   const [homeSegment, setHomeSegment] = useState<AudienceSegment>('all');
 
   const [bag, setBag] = useState<BagItem[]>(() => loadJson<BagItem[]>(STORAGE_KEYS.bag, []));
-  const [wishlistIds, setWishlistIds] = useState<string[]>(() =>
+  const [localWishlistIds, setLocalWishlistIds] = useState<string[]>(() =>
     loadJson<string[]>(STORAGE_KEYS.wishlist, [])
   );
-  const [orders, setOrders] = useState<PreviewOrder[]>(() =>
+  const [localOrders, setLocalOrders] = useState<PreviewOrder[]>(() =>
     loadJson<PreviewOrder[]>(STORAGE_KEYS.orders, [])
   );
   const [checkoutDraft, setCheckoutDraft] = useState<CheckoutDraft>(() => ({
@@ -125,9 +145,6 @@ export default function App() {
   }));
   const [subscribedEmail, setSubscribedEmail] = useState<string | null>(() =>
     loadJson<string | null>(STORAGE_KEYS.newsletter, null)
-  );
-  const [memberName, setMemberName] = useState<string | null>(() =>
-    loadJson<string | null>(STORAGE_KEYS.member, null)
   );
 
   const [selectedQuickView, setSelectedQuickView] = useState<{
@@ -145,7 +162,16 @@ export default function App() {
   const [infoNotice, setInfoNotice] = useState<{ title: string; body: string } | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Persist user state to localStorage
+  // Single unified wishlist & orders source of truth
+  const wishlistIds = user && isVerified
+    ? wishlistEntries.map((e) => e.productId)
+    : localWishlistIds;
+  const wishlistColorPrefs: Record<string, string | undefined> = user && isVerified
+    ? Object.fromEntries(wishlistEntries.map((e) => [e.productId, e.colorId]))
+    : {};
+  const orders = user && isVerified ? cloudOrders : localOrders;
+
+  // Persist guest local state
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEYS.bag, JSON.stringify(bag));
@@ -156,19 +182,19 @@ export default function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEYS.wishlist, JSON.stringify(wishlistIds));
+      window.localStorage.setItem(STORAGE_KEYS.wishlist, JSON.stringify(localWishlistIds));
     } catch {
       // ignore
     }
-  }, [wishlistIds]);
+  }, [localWishlistIds]);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(orders));
+      window.localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(localOrders));
     } catch {
       // ignore
     }
-  }, [orders]);
+  }, [localOrders]);
 
   useEffect(() => {
     try {
@@ -177,14 +203,6 @@ export default function App() {
       // ignore
     }
   }, [subscribedEmail]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.member, JSON.stringify(memberName));
-    } catch {
-      // ignore
-    }
-  }, [memberName]);
 
   useEffect(() => {
     try {
@@ -200,14 +218,8 @@ export default function App() {
       const parsed = parseHashRoute(window.location.hash);
 
       if (parsed.view === 'campaign' && parsed.campaignSlug) {
-        const exists = CAMPAIGNS.some((c) => c.slug === parsed.campaignSlug);
-        if (exists) {
-          setCurrentView('campaign');
-          setActiveCampaignSlug(parsed.campaignSlug);
-          window.scrollTo({ top: 0, behavior: 'auto' });
-          return;
-        }
-        setCurrentView('campaigns');
+        setCurrentView('campaign');
+        setActiveCampaignSlug(parsed.campaignSlug);
         window.scrollTo({ top: 0, behavior: 'auto' });
         return;
       }
@@ -219,15 +231,27 @@ export default function App() {
       }
 
       if (parsed.view === 'product' && parsed.productId) {
-        const exists = PRODUCTS.some((p) => p.id === parsed.productId);
-        if (exists) {
-          setCurrentView('product');
-          setActiveProductRoute({ productId: parsed.productId, colorId: parsed.colorId });
-          window.scrollTo({ top: 0, behavior: 'auto' });
-          return;
+        setCurrentView('product');
+        setActiveProductRoute({ productId: parsed.productId, colorId: parsed.colorId });
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        return;
+      }
+
+      if (parsed.view === 'auth') {
+        setCurrentView('auth');
+        setActiveAuthMode(parsed.authMode ?? 'login');
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        return;
+      }
+
+      if (parsed.view === 'account') {
+        const nextSection = parsed.accountSection ?? 'overview';
+        setCurrentView('account');
+        setActiveAccountSection(nextSection);
+        if (nextSection === 'order-detail') {
+          setActiveOrderRef(parsed.orderRef);
         }
-        setCurrentView('collection');
-        setCollectionFilters({ ...DEFAULT_COLLECTION_FILTERS });
+        window.scrollTo({ top: 0, behavior: 'auto' });
         return;
       }
 
@@ -381,6 +405,32 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
+  const navigateToAccount = useCallback((section: AccountSection = 'overview', orderRef?: string) => {
+    const hash = buildAccountHash(section, orderRef);
+    setAccountOpen(false);
+    setActiveAccountSection(section);
+    if (section === 'order-detail') {
+      setActiveOrderRef(orderRef);
+    }
+    setPendingAccountTarget(section);
+    setCurrentView('account');
+    if (window.location.hash !== hash) {
+      window.history.pushState(null, '', hash);
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const navigateToAuth = useCallback((mode: AuthMode = 'login') => {
+    const hash = buildAuthHash(mode);
+    setAccountOpen(false);
+    setActiveAuthMode(mode);
+    setCurrentView('auth');
+    if (window.location.hash !== hash) {
+      window.history.pushState(null, '', hash);
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
   const openCollectionBySegment = useCallback(
     (segment: AudienceSegment = 'all', category: 'all' | ProductCategory = 'all') => {
       navigateToCollection({
@@ -430,16 +480,42 @@ export default function App() {
 
   const handleToggleWishlist = (productId: string) => {
     const product = PRODUCTS.find((p) => p.id === productId);
-    setWishlistIds((prev) => {
-      const exists = prev.includes(productId);
-      if (product) {
-        showToast(exists ? `Removed ${product.name}` : `Saved ${product.name}`);
+    const exists = wishlistIds.includes(productId);
+
+    if (user && isVerified) {
+      if (exists) {
+        void syncRemoveWishlist(productId)
+          .then(() => {
+            if (product) showToast(`Removed ${product.name}`);
+          })
+          .catch(() => showToast('Unable to update wishlist'));
+      } else {
+        void syncAddWishlist(productId, product?.colors[0]?.id)
+          .then(() => {
+            if (product) showToast(`Saved ${product.name}`);
+          })
+          .catch(() => showToast('Unable to update wishlist'));
       }
-      return exists ? prev.filter((id) => id !== productId) : [...prev, productId];
+      return;
+    }
+
+    setLocalWishlistIds((prev) => {
+      const has = prev.includes(productId);
+      if (product) {
+        showToast(has ? `Removed ${product.name}` : `Saved ${product.name}`);
+      }
+      return has ? prev.filter((id) => id !== productId) : [...prev, productId];
     });
   };
 
   const handleAddToBag = (product: Product, colorId: string, size: GarmentSize) => {
+    const validColor = product.colors.some((c) => c.id === colorId);
+    const validSize = product.sizes.includes(size);
+    if (!validColor || !validSize) {
+      showToast('Selected variant is unavailable');
+      return;
+    }
+
     const key = `${product.id}__${colorId}__${size}`;
     setBag((prev) => {
       const existing = prev.find((item) => item.key === key);
@@ -478,15 +554,35 @@ export default function App() {
   };
 
   const handleMoveToWishlist = (item: BagItem, product: Product) => {
-    setWishlistIds((prev) =>
+    if (user && isVerified) {
+      void syncAddWishlist(product.id, item.colorId)
+        .then(() => {
+          setBag((prev) => prev.filter((entry) => entry.key !== item.key));
+          showToast(`Moved ${product.name} to wishlist`);
+        })
+        .catch(() => {
+          showToast('Unable to move item to wishlist');
+        });
+      return;
+    }
+
+    setLocalWishlistIds((prev) =>
       prev.includes(product.id) ? prev : [...prev, product.id]
     );
     setBag((prev) => prev.filter((entry) => entry.key !== item.key));
     showToast(`Moved ${product.name} to wishlist`);
   };
 
-  const handleCompleteCheckoutOrder = (order: PreviewOrder) => {
-    setOrders((prev) => {
+  const handleCompleteCheckoutOrder = async (order: PreviewOrder): Promise<void> => {
+    if (user && isVerified) {
+      const saved = await persistOrder(order);
+      setBag([]);
+      showToast(`Order ${saved.orderRef} saved to your account`);
+      navigateToOrderConfirmation(saved.orderRef);
+      return;
+    }
+
+    setLocalOrders((prev) => {
       const next = [order, ...prev];
       try {
         window.localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(next));
@@ -514,12 +610,130 @@ export default function App() {
     : null;
 
   const activeCampaign = activeCampaignSlug
-    ? CAMPAIGNS.find((c) => c.slug === activeCampaignSlug) ?? CAMPAIGNS[0]
+    ? CAMPAIGNS.find((c) => c.slug === activeCampaignSlug) ?? null
     : null;
 
   const activeOrder = activeOrderRef
     ? orders.find((o) => o.orderRef.toLowerCase() === activeOrderRef.toLowerCase()) ?? null
     : orders[0] ?? null;
+
+  // Dynamic document metadata and Product JSON-LD
+  useEffect(() => {
+    switch (currentView) {
+      case 'collection': {
+        const segmentLabel =
+          collectionFilters.segment === 'men'
+            ? 'Men'
+            : collectionFilters.segment === 'women'
+              ? 'Women'
+              : 'All Collections';
+        updateDocumentMeta({
+          title: `${segmentLabel} — VANTA`,
+          description: `Explore VANTA ${segmentLabel.toLowerCase()} — minimalist heavyweight streetwear, oversized silhouettes, and limited seasonal garments.`,
+        });
+        break;
+      }
+      case 'product': {
+        if (activeProduct) {
+          updateDocumentMeta({
+            title: `${activeProduct.name} — VANTA`,
+            description: activeProduct.description,
+            product: activeProduct,
+          });
+        } else {
+          updateDocumentMeta({
+            title: 'Garment Not Found — VANTA',
+            description: 'The requested VANTA garment could not be found in the current archive.',
+          });
+        }
+        break;
+      }
+      case 'campaigns': {
+        updateDocumentMeta({
+          title: 'Campaigns & Lookbook — VANTA',
+          description: 'Explore seasonal VANTA visual campaigns, lookbook plates, and editorial garment studies.',
+        });
+        break;
+      }
+      case 'campaign': {
+        if (activeCampaign) {
+          updateDocumentMeta({
+            title: `${activeCampaign.title} — VANTA Campaign`,
+            description: activeCampaign.summary,
+          });
+        } else {
+          updateDocumentMeta({
+            title: 'Campaign Not Found — VANTA',
+            description: 'The requested VANTA campaign could not be found in the archive.',
+          });
+        }
+        break;
+      }
+      case 'bag': {
+        updateDocumentMeta({
+          title: 'Shopping Bag — VANTA',
+          description: 'Review your selected VANTA garments before checkout.',
+        });
+        break;
+      }
+      case 'checkout': {
+        updateDocumentMeta({
+          title: 'Checkout — VANTA',
+          description: 'Complete shipping details and record your VANTA order.',
+        });
+        break;
+      }
+      case 'order-confirmation': {
+        updateDocumentMeta({
+          title: activeOrderRef ? `Order ${activeOrderRef} — VANTA` : 'Order Summary — VANTA',
+          description: 'Review your VANTA demonstration order confirmation and dispatch summary.',
+        });
+        break;
+      }
+      case 'account': {
+        const labels: Record<AccountSection, string> = {
+          overview: 'Account',
+          profile: 'Profile',
+          orders: 'Orders',
+          'order-detail': 'Order Detail',
+          addresses: 'Addresses',
+          wishlist: 'Saved Pieces',
+        };
+        updateDocumentMeta({
+          title: `${labels[activeAccountSection]} — VANTA`,
+          description: 'Manage your VANTA profile, saved addresses, wishlist, and order history.',
+        });
+        break;
+      }
+      case 'auth': {
+        const authLabels: Record<AuthMode, string> = {
+          login: 'Sign In',
+          register: 'Create Account',
+          'forgot-password': 'Reset Password',
+        };
+        updateDocumentMeta({
+          title: `${authLabels[activeAuthMode]} — VANTA`,
+          description: 'Access your private VANTA client account, saved pieces, and order history.',
+        });
+        break;
+      }
+      default: {
+        updateDocumentMeta({
+          title: 'VANTA — Wear Your Identity',
+          description:
+            'Contemporary minimalist streetwear. Heavyweight fabrics, oversized silhouettes, and limited seasonal drops.',
+        });
+      }
+    }
+  }, [
+    currentView,
+    collectionFilters.segment,
+    activeProduct,
+    activeCampaign,
+    activeOrderRef,
+    activeAccountSection,
+    activeAuthMode,
+  ]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -539,7 +753,46 @@ export default function App() {
         />
 
         <main>
-          {currentView === 'bag' ? (
+          {currentView === 'auth' ? (
+            <AuthPage
+              mode={activeAuthMode}
+              onChangeMode={navigateToAuth}
+              onAuthenticated={() =>
+                navigateToAccount(pendingAccountTarget ?? 'overview')
+              }
+              onReturnHome={handleReturnHome}
+            />
+          ) : currentView === 'account' ? (
+            !authReady ? (
+              <div className="flex min-h-[70vh] items-center justify-center bg-[#F2F0EB] text-xs uppercase tracking-[0.2em] text-[#595651]">
+                Checking session…
+              </div>
+            ) : !user ? (
+              <AuthPage
+                mode={activeAuthMode}
+                onChangeMode={setActiveAuthMode}
+                notice="Sign in or create an account to access your private VANTA dashboard, saved addresses, and order history."
+                onAuthenticated={() =>
+                  navigateToAccount(activeAccountSection ?? 'overview', activeOrderRef)
+                }
+                onReturnHome={handleReturnHome}
+              />
+            ) : (
+              <AccountPage
+                section={activeAccountSection}
+                orderRef={activeOrderRef}
+                products={PRODUCTS}
+                wishlistIds={wishlistIds}
+                wishlistColorPrefs={wishlistColorPrefs}
+                onNavigateSection={navigateToAccount}
+                onRemoveWishlist={handleToggleWishlist}
+                onOpenProduct={navigateToProduct}
+                onAddToBag={handleAddToBag}
+                onContinueShopping={() => openCollectionBySegment('all', 'all')}
+                onSignedOut={handleReturnHome}
+              />
+            )
+          ) : currentView === 'bag' ? (
             <BagPage
               items={bag}
               products={PRODUCTS}
@@ -556,6 +809,8 @@ export default function App() {
               items={bag}
               products={PRODUCTS}
               draft={checkoutDraft}
+              profile={user ? profile : null}
+              savedAddresses={user ? addresses : []}
               onChangeDraft={setCheckoutDraft}
               onBackToBag={navigateToBag}
               onContinueShopping={() => openCollectionBySegment('all', 'all')}
@@ -566,7 +821,9 @@ export default function App() {
               order={activeOrder}
               orderRef={activeOrderRef}
               onContinueShopping={() => openCollectionBySegment('all', 'all')}
-              onOpenAccountOrders={() => openAccountWithTab('orders')}
+              onOpenAccountOrders={() =>
+                user ? navigateToAccount('orders') : openAccountWithTab('orders')
+              }
             />
           ) : currentView === 'campaign' && activeCampaign ? (
             <CampaignDetailPage
@@ -580,6 +837,36 @@ export default function App() {
               onOpenProduct={(product) => navigateToProduct(product)}
               onQuickViewProduct={(product) => setSelectedQuickView({ product })}
             />
+          ) : currentView === 'campaign' ? (
+            <section className="flex min-h-[70vh] items-center justify-center bg-[#F2F0EB] px-6 py-24 text-[#111111]">
+              <div className="w-full max-w-md border border-[#111111]/15 p-10 text-center">
+                <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#595651]">
+                  Archive Notice
+                </p>
+                <h1 className="mt-4 font-display text-4xl font-bold uppercase leading-none">
+                  Campaign Not Found
+                </h1>
+                <p className="mt-4 text-sm leading-relaxed text-[#3B3935]">
+                  The requested campaign edition is unavailable or the archive link may be outdated.
+                </p>
+                <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={navigateToCampaignArchive}
+                    className="h-11 flex-1 bg-[#111111] text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A]"
+                  >
+                    View Campaigns
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleReturnHome}
+                    className="h-11 flex-1 border border-[#111111]/25 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
+                  >
+                    Return Home
+                  </button>
+                </div>
+              </div>
+            </section>
           ) : currentView === 'campaigns' ? (
             <CampaignPage
               campaigns={CAMPAIGNS}
@@ -604,6 +891,36 @@ export default function App() {
               }
               onGoBack={handleProductBack}
             />
+          ) : currentView === 'product' ? (
+            <section className="flex min-h-[70vh] items-center justify-center bg-[#F2F0EB] px-6 py-24 text-[#111111]">
+              <div className="w-full max-w-md border border-[#111111]/15 p-10 text-center">
+                <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#595651]">
+                  Catalog Notice
+                </p>
+                <h1 className="mt-4 font-display text-4xl font-bold uppercase leading-none">
+                  Product Not Found
+                </h1>
+                <p className="mt-4 text-sm leading-relaxed text-[#3B3935]">
+                  This garment is no longer listed in the active catalog or the link could not be resolved.
+                </p>
+                <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={() => openCollectionBySegment('all', 'all')}
+                    className="h-11 flex-1 bg-[#111111] text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A]"
+                  >
+                    Browse Collection
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleReturnHome}
+                    className="h-11 flex-1 border border-[#111111]/25 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
+                  >
+                    Return Home
+                  </button>
+                </div>
+              </div>
+            </section>
           ) : currentView === 'collection' ? (
             <CollectionPage
               products={PRODUCTS}
@@ -715,12 +1032,23 @@ export default function App() {
           wishlistIds={wishlistIds}
           products={PRODUCTS}
           orders={orders}
-          memberName={memberName}
-          onSetMemberName={setMemberName}
+          memberName={profile?.fullName ?? user?.displayName ?? null}
+          memberEmail={profile?.email ?? user?.email ?? null}
+          isAuthenticated={Boolean(user)}
+          onSignOut={() => {
+            void signOutUser().then(() => {
+              showToast('Signed out');
+              setAccountOpen(false);
+            });
+          }}
+          onOpenAuth={(mode) => navigateToAuth(mode)}
+          onOpenAccountPage={(section) => navigateToAccount(section ?? 'overview')}
           onClose={() => setAccountOpen(false)}
           onRemoveWishlist={handleToggleWishlist}
           onOpenProduct={(product) => navigateToProduct(product)}
-          onOpenOrder={(ref) => navigateToOrderConfirmation(ref)}
+          onOpenOrder={(ref) =>
+            user ? navigateToAccount('order-detail', ref) : navigateToOrderConfirmation(ref)
+          }
           initialTab={accountInitialTab}
         />
 

@@ -144,7 +144,7 @@ export function Footer({
                     onClick={() =>
                       onShowInfoNotice(
                         'Shipping Across India',
-                        'Complimentary express air shipping on all orders above ₹10,000. Standard dispatch completes within 48 hours from Mumbai.'
+                        'Complimentary standard shipping on orders above ₹10,000 (₹450 below threshold). Priority air dispatch is available for ₹750 across metro pin codes.'
                       )
                     }
                     className="transition-colors hover:text-[#B6B0A7]"
@@ -246,7 +246,7 @@ export function Footer({
             <span aria-hidden="true" className="text-[#898989]">
               ·
             </span>
-            <span>Free Express Over ₹10,000</span>
+            <span>Free Standard Shipping Over ₹10,000</span>
           </div>
         </div>
       </div>
