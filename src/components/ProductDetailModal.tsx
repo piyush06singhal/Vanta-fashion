@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronDown, Heart, Ruler, X } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronDown, Heart, Ruler, X } from 'lucide-react';
 import { GarmentSize, Product } from '../types';
 import { formatInr } from '../data/catalog';
 import { EditorialImage } from './EditorialImage';
@@ -12,6 +12,7 @@ interface ProductDetailModalProps {
   onClose: () => void;
   onToggleWishlist: (productId: string) => void;
   onAddToBag: (product: Product, colorId: string, size: GarmentSize) => void;
+  onOpenFullPage?: (product: Product, colorId: string) => void;
 }
 
 export function ProductDetailModal({
@@ -21,6 +22,7 @@ export function ProductDetailModal({
   onClose,
   onToggleWishlist,
   onAddToBag,
+  onOpenFullPage,
 }: ProductDetailModalProps) {
   const [selectedColorId, setSelectedColorId] = useState<string>('');
   const [selectedSize, setSelectedSize] = useState<GarmentSize>('M');
@@ -276,6 +278,17 @@ export function ProductDetailModal({
                   <Heart className={`h-4 w-4 stroke-[1.6] ${isSaved ? 'fill-current' : ''}`} />
                 </button>
               </div>
+
+              {onOpenFullPage && (
+                <button
+                  type="button"
+                  onClick={() => onOpenFullPage(product, activeColor.id)}
+                  className="mt-4 inline-flex w-fit items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.18em] text-[#111111] underline underline-offset-4 transition-opacity hover:opacity-65"
+                >
+                  <span>Open Full Editorial Page</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </button>
+              )}
 
               {/* Specifications Accordions */}
               <div className="mt-8 divide-y divide-[#111111]/15 border-t border-b border-[#111111]/15">

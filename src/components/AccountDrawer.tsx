@@ -15,6 +15,8 @@ interface AccountDrawerProps {
   onClose: () => void;
   onRemoveWishlist: (productId: string) => void;
   onOpenProduct: (product: Product) => void;
+  onOpenOrder?: (orderRef: string) => void;
+  initialTab?: 'wishlist' | 'orders';
 }
 
 export function AccountDrawer({
@@ -27,9 +29,17 @@ export function AccountDrawer({
   onClose,
   onRemoveWishlist,
   onOpenProduct,
+  onOpenOrder,
+  initialTab = 'wishlist',
 }: AccountDrawerProps) {
   const [nameInput, setNameInput] = useState('');
-  const [tab, setTab] = useState<'wishlist' | 'orders'>('wishlist');
+  const [tab, setTab] = useState<'wishlist' | 'orders'>(initialTab);
+
+  useEffect(() => {
+    if (open && initialTab) {
+      setTab(initialTab);
+    }
+  }, [open, initialTab]);
 
   useEffect(() => {
     if (!open) return;
@@ -240,17 +250,31 @@ export function AccountDrawer({
                           {order.orderRef}
                         </span>
                         <span className="text-[10px] uppercase tracking-[0.16em] text-[#595651]">
-                          Preview Saved
+                          {order.paymentStatusLabel ? 'Demo · Unpaid' : 'Preview Saved'}
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-xs text-[#595651]">
                         <span>
-                          {order.createdAt} · {order.itemsCount} {order.itemsCount === 1 ? 'piece' : 'pieces'}
+                          {order.createdAt} · {order.itemsCount}{' '}
+                          {order.itemsCount === 1 ? 'piece' : 'pieces'}
                         </span>
                         <span className="font-mono-tabular font-medium text-[#111111]">
                           {formatInr(order.totalInr)}
                         </span>
                       </div>
+                      {onOpenOrder && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onOpenOrder(order.orderRef);
+                          }}
+                          className="mt-1 inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.16em] text-[#111111] underline underline-offset-4 hover:opacity-65"
+                        >
+                          <span>View Confirmation</span>
+                          <ArrowRight className="h-3 w-3" />
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>

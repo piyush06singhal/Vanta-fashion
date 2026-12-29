@@ -1,0 +1,401 @@
+import { AudienceSegment, Product, ProductCategory } from '../types';
+
+export type FitFilter = 'oversized' | 'relaxed' | 'regular';
+export type GsmFilter = 'lightweight' | 'midweight' | 'heavyweight';
+export type ColorFamilyFilter = 'obsidian' | 'warm-bone' | 'charcoal' | 'stone' | 'concrete';
+export type SortOption = 'featured' | 'newest' | 'price-asc' | 'price-desc';
+
+export interface CollectionFilterState {
+  segment: AudienceSegment;
+  category: 'all' | ProductCategory;
+  fits: FitFilter[];
+  gsms: GsmFilter[];
+  colors: ColorFamilyFilter[];
+  minPrice: number | null;
+  maxPrice: number | null;
+  sort: SortOption;
+}
+
+export const DEFAULT_COLLECTION_FILTERS: CollectionFilterState = {
+  segment: 'all',
+  category: 'all',
+  fits: [],
+  gsms: [],
+  colors: [],
+  minPrice: null,
+  maxPrice: null,
+  sort: 'featured',
+};
+
+export const CATEGORY_SLUG_MAP: Record<string, ProductCategory> = {
+  outerwear: 'outerwear',
+  hoodies: 'hoodies',
+  'essential-tees': 'tees',
+  tees: 'tees',
+  trousers: 'trousers',
+};
+
+export const CATEGORY_TO_SLUG: Record<ProductCategory, string> = {
+  outerwear: 'outerwear',
+  hoodies: 'hoodies',
+  tees: 'essential-tees',
+  trousers: 'trousers',
+};
+
+export const COLOR_FAMILY_OPTIONS: { value: ColorFamilyFilter; label: string; hex: string }[] = [
+  { value: 'obsidian', label: 'Obsidian', hex: '#101010' },
+  { value: 'warm-bone', label: 'Warm Bone', hex: '#E5DFD5' },
+  { value: 'charcoal', label: 'Charcoal', hex: '#343638' },
+  { value: 'stone', label: 'Stone', hex: '#9E988F' },
+  { value: 'concrete', label: 'Concrete', hex: '#71706D' },
+];
+
+export const FIT_OPTIONS: { value: FitFilter; label: string }[] = [
+  { value: 'oversized', label: 'Oversized' },
+  { value: 'relaxed', label: 'Relaxed' },
+  { value: 'regular', label: 'Regular' },
+];
+
+export const GSM_OPTIONS: { value: GsmFilter; label: string; range: string }[] = [
+  { value: 'lightweight', label: 'Lightweight', range: '< 300 GSM' },
+  { value: 'midweight', label: 'Midweight', range: '300–400 GSM' },
+  { value: 'heavyweight', label: 'Heavyweight', range: '> 400 GSM' },
+];
+
+export const SORT_OPTIONS: { value: SortOption; label: string }[] = [
+  { value: 'featured', label: 'Featured' },
+  { value: 'newest', label: 'Newest' },
+  { value: 'price-asc', label: 'Price: Low to High' },
+  { value: 'price-desc', label: 'Price: High to Low' },
+];
+
+export function parseGsmValue(gsm: string): number {
+  const match = gsm.match(/\d+/);
+  return match ? Number(match[0]) : 0;
+}
+
+export function getGsmTier(product: Product): GsmFilter {
+  const val = parseGsmValue(product.gsm);
+  if (val < 300) return 'lightweight';
+  if (val <= 400) return 'midweight';
+  return 'heavyweight';
+}
+
+export function getFitTags(product: Product): FitFilter[] {
+  const text = `${product.fit} ${product.subtitle}`.toLowerCase();
+  const tags: FitFilter[] = [];
+  if (
+    text.includes('oversized') ||
+    text.includes('boxy') ||
+    text.includes('sweeping') ||
+    text.includes('cocoon')
+  ) {
+    tags.push('oversized');
+  }
+  if (text.includes('relaxed') || text.includes('wide leg') || text.includes('ultra-wide')) {
+    tags.push('relaxed');
+  }
+  if (tags.length === 0 || text.includes('cropped') && text.includes('straight')) {
+    tags.push('regular');
+  }
+  return Array.from(new Set(tags));
+}
+
+export function getColorFamily(colorName: string): ColorFamilyFilter {
+  const n = colorName.toLowerCase();
+  if (n.includes('bone')) return 'warm-bone';
+  if (n.includes('stone')) return 'stone';
+  if (n.includes('concrete')) return 'concrete';
+  if (n.includes('charcoal') || n.includes('slate') || n.includes('graphite') || n.includes('ash')) {
+    return 'charcoal';
+  }
+  return 'obsidian';
+}
+
+export function filterAndSortProducts(
+  products: Product[],
+  filters: CollectionFilterState
+): Product[] {
+  const filtered = products.filter((product) => {
+    if (filters.segment !== 'all' && !product.segment.includes(filters.segment)) {
+      return false;
+    }
+    if (filters.category !== 'all' && product.category !== filters.category) {
+      return false;
+    }
+    if (filters.fits.length > 0) {
+      const productFits = getFitTags(product);
+      if (!filters.fits.some((f) => productFits.includes(f))) {
+        return false;
+      }
+    }
+    if (filters.gsms.length > 0) {
+      const tier = getGsmTier(product);
+      if (!filters.gsms.includes(tier)) {
+        return false;
+      }
+    }
+    if (filters.colors.length > 0) {
+      const productFamilies = product.colors.map((c) => getColorFamily(c.name));
+      if (!filters.colors.some((cf) => productFamilies.includes(cf))) {
+        return false;
+      }
+    }
+    if (filters.minPrice !== null && product.priceInr < filters.minPrice) {
+      return false;
+    }
+    if (filters.maxPrice !== null && product.priceInr > filters.maxPrice) {
+      return false;
+    }
+    return true;
+  });
+
+  switch (filters.sort) {
+    case 'price-asc':
+      return [...filtered].sort((a, b) => a.priceInr - b.priceInr);
+    case 'price-desc':
+      return [...filtered].sort((a, b) => b.priceInr - a.priceInr);
+    case 'newest':
+      return [...filtered].sort((a, b) => {
+        if (a.isNewArrival !== b.isNewArrival) return a.isNewArrival ? -1 : 1;
+        return Number(b.index) - Number(a.index);
+      });
+    case 'featured':
+    default:
+      return [...filtered].sort((a, b) => {
+        if (a.isFeatured !== b.isFeatured) return a.isFeatured ? -1 : 1;
+        return Number(a.index) - Number(b.index);
+      });
+  }
+}
+
+export interface ParsedRoute {
+  view:
+    | 'home'
+    | 'collection'
+    | 'product'
+    | 'campaigns'
+    | 'campaign'
+    | 'bag'
+    | 'checkout'
+    | 'order-confirmation';
+  filters: CollectionFilterState;
+  section?: string;
+  productId?: string;
+  colorId?: string;
+  campaignSlug?: string;
+  orderRef?: string;
+}
+
+export function buildProductHash(productId: string, colorId?: string): string {
+  const base = `#product/${encodeURIComponent(productId)}`;
+  if (!colorId) return base;
+  return `${base}?color=${encodeURIComponent(colorId)}`;
+}
+
+export function buildCampaignHash(slug?: string): string {
+  if (!slug) return '#lookbook';
+  return `#campaign/${encodeURIComponent(slug)}`;
+}
+
+export function buildBagHash(): string {
+  return '#bag';
+}
+
+export function buildCheckoutHash(): string {
+  return '#checkout';
+}
+
+export function buildOrderConfirmationHash(orderRef?: string): string {
+  if (!orderRef) return '#order-confirmation';
+  return `#order/${encodeURIComponent(orderRef)}`;
+}
+
+export function parseHashRoute(hash: string): ParsedRoute {
+  const cleaned = hash.replace(/^#\/?/, '').trim();
+  if (!cleaned) {
+    return { view: 'home', filters: { ...DEFAULT_COLLECTION_FILTERS } };
+  }
+
+  const [rawPath, rawQuery = ''] = cleaned.split('?');
+  const path = rawPath.toLowerCase().replace(/\/+$/, '');
+  const params = new URLSearchParams(rawQuery);
+
+  if (path === 'bag') {
+    return {
+      view: 'bag',
+      filters: { ...DEFAULT_COLLECTION_FILTERS },
+    };
+  }
+
+  if (path === 'checkout') {
+    return {
+      view: 'checkout',
+      filters: { ...DEFAULT_COLLECTION_FILTERS },
+    };
+  }
+
+  if (path === 'order-confirmation') {
+    return {
+      view: 'order-confirmation',
+      filters: { ...DEFAULT_COLLECTION_FILTERS },
+      orderRef: params.get('ref') ?? undefined,
+    };
+  }
+
+  if (path.startsWith('order/')) {
+    const rawRef = rawPath.slice('order/'.length).replace(/\/+$/, '');
+    const orderRef = decodeURIComponent(rawRef);
+    return {
+      view: 'order-confirmation',
+      filters: { ...DEFAULT_COLLECTION_FILTERS },
+      orderRef: orderRef || undefined,
+    };
+  }
+
+  if (path === 'lookbook' || path === 'campaigns') {
+    return {
+      view: 'campaigns',
+      filters: { ...DEFAULT_COLLECTION_FILTERS },
+    };
+  }
+
+  if (path.startsWith('campaign/')) {
+    const rawSlug = rawPath.slice('campaign/'.length).replace(/\/+$/, '');
+    const campaignSlug = decodeURIComponent(rawSlug).toLowerCase();
+    if (campaignSlug) {
+      return {
+        view: 'campaign',
+        filters: { ...DEFAULT_COLLECTION_FILTERS },
+        campaignSlug,
+      };
+    }
+  }
+
+  if (path.startsWith('product/')) {
+    const rawId = rawPath.slice('product/'.length).replace(/\/+$/, '');
+    const productId = decodeURIComponent(rawId);
+    const colorId = params.get('color') ?? undefined;
+    if (productId) {
+      return {
+        view: 'product',
+        filters: { ...DEFAULT_COLLECTION_FILTERS },
+        productId,
+        colorId,
+      };
+    }
+  }
+
+  const isCollectionRoute =
+    path === 'collections' ||
+    path === 'men' ||
+    path === 'women' ||
+    path === 'unisex' ||
+    path.startsWith('collection/');
+
+  if (!isCollectionRoute) {
+    return {
+      view: 'home',
+      filters: { ...DEFAULT_COLLECTION_FILTERS },
+      section: path,
+    };
+  }
+
+  let segment: AudienceSegment = 'all';
+  let category: 'all' | ProductCategory = 'all';
+
+  if (path === 'men' || path === 'women' || path === 'unisex') {
+    segment = path;
+  } else if (path.startsWith('collection/')) {
+    const slug = path.replace('collection/', '');
+    if (CATEGORY_SLUG_MAP[slug]) {
+      category = CATEGORY_SLUG_MAP[slug];
+    }
+  }
+
+  const querySeg = params.get('segment') as AudienceSegment | null;
+  if (querySeg && ['all', 'men', 'women', 'unisex'].includes(querySeg)) {
+    segment = querySeg;
+  }
+
+  const queryCat = params.get('category');
+  if (queryCat && CATEGORY_SLUG_MAP[queryCat]) {
+    category = CATEGORY_SLUG_MAP[queryCat];
+  }
+
+  const fits = (params.get('fit') ?? '')
+    .split(',')
+    .filter((v): v is FitFilter => ['oversized', 'relaxed', 'regular'].includes(v));
+
+  const gsms = (params.get('gsm') ?? '')
+    .split(',')
+    .filter((v): v is GsmFilter => ['lightweight', 'midweight', 'heavyweight'].includes(v));
+
+  const colors = (params.get('color') ?? '')
+    .split(',')
+    .filter((v): v is ColorFamilyFilter =>
+      ['obsidian', 'warm-bone', 'charcoal', 'stone', 'concrete'].includes(v)
+    );
+
+  const minRaw = params.get('min');
+  const maxRaw = params.get('max');
+  const minPrice = minRaw && !Number.isNaN(Number(minRaw)) ? Number(minRaw) : null;
+  const maxPrice = maxRaw && !Number.isNaN(Number(maxRaw)) ? Number(maxRaw) : null;
+
+  const sortRaw = params.get('sort') as SortOption | null;
+  const sort: SortOption =
+    sortRaw && ['featured', 'newest', 'price-asc', 'price-desc'].includes(sortRaw)
+      ? sortRaw
+      : 'featured';
+
+  return {
+    view: 'collection',
+    filters: {
+      segment,
+      category,
+      fits,
+      gsms,
+      colors,
+      minPrice,
+      maxPrice,
+      sort,
+    },
+  };
+}
+
+export function buildCollectionHash(filters: CollectionFilterState): string {
+  let base = '#collections';
+  const params = new URLSearchParams();
+
+  if (filters.category !== 'all') {
+    base = `#collection/${CATEGORY_TO_SLUG[filters.category]}`;
+    if (filters.segment !== 'all') {
+      params.set('segment', filters.segment);
+    }
+  } else if (filters.segment === 'men' || filters.segment === 'women') {
+    base = `#${filters.segment}`;
+  } else if (filters.segment === 'unisex') {
+    params.set('segment', 'unisex');
+  }
+
+  if (filters.fits.length > 0) params.set('fit', filters.fits.join(','));
+  if (filters.gsms.length > 0) params.set('gsm', filters.gsms.join(','));
+  if (filters.colors.length > 0) params.set('color', filters.colors.join(','));
+  if (filters.minPrice !== null) params.set('min', String(filters.minPrice));
+  if (filters.maxPrice !== null) params.set('max', String(filters.maxPrice));
+  if (filters.sort !== 'featured') params.set('sort', filters.sort);
+
+  const qs = params.toString();
+  return qs ? `${base}?${qs}` : base;
+}
+
+export function countActiveFilters(filters: CollectionFilterState): number {
+  let count = 0;
+  if (filters.segment !== 'all') count += 1;
+  if (filters.category !== 'all') count += 1;
+  count += filters.fits.length;
+  count += filters.gsms.length;
+  count += filters.colors.length;
+  if (filters.minPrice !== null || filters.maxPrice !== null) count += 1;
+  return count;
+}

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Check, Minus, Plus, Trash2, X } from 'lucide-react';
-import { BagItem, PreviewOrder, Product } from '../types';
+import { ArrowRight, Minus, Plus, Trash2, X } from 'lucide-react';
+import { BagItem, Product } from '../types';
 import { formatInr } from '../data/catalog';
+import { computeBagSummary } from '../utils/commerce';
 import { EditorialImage } from './EditorialImage';
 
 interface ShoppingBagDrawerProps {
@@ -12,11 +13,11 @@ interface ShoppingBagDrawerProps {
   onClose: () => void;
   onUpdateQty: (key: string, delta: number) => void;
   onRemoveItem: (key: string) => void;
-  onClearAndConfirmOrder: (order: PreviewOrder) => void;
+  onOpenBagPage: () => void;
+  onOpenCheckout: () => void;
+  onOpenProduct: (product: Product, colorId?: string) => void;
   onBrowseArchive: () => void;
 }
-
-const FREE_SHIPPING_THRESHOLD = 10000;
 
 export function ShoppingBagDrawer({
   open,
@@ -25,11 +26,11 @@ export function ShoppingBagDrawer({
   onClose,
   onUpdateQty,
   onRemoveItem,
-  onClearAndConfirmOrder,
+  onOpenBagPage,
+  onOpenCheckout,
+  onOpenProduct,
   onBrowseArchive,
 }: ShoppingBagDrawerProps) {
-  const [confirmedOrder, setConfirmedOrder] = useState<PreviewOrder | null>(null);
-
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -39,45 +40,15 @@ export function ShoppingBagDrawer({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
-  useEffect(() => {
-    if (!open) {
-      setConfirmedOrder(null);
-    }
-  }, [open]);
-
-  const enrichedItems = items
-    .map((item) => {
-      const product = products.find((p) => p.id === item.productId);
-      if (!product) return null;
-      const color = product.colors.find((c) => c.id === item.colorId) ?? product.colors[0];
-      return { item, product, color };
-    })
-    .filter((x): x is { item: BagItem; product: Product; color: Product['colors'][0] } => x !== null);
-
-  const subtotal = enrichedItems.reduce(
-    (sum, entry) => sum + entry.product.priceInr * entry.item.quantity,
-    0
-  );
-  const totalUnits = enrichedItems.reduce((sum, entry) => sum + entry.item.quantity, 0);
-  const shippingFee = subtotal === 0 || subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : 450;
-  const grandTotal = subtotal + shippingFee;
-  const remainingForFree = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
-  const progressPct = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100);
-
-  const handleReserveOrder = () => {
-    const order: PreviewOrder = {
-      orderRef: `VN-${Math.floor(100000 + Math.random() * 899999)}`,
-      createdAt: new Date().toLocaleDateString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      }),
-      itemsCount: totalUnits,
-      totalInr: grandTotal,
-    };
-    setConfirmedOrder(order);
-    onClearAndConfirmOrder(order);
-  };
+  const {
+    enrichedItems,
+    totalUnits,
+    subtotalInr: subtotal,
+    shippingInr: shippingFee,
+    grandTotalInr: grandTotal,
+    remainingForFreeShipping: remainingForFree,
+    freeShippingProgressPct: progressPct,
+  } = computeBagSummary(items, products, 'standard');
 
   return (
     <AnimatePresence>
@@ -122,12 +93,12 @@ export function ShoppingBagDrawer({
             </div>
 
             {/* Free Shipping Progress */}
-            {!confirmedOrder && enrichedItems.length > 0 && (
+            {enrichedItems.length > 0 && (
               <div className="border-b border-[#F2F0EB]/10 px-6 py-3.5">
                 <p className="text-[11px] uppercase tracking-[0.14em] text-[#B6B0A7]">
                   {remainingForFree === 0
-                    ? 'Complimentary express shipping unlocked'
-                    : `Add ${formatInr(remainingForFree)} for free express shipping`}
+                    ? 'Complimentary standard shipping unlocked'
+                    : `Add ${formatInr(remainingForFree)} for free standard shipping`}
                 </p>
                 <div className="mt-2 h-[2px] w-full bg-[#F2F0EB]/14">
                   <div
@@ -140,40 +111,7 @@ export function ShoppingBagDrawer({
 
             {/* Content Area */}
             <div className="flex-1 overflow-y-auto px-6 py-6">
-              {confirmedOrder ? (
-                <div className="flex h-full flex-col items-start justify-center py-10">
-                  <span className="flex h-10 w-10 items-center justify-center bg-[#F2F0EB] text-[#080808]">
-                    <Check className="h-5 w-5 stroke-[2]" />
-                  </span>
-                  <h3 className="mt-6 font-display text-4xl font-bold uppercase leading-[0.95] text-[#F2F0EB]">
-                    Reservation Recorded
-                  </h3>
-                  <p className="mt-3 text-sm leading-relaxed text-[#B6B0A7]">
-                    Preview reference <span className="font-mono-tabular text-[#F2F0EB]">{confirmedOrder.orderRef}</span> has been saved locally to your studio session. Payment gateways are intentionally disabled in Phase 1.
-                  </p>
-                  <div className="mt-6 w-full space-y-2 border-t border-b border-[#F2F0EB]/14 py-4 text-xs uppercase tracking-[0.16em]">
-                    <div className="flex justify-between text-[#B6B0A7]">
-                      <span>Date</span>
-                      <span className="font-mono-tabular text-[#F2F0EB]">{confirmedOrder.createdAt}</span>
-                    </div>
-                    <div className="flex justify-between text-[#B6B0A7]">
-                      <span>Pieces</span>
-                      <span className="font-mono-tabular text-[#F2F0EB]">{confirmedOrder.itemsCount}</span>
-                    </div>
-                    <div className="flex justify-between text-[#B6B0A7]">
-                      <span>Total (INR)</span>
-                      <span className="font-mono-tabular text-[#F2F0EB]">{formatInr(confirmedOrder.totalInr)}</span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="mt-8 h-12 w-full bg-[#F2F0EB] text-[11px] font-semibold uppercase tracking-[0.2em] text-[#080808] transition-colors hover:bg-[#B6B0A7]"
-                  >
-                    Return to Editorial
-                  </button>
-                </div>
-              ) : enrichedItems.length === 0 ? (
+              {enrichedItems.length === 0 ? (
                 <div className="flex h-full flex-col items-start justify-center py-12">
                   <span className="text-[11px] uppercase tracking-[0.2em] text-[#898989]">
                     Bag Empty
@@ -200,7 +138,15 @@ export function ShoppingBagDrawer({
                 <div className="divide-y divide-[#F2F0EB]/12">
                   {enrichedItems.map(({ item, product, color }) => (
                     <div key={item.key} className="flex gap-4 py-5 first:pt-0">
-                      <div className="h-28 w-22 shrink-0 overflow-hidden bg-[#1D1D1D]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenProduct(product, color.id);
+                        }}
+                        aria-label={`View ${product.name}`}
+                        className="h-28 w-22 shrink-0 overflow-hidden bg-[#1D1D1D] focus:outline-none"
+                      >
                         <EditorialImage
                           src={product.primaryImage}
                           alt={product.name}
@@ -208,14 +154,21 @@ export function ShoppingBagDrawer({
                           filterClass={color.filterClass}
                           className="h-full w-full"
                         />
-                      </div>
+                      </button>
 
                       <div className="flex flex-1 flex-col justify-between">
                         <div>
                           <div className="flex items-start justify-between gap-2">
-                            <h3 className="text-sm font-semibold leading-snug text-[#F2F0EB]">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onClose();
+                                onOpenProduct(product, color.id);
+                              }}
+                              className="text-left text-sm font-semibold leading-snug text-[#F2F0EB] transition-opacity hover:opacity-75"
+                            >
                               {product.name}
-                            </h3>
+                            </button>
                             <button
                               type="button"
                               onClick={() => onRemoveItem(item.key)}
@@ -265,7 +218,7 @@ export function ShoppingBagDrawer({
             </div>
 
             {/* Footer Checkout Summary */}
-            {!confirmedOrder && enrichedItems.length > 0 && (
+            {enrichedItems.length > 0 && (
               <div className="border-t border-[#F2F0EB]/14 bg-[#0D0D0D] px-6 py-5">
                 <div className="space-y-2 text-xs">
                   <div className="flex justify-between text-[#B6B0A7]">
@@ -273,7 +226,7 @@ export function ShoppingBagDrawer({
                     <span className="font-mono-tabular text-[#F2F0EB]">{formatInr(subtotal)}</span>
                   </div>
                   <div className="flex justify-between text-[#B6B0A7]">
-                    <span>Express Shipping (India)</span>
+                    <span>Estimated Shipping (India)</span>
                     <span className="font-mono-tabular text-[#F2F0EB]">
                       {shippingFee === 0 ? 'Complimentary' : formatInr(shippingFee)}
                     </span>
@@ -286,14 +239,27 @@ export function ShoppingBagDrawer({
 
                 <button
                   type="button"
-                  onClick={handleReserveOrder}
+                  onClick={() => {
+                    onClose();
+                    onOpenCheckout();
+                  }}
                   className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 bg-[#F2F0EB] text-[11px] font-semibold uppercase tracking-[0.2em] text-[#080808] transition-colors hover:bg-[#B6B0A7]"
                 >
-                  <span>Reserve Order Preview</span>
+                  <span>Proceed to Checkout</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenBagPage();
+                  }}
+                  className="mt-2.5 inline-flex h-11 w-full items-center justify-center border border-[#F2F0EB]/24 text-[11px] font-medium uppercase tracking-[0.2em] text-[#F2F0EB] transition-colors hover:border-[#F2F0EB]/60"
+                >
+                  View Full Bag
+                </button>
                 <p className="mt-2.5 text-center text-[10px] uppercase tracking-[0.14em] text-[#898989]">
-                  Frontend preview · No payment is processed
+                  Preview checkout · No real payment is processed
                 </p>
               </div>
             )}

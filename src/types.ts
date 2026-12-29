@@ -72,9 +72,65 @@ export interface LookbookPlate {
   featuredProductIds: string[];
 }
 
+export type DeliveryMethodId = 'standard' | 'express';
+
+export type PaymentMethodId = 'upi' | 'card' | 'cod';
+
+export interface CheckoutDraft {
+  fullName: string;
+  email: string;
+  phone: string;
+  line1: string;
+  line2: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  deliveryMethod: DeliveryMethodId;
+  paymentMethod: PaymentMethodId;
+  notes: string;
+}
+
+export interface PreviewOrderItem {
+  productId: string;
+  sku: string;
+  name: string;
+  colorId: string;
+  colorName: string;
+  size: GarmentSize;
+  unitPriceInr: number;
+  quantity: number;
+  image: string;
+  objectPosition?: string;
+  filterClass?: string;
+}
+
 export interface PreviewOrder {
   orderRef: string;
   createdAt: string;
   itemsCount: number;
   totalInr: number;
+  status?: string;
+  subtotalInr?: number;
+  shippingInr?: number;
+  discountInr?: number;
+  deliveryMethod?: DeliveryMethodId;
+  deliveryLabel?: string;
+  deliveryEstimate?: string;
+  paymentMethod?: PaymentMethodId;
+  paymentLabel?: string;
+  paymentStatusLabel?: string;
+  customerName?: string;
+  email?: string;
+  phone?: string;
+  shippingAddress?: {
+    line1: string;
+    line2?: string;
+    city: string;
+    state: string;
+    postalCode: string;
+    country: string;
+  };
+  items?: PreviewOrderItem[];
+  notes?: string;
 }

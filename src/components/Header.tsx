@@ -4,26 +4,38 @@ import { Menu, Search, ShoppingBag, User, X } from 'lucide-react';
 import { AudienceSegment } from '../types';
 
 interface HeaderProps {
+  currentView:
+    | 'home'
+    | 'collection'
+    | 'product'
+    | 'campaigns'
+    | 'campaign'
+    | 'bag'
+    | 'checkout'
+    | 'order-confirmation';
   bagCount: number;
   wishlistCount: number;
   activeSegment: AudienceSegment;
-  onSelectSegment: (segment: AudienceSegment) => void;
+  onNavigateCollection: (segment: AudienceSegment) => void;
+  onNavigateLookbook: () => void;
+  onNavigateSection: (sectionId: string) => void;
   onOpenSearch: () => void;
   onOpenAccount: () => void;
   onOpenBag: () => void;
-  onOpenArchive: (segment?: AudienceSegment) => void;
   onResetHome: () => void;
 }
 
 export function Header({
+  currentView,
   bagCount,
   wishlistCount,
   activeSegment,
-  onSelectSegment,
+  onNavigateCollection,
+  onNavigateLookbook,
+  onNavigateSection,
   onOpenSearch,
   onOpenAccount,
   onOpenBag,
-  onOpenArchive,
   onResetHome,
 }: HeaderProps) {
   const [scrolled, setScrolled] = useState(false);
@@ -65,30 +77,27 @@ export function Header({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileOpen]);
 
-  const scrollToSection = (id: string) => {
+  const handleCollectionLink = (segment: AudienceSegment) => {
     setMobileOpen(false);
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    onNavigateCollection(segment);
   };
 
-  const handleSegmentNav = (segment: AudienceSegment, sectionId?: string) => {
+  const handleSectionLink = (sectionId: string) => {
     setMobileOpen(false);
-    onSelectSegment(segment);
-    if (sectionId) {
-      scrollToSection(sectionId);
-    } else {
-      scrollToSection('uniform');
-    }
+    onNavigateSection(sectionId);
   };
+
+  const isCollectionsActive = currentView === 'collection' && activeSegment === 'all';
+  const isMenActive = currentView === 'collection' && activeSegment === 'men';
+  const isWomenActive = currentView === 'collection' && activeSegment === 'women';
+  const isLookbookActive = currentView === 'campaigns' || currentView === 'campaign';
 
   return (
     <>
       <header
         className={`fixed inset-x-0 top-0 z-40 transition-colors duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          scrolled
-            ? 'border-b border-[#F2F0EB]/12 bg-[#080808]/92 backdrop-blur-md'
+          scrolled || currentView !== 'home'
+            ? 'border-b border-[#F2F0EB]/12 bg-[#080808]/94 backdrop-blur-md'
             : 'border-b border-transparent bg-gradient-to-b from-[#080808]/75 via-[#080808]/30 to-transparent'
         }`}
       >
@@ -97,8 +106,8 @@ export function Header({
           <button
             type="button"
             onClick={() => {
+              setMobileOpen(false);
               onResetHome();
-              window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             className="font-display text-[26px] font-bold leading-none tracking-[0.14em] text-[#F2F0EB] whitespace-nowrap shrink-0 transition-opacity hover:opacity-75"
             aria-label="VANTA Home"
@@ -113,17 +122,25 @@ export function Header({
           >
             <button
               type="button"
-              onClick={() => onOpenArchive('all')}
-              className="group relative py-1 text-[11px] font-medium uppercase tracking-[0.18em] text-[#F2F0EB]/90 whitespace-nowrap shrink-0 transition-colors hover:text-[#F2F0EB]"
+              onClick={() => handleCollectionLink('all')}
+              className={`group relative py-1 text-[11px] font-medium uppercase tracking-[0.18em] whitespace-nowrap shrink-0 transition-colors ${
+                isCollectionsActive
+                  ? 'text-[#F2F0EB]'
+                  : 'text-[#F2F0EB]/85 hover:text-[#F2F0EB]'
+              }`}
             >
               Collections
-              <span className="absolute bottom-0 left-0 h-px w-0 bg-[#F2F0EB] transition-all duration-300 group-hover:w-full" />
+              <span
+                className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ${
+                  isCollectionsActive ? 'w-full' : 'w-0 group-hover:w-full'
+                }`}
+              />
             </button>
             <button
               type="button"
-              onClick={() => handleSegmentNav('men', 'uniform')}
+              onClick={() => handleCollectionLink('men')}
               className={`group relative py-1 text-[11px] font-medium uppercase tracking-[0.18em] whitespace-nowrap shrink-0 transition-colors ${
-                activeSegment === 'men'
+                isMenActive
                   ? 'text-[#F2F0EB]'
                   : 'text-[#F2F0EB]/80 hover:text-[#F2F0EB]'
               }`}
@@ -131,15 +148,15 @@ export function Header({
               Men
               <span
                 className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ${
-                  activeSegment === 'men' ? 'w-full' : 'w-0 group-hover:w-full'
+                  isMenActive ? 'w-full' : 'w-0 group-hover:w-full'
                 }`}
               />
             </button>
             <button
               type="button"
-              onClick={() => handleSegmentNav('women', 'uniform')}
+              onClick={() => handleCollectionLink('women')}
               className={`group relative py-1 text-[11px] font-medium uppercase tracking-[0.18em] whitespace-nowrap shrink-0 transition-colors ${
-                activeSegment === 'women'
+                isWomenActive
                   ? 'text-[#F2F0EB]'
                   : 'text-[#F2F0EB]/80 hover:text-[#F2F0EB]'
               }`}
@@ -147,17 +164,28 @@ export function Header({
               Women
               <span
                 className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ${
-                  activeSegment === 'women' ? 'w-full' : 'w-0 group-hover:w-full'
+                  isWomenActive ? 'w-full' : 'w-0 group-hover:w-full'
                 }`}
               />
             </button>
             <button
               type="button"
-              onClick={() => scrollToSection('lookbook')}
-              className="group relative py-1 text-[11px] font-medium uppercase tracking-[0.18em] text-[#F2F0EB]/80 whitespace-nowrap shrink-0 transition-colors hover:text-[#F2F0EB]"
+              onClick={() => {
+                setMobileOpen(false);
+                onNavigateLookbook();
+              }}
+              className={`group relative py-1 text-[11px] font-medium uppercase tracking-[0.18em] whitespace-nowrap shrink-0 transition-colors ${
+                isLookbookActive
+                  ? 'text-[#F2F0EB]'
+                  : 'text-[#F2F0EB]/80 hover:text-[#F2F0EB]'
+              }`}
             >
               Lookbook
-              <span className="absolute bottom-0 left-0 h-px w-0 bg-[#F2F0EB] transition-all duration-300 group-hover:w-full" />
+              <span
+                className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ${
+                  isLookbookActive ? 'w-full' : 'w-0 group-hover:w-full'
+                }`}
+              />
             </button>
           </nav>
 
@@ -233,9 +261,16 @@ export function Header({
             aria-label="Mobile navigation menu"
           >
             <div className="flex items-center justify-between border-b border-[#F2F0EB]/14 pb-5">
-              <span className="font-display text-[26px] font-bold tracking-[0.14em]">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  onResetHome();
+                }}
+                className="font-display text-[26px] font-bold tracking-[0.14em]"
+              >
                 VANTA
-              </span>
+              </button>
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
@@ -248,11 +283,17 @@ export function Header({
 
             <nav className="flex flex-col gap-3 py-8">
               {[
-                { label: 'Collections', action: () => { setMobileOpen(false); onOpenArchive('all'); } },
-                { label: 'Men', action: () => handleSegmentNav('men', 'uniform') },
-                { label: 'Women', action: () => handleSegmentNav('women', 'uniform') },
-                { label: 'Lookbook', action: () => scrollToSection('lookbook') },
-                { label: 'New Arrivals', action: () => scrollToSection('new-arrivals') },
+                { label: 'Collections', action: () => handleCollectionLink('all') },
+                { label: 'Men', action: () => handleCollectionLink('men') },
+                { label: 'Women', action: () => handleCollectionLink('women') },
+                {
+                  label: 'Lookbook',
+                  action: () => {
+                    setMobileOpen(false);
+                    onNavigateLookbook();
+                  },
+                },
+                { label: 'New Arrivals', action: () => handleSectionLink('new-arrivals') },
               ].map((item, idx) => (
                 <motion.button
                   key={item.label}
