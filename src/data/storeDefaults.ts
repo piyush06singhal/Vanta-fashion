@@ -1,0 +1,59 @@
+import { CAMPAIGN_ASSETS, PRODUCTS } from './catalog';
+import { StoreCollection, StoreSettings } from '../types';
+
+export const DEFAULT_STORE_SETTINGS: StoreSettings = {
+  storeName: 'VANTA',
+  tagline: 'WEAR YOUR IDENTITY.',
+  supportEmail: 'concierge@vanta-archive.in',
+  headquarters: 'Mumbai, Maharashtra, India',
+  currency: 'INR',
+  freeShippingThresholdInr: 10000,
+  standardShippingInr: 450,
+  expressShippingInr: 750,
+  taxRatePercent: 12,
+  taxInclusive: true,
+  lowStockDefaultThreshold: 5,
+};
+
+export const DEFAULT_COLLECTIONS: StoreCollection[] = [
+  {
+    id: 'archive-04',
+    slug: 'archive-04',
+    name: 'Archive 04',
+    season: 'AW26',
+    description:
+      'Architectural outerwear, 520 GSM loopback fleece, and structured wide-leg trousers engineered for calm motion.',
+    heroImage: CAMPAIGN_ASSETS.lookbookWide,
+    productIds: PRODUCTS.map((p) => p.id),
+    sortOrder: 0,
+    published: true,
+  },
+  {
+    id: 'outerwear-edit',
+    slug: 'outerwear',
+    name: 'Architectural Outerwear',
+    season: 'AW26 · Capsule',
+    description:
+      'Weatherproof bonded twill shells, double-faced wool melton coats, and cropped boiled-wool zip jackets.',
+    heroImage: CAMPAIGN_ASSETS.outerwear,
+    productIds: PRODUCTS.filter((p) => p.category === 'outerwear').map((p) => p.id),
+    sortOrder: 1,
+    published: true,
+  },
+  {
+    id: 'core-uniform',
+    slug: 'core-uniform',
+    name: 'Core Uniform Essentials',
+    season: 'Permanent Edition',
+    description:
+      'Heavyweight everyday silhouettes built from 520 GSM brushed cotton fleece and dry-hand unbleached jersey.',
+    heroImage: CAMPAIGN_ASSETS.hoodie,
+    productIds: PRODUCTS.filter(
+      (p) => p.category === 'hoodies' || p.category === 'tees' || p.category === 'trousers'
+    ).map((p) => p.id),
+    sortOrder: 2,
+    published: true,
+  },
+];
+
+export const BOOTSTRAP_ADMIN_EMAIL = 'piyush.singhal.2004@gmail.com';

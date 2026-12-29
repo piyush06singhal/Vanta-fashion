@@ -169,8 +169,22 @@ export function filterAndSortProducts(
   }
 }
 
-export type AccountSection = 'overview' | 'profile' | 'orders' | 'order-detail' | 'addresses' | 'wishlist';
+export type AccountSection = 'overview' | 'profile' | 'style' | 'orders' | 'order-detail' | 'addresses' | 'wishlist';
+export type StylistTab = 'stylist' | 'builder' | 'profile';
 export type AuthMode = 'login' | 'register' | 'forgot-password';
+export type AdminSection =
+  | 'overview'
+  | 'products'
+  | 'collections'
+  | 'campaigns'
+  | 'inventory'
+  | 'orders'
+  | 'customers'
+  | 'promotions'
+  | 'analytics'
+  | 'media'
+  | 'settings'
+  | 'activity';
 
 export interface ParsedRoute {
   view:
@@ -179,19 +193,24 @@ export interface ParsedRoute {
     | 'product'
     | 'campaigns'
     | 'campaign'
+    | 'stylist'
     | 'bag'
     | 'checkout'
     | 'order-confirmation'
     | 'account'
-    | 'auth';
+    | 'auth'
+    | 'admin';
   filters: CollectionFilterState;
   section?: string;
   productId?: string;
   colorId?: string;
   campaignSlug?: string;
+  stylistTab?: StylistTab;
+  stylistPrompt?: string;
   orderRef?: string;
   accountSection?: AccountSection;
   authMode?: AuthMode;
+  adminSection?: AdminSection;
 }
 
 export function buildProductHash(productId: string, colorId?: string): string {
@@ -231,6 +250,16 @@ export function buildAuthHash(mode: AuthMode = 'login'): string {
   return `#${mode}`;
 }
 
+export function buildAdminHash(section: AdminSection = 'overview'): string {
+  return section === 'overview' ? '#admin' : `#admin/${section}`;
+}
+
+export function buildStylistHash(tab: StylistTab = 'stylist', prompt?: string): string {
+  const base = tab === 'stylist' ? '#stylist' : tab === 'builder' ? '#stylist/outfit-builder' : '#stylist/profile';
+  if (!prompt) return base;
+  return `${base}?q=${encodeURIComponent(prompt)}`;
+}
+
 export function parseHashRoute(hash: string): ParsedRoute {
   const cleaned = hash.replace(/^#\/?/, '').trim();
   if (!cleaned) {
@@ -240,6 +269,32 @@ export function parseHashRoute(hash: string): ParsedRoute {
   const [rawPath, rawQuery = ''] = cleaned.split('?');
   const path = rawPath.toLowerCase().replace(/\/+$/, '');
   const params = new URLSearchParams(rawQuery);
+
+  if (path === 'admin' || path.startsWith('admin/')) {
+    const sub = path === 'admin' ? 'overview' : path.slice('admin/'.length);
+    const validAdminSections: AdminSection[] = [
+      'overview',
+      'products',
+      'collections',
+      'campaigns',
+      'inventory',
+      'orders',
+      'customers',
+      'promotions',
+      'analytics',
+      'media',
+      'settings',
+      'activity',
+    ];
+    const adminSection: AdminSection = validAdminSections.includes(sub as AdminSection)
+      ? (sub as AdminSection)
+      : 'overview';
+    return {
+      view: 'admin',
+      adminSection,
+      filters: { ...DEFAULT_COLLECTION_FILTERS },
+    };
+  }
 
   if (path === 'login' || path === 'register' || path === 'forgot-password') {
     return {
@@ -267,8 +322,27 @@ export function parseHashRoute(hash: string): ParsedRoute {
     };
   }
 
+  if (path === 'stylist' || path.startsWith('stylist/')) {
+    const sub = path === 'stylist' ? '' : path.slice('stylist/'.length);
+    const stylistTab: StylistTab =
+      sub === 'outfit-builder' || sub === 'builder'
+        ? 'builder'
+        : sub === 'profile' || sub === 'preferences'
+        ? 'profile'
+        : 'stylist';
+    return {
+      view: 'stylist',
+      stylistTab,
+      stylistPrompt: params.get('q') ?? undefined,
+      filters: { ...DEFAULT_COLLECTION_FILTERS },
+    };
+  }
+
   if (path === 'account/profile') {
     return { view: 'account', accountSection: 'profile', filters: { ...DEFAULT_COLLECTION_FILTERS } };
+  }
+  if (path === 'account/style') {
+    return { view: 'account', accountSection: 'style', filters: { ...DEFAULT_COLLECTION_FILTERS } };
   }
   if (path === 'account/orders') {
     return { view: 'account', accountSection: 'orders', filters: { ...DEFAULT_COLLECTION_FILTERS } };

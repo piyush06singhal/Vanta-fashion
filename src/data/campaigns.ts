@@ -28,6 +28,7 @@ export interface CampaignRecord {
   location: string;
   productIds: string[];
   plates: CampaignPlate[];
+  published?: boolean;
 }
 
 export const CAMPAIGNS: CampaignRecord[] = [

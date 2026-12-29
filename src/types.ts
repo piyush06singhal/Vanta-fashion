@@ -48,6 +48,17 @@ export interface Product {
   isFeatured: boolean;
   isNewArrival: boolean;
   views: ProductImageView[];
+  /** Optional admin-managed publish state; defaults to 'published' for bundled catalog. */
+  status?: 'published' | 'draft' | 'archived';
+  /** Optional per-variant stock keyed by `${colorId}__${size}`. */
+  variantStock?: Record<string, number>;
+  /** Optional total stock count derived from variantStock. */
+  inventoryTotal?: number;
+  /** Optional threshold at which a variant is flagged low stock. */
+  lowStockThreshold?: number;
+  /** Optional linked collection IDs. */
+  collectionIds?: string[];
+  updatedAt?: string;
 }
 
 export interface BagItem {
@@ -89,6 +100,7 @@ export interface CheckoutDraft {
   deliveryMethod: DeliveryMethodId;
   paymentMethod: PaymentMethodId;
   notes: string;
+  promoCode?: string;
 }
 
 export interface PreviewOrderItem {
@@ -114,12 +126,24 @@ export type OrderStatus =
   | 'delivered'
   | 'cancelled';
 
+export interface StylePreferences {
+  styles: string[];
+  preferredColors: string[];
+  preferredFits: string[];
+  preferredCategories: ProductCategory[];
+  budgetMaxInr: number | null;
+  updatedAt?: string;
+}
+
 export interface UserProfile {
   uid: string;
   fullName: string;
   email: string;
   phone?: string;
   defaultAddressId?: string;
+  stylePreferences?: StylePreferences;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface CustomerAddress {
@@ -147,6 +171,7 @@ export interface PreviewOrder {
   orderRef: string;
   userId?: string;
   createdAt: string;
+  createdAtMs?: number;
   itemsCount: number;
   totalInr: number;
   status?: string;
@@ -154,6 +179,7 @@ export interface PreviewOrder {
   subtotalInr?: number;
   shippingInr?: number;
   discountInr?: number;
+  promoCode?: string;
   deliveryMethod?: DeliveryMethodId;
   deliveryLabel?: string;
   deliveryEstimate?: string;
@@ -173,6 +199,102 @@ export interface PreviewOrder {
   };
   items?: PreviewOrderItem[];
   notes?: string;
+  adminNotes?: string;
   trackingCarrier?: string;
   trackingNumber?: string;
+  updatedAt?: string;
 }
+
+// === Phase 3: Admin & Operations Entities ===
+
+export interface StoreCollection {
+  id: string;
+  slug: string;
+  name: string;
+  season: string;
+  description: string;
+  heroImage: string;
+  productIds: string[];
+  sortOrder: number;
+  published: boolean;
+  updatedAt?: string;
+}
+
+export type InventoryAdjustmentReason =
+  | 'restock'
+  | 'order-fulfillment'
+  | 'return'
+  | 'damaged'
+  | 'audit-correction'
+  | 'initial-stock';
+
+export interface InventoryLogEntry {
+  id: string;
+  productId: string;
+  sku: string;
+  productName: string;
+  variantKey: string;
+  colorId: string;
+  size: GarmentSize;
+  previousStock: number;
+  delta: number;
+  newStock: number;
+  reason: InventoryAdjustmentReason;
+  note?: string;
+  actorUid: string;
+  actorEmail: string;
+  createdAt: string;
+  createdAtMs?: number;
+}
+
+export interface PromotionRecord {
+  code: string;
+  label: string;
+  discountType: 'percent' | 'fixed';
+  discountValue: number;
+  minOrderInr: number;
+  maxDiscountInr?: number;
+  maxUses?: number;
+  usedCount: number;
+  expiresAt?: string;
+  active: boolean;
+  updatedAt?: string;
+}
+
+export interface StoreSettings {
+  storeName: string;
+  tagline: string;
+  supportEmail: string;
+  headquarters: string;
+  currency: 'INR';
+  freeShippingThresholdInr: number;
+  standardShippingInr: number;
+  expressShippingInr: number;
+  taxRatePercent: number;
+  taxInclusive: boolean;
+  lowStockDefaultThreshold: number;
+  updatedAt?: string;
+}
+
+export interface AdminUserRecord {
+  uid: string;
+  email: string;
+  fullName: string;
+  role: 'super-admin' | 'manager' | 'staff';
+  active: boolean;
+  addedBy?: string;
+  updatedAt?: string;
+}
+
+export interface ActivityLogEntry {
+  id: string;
+  action: string;
+  entityType: 'product' | 'collection' | 'campaign' | 'inventory' | 'order' | 'promotion' | 'settings' | 'admin' | 'seed';
+  entityId: string;
+  summary: string;
+  actorUid: string;
+  actorEmail: string;
+  createdAt: string;
+  createdAtMs?: number;
+}
+

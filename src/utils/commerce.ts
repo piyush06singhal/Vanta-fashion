@@ -157,29 +157,115 @@ export interface BagSummary {
   deliveryOption: DeliveryOption;
 }
 
+export function validatePromotionRecord(
+  promo: import('../types').PromotionRecord | null,
+  subtotalInr: number
+): {
+  valid: boolean;
+  message: string;
+  discountInr: number;
+} {
+  if (!promo) {
+    return {
+      valid: false,
+      message: 'Code not recognized. Check spelling or active promotions.',
+      discountInr: 0,
+    };
+  }
+  if (!promo.active) {
+    return {
+      valid: false,
+      message: `Code ${promo.code} is currently inactive.`,
+      discountInr: 0,
+    };
+  }
+  if (promo.expiresAt) {
+    const expiryMs = Date.parse(promo.expiresAt);
+    if (!Number.isNaN(expiryMs) && expiryMs < Date.now()) {
+      return {
+        valid: false,
+        message: `Code ${promo.code} has expired.`,
+        discountInr: 0,
+      };
+    }
+  }
+  if (typeof promo.maxUses === 'number' && promo.usedCount >= promo.maxUses) {
+    return {
+      valid: false,
+      message: `Code ${promo.code} has reached its usage limit.`,
+      discountInr: 0,
+    };
+  }
+  if (subtotalInr < promo.minOrderInr) {
+    return {
+      valid: false,
+      message: `Minimum order value for ${promo.code} is ₹${promo.minOrderInr.toLocaleString('en-IN')}.`,
+      discountInr: 0,
+    };
+  }
+
+  let discountInr =
+    promo.discountType === 'percent'
+      ? Math.round((subtotalInr * promo.discountValue) / 100)
+      : Math.round(promo.discountValue);
+  if (typeof promo.maxDiscountInr === 'number' && promo.maxDiscountInr > 0) {
+    discountInr = Math.min(discountInr, promo.maxDiscountInr);
+  }
+  discountInr = Math.min(discountInr, subtotalInr);
+
+  return {
+    valid: true,
+    message: `${promo.label} applied (−₹${discountInr.toLocaleString('en-IN')}).`,
+    discountInr,
+  };
+}
+
 export function computeBagSummary(
   bag: BagItem[],
   products: Product[],
   deliveryMethod: DeliveryMethodId = 'standard',
-  discountRate = 0
+  discountRate = 0,
+  options?: {
+    appliedPromo?: import('../types').PromotionRecord | null;
+    freeShippingThresholdInr?: number;
+    standardShippingInr?: number;
+    expressShippingInr?: number;
+  }
 ): BagSummary {
   const enrichedItems = enrichBagItems(bag, products);
   const totalUnits = enrichedItems.reduce((sum, entry) => sum + entry.item.quantity, 0);
   const subtotalInr = enrichedItems.reduce((sum, entry) => sum + entry.lineTotalInr, 0);
-  const deliveryOption =
+  const baseDelivery =
     DELIVERY_OPTIONS.find((opt) => opt.id === deliveryMethod) ?? DELIVERY_OPTIONS[0];
+
+  const threshold = options?.freeShippingThresholdInr ?? FREE_SHIPPING_THRESHOLD;
+  const effectiveCost =
+    deliveryMethod === 'express'
+      ? (options?.expressShippingInr ?? baseDelivery.baseCostInr)
+      : (options?.standardShippingInr ?? baseDelivery.baseCostInr);
+
+  const deliveryOption: DeliveryOption = {
+    ...baseDelivery,
+    baseCostInr: effectiveCost,
+  };
 
   const shippingInr =
     subtotalInr === 0
       ? 0
-      : deliveryOption.freeOverThreshold && subtotalInr >= FREE_SHIPPING_THRESHOLD
+      : deliveryOption.freeOverThreshold && subtotalInr >= threshold
         ? 0
-        : deliveryOption.baseCostInr;
+        : effectiveCost;
 
-  const discountInr = discountRate > 0 ? Math.round(subtotalInr * discountRate) : 0;
+  let discountInr = discountRate > 0 ? Math.round(subtotalInr * discountRate) : 0;
+  if (options?.appliedPromo) {
+    const check = validatePromotionRecord(options.appliedPromo, subtotalInr);
+    discountInr = check.valid ? check.discountInr : 0;
+  }
+
   const grandTotalInr = Math.max(0, subtotalInr - discountInr + shippingInr);
-  const remainingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotalInr);
-  const freeShippingProgressPct = Math.min(100, (subtotalInr / FREE_SHIPPING_THRESHOLD) * 100);
+  const remainingForFreeShipping = Math.max(0, threshold - subtotalInr);
+  const freeShippingProgressPct =
+    threshold > 0 ? Math.min(100, (subtotalInr / threshold) * 100) : 100;
 
   return {
     enrichedItems,

@@ -14,6 +14,8 @@ import {
   CustomerAddress,
   PreviewOrder,
   Product,
+  PromotionRecord,
+  StoreSettings,
   UserProfile,
 } from '../types';
 import { formatInr } from '../data/catalog';
@@ -36,6 +38,8 @@ interface CheckoutPageProps {
   draft: CheckoutDraft;
   profile?: UserProfile | null;
   savedAddresses?: CustomerAddress[];
+  settings?: StoreSettings;
+  appliedPromo?: PromotionRecord | null;
   onChangeDraft: (next: CheckoutDraft) => void;
   onBackToBag: () => void;
   onContinueShopping: () => void;
@@ -59,6 +63,8 @@ export function CheckoutPage({
   draft,
   profile,
   savedAddresses = [],
+  settings,
+  appliedPromo = null,
   onChangeDraft,
   onBackToBag,
   onContinueShopping,
@@ -108,7 +114,12 @@ export function CheckoutPage({
     }
   }, [profile, savedAddresses, draft, onChangeDraft]);
 
-  const summary = computeBagSummary(items, products, draft.deliveryMethod);
+  const summary = computeBagSummary(items, products, draft.deliveryMethod, 0, {
+    appliedPromo,
+    freeShippingThresholdInr: settings?.freeShippingThresholdInr ?? FREE_SHIPPING_THRESHOLD,
+    standardShippingInr: settings?.standardShippingInr,
+    expressShippingInr: settings?.expressShippingInr,
+  });
   const selectedPayment =
     PAYMENT_OPTIONS.find((p) => p.id === draft.paymentMethod) ?? PAYMENT_OPTIONS[0];
 
@@ -157,6 +168,7 @@ export function CheckoutPage({
       subtotalInr: summary.subtotalInr,
       shippingInr: summary.shippingInr,
       discountInr: summary.discountInr,
+      ...(summary.discountInr > 0 && appliedPromo ? { promoCode: appliedPromo.code } : {}),
       deliveryMethod: draft.deliveryMethod,
       deliveryLabel: summary.deliveryOption.label,
       deliveryEstimate: summary.deliveryOption.estimate,

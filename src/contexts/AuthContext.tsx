@@ -22,6 +22,7 @@ import {
 import {
   CustomerAddress,
   PreviewOrder,
+  StylePreferences,
   UserProfile,
   WishlistEntry,
 } from '../types';
@@ -43,6 +44,7 @@ import {
   removeWishlistEntry,
   saveCustomerAddress,
   saveCustomerProfile,
+  saveCustomerStylePreferences,
   setDefaultCustomerAddress,
 } from '../lib/customerStore';
 
@@ -73,6 +75,7 @@ interface AuthContextValue {
     email: string;
     phone?: string;
   }) => Promise<UserProfile>;
+  updateStylePreferences: (prefs: StylePreferences) => Promise<StylePreferences>;
   saveAddress: (
     address: Omit<CustomerAddress, 'id' | 'userId'>,
     existingId?: string
@@ -250,10 +253,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ...patch,
         defaultAddressId: profile?.defaultAddressId,
       });
-      setProfile(updated);
-      return updated;
+      const merged: UserProfile = {
+        ...updated,
+        stylePreferences: profile?.stylePreferences,
+      };
+      setProfile(merged);
+      return merged;
     },
-    [profile?.defaultAddressId, requireVerifiedUser]
+    [profile?.defaultAddressId, profile?.stylePreferences, requireVerifiedUser]
+  );
+
+  const updateStylePreferences = useCallback(
+    async (prefs: StylePreferences) => {
+      const current = requireVerifiedUser();
+      const saved = await saveCustomerStylePreferences(current.uid, prefs);
+      setProfile((prev) =>
+        prev ? { ...prev, stylePreferences: saved } : prev
+      );
+      return saved;
+    },
+    [requireVerifiedUser]
   );
 
   const saveAddress = useCallback(
@@ -362,6 +381,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOutUser,
       reloadCustomerData,
       updateProfileData,
+      updateStylePreferences,
       saveAddress,
       deleteAddress,
       markDefaultAddress,
@@ -388,6 +408,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOutUser,
       reloadCustomerData,
       updateProfileData,
+      updateStylePreferences,
       saveAddress,
       deleteAddress,
       markDefaultAddress,

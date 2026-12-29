@@ -11,15 +11,26 @@ import {
   Ruler,
   X,
 } from 'lucide-react';
-import { AudienceSegment, GarmentSize, Product, ProductCategory } from '../types';
+import {
+  AudienceSegment,
+  GarmentSize,
+  Product,
+  ProductCategory,
+  StylePreferences,
+} from '../types';
 import { formatInr } from '../data/catalog';
 import { EditorialImage } from './EditorialImage';
+import { ProductAiAssistant } from './ProductAiAssistant';
+import { getCompleteTheLook, getSimilarProducts } from '../utils/recommendations';
 
 interface ProductPageProps {
   product: Product;
   allProducts: Product[];
   initialColorId?: string;
   isSaved: boolean;
+  stylePreferences?: StylePreferences | null;
+  dismissedRecIds?: string[];
+  onDismissRecommendation?: (productId: string) => void;
   onToggleWishlist: (productId: string) => void;
   onAddToBag: (product: Product, colorId: string, size: GarmentSize) => void;
   onNavigateProduct: (product: Product, colorId?: string) => void;
@@ -61,6 +72,9 @@ export function ProductPage({
   allProducts,
   initialColorId,
   isSaved,
+  stylePreferences,
+  dismissedRecIds = [],
+  onDismissRecommendation,
   onToggleWishlist,
   onAddToBag,
   onNavigateProduct,
@@ -142,13 +156,16 @@ export function ProductPage({
     product.colors.find((c) => c.id === selectedColorId) ?? product.colors[0];
 
   const complementary = useMemo(
-    () => getComplementaryProducts(product, allProducts),
-    [product, allProducts]
+    () => {
+      const picks = getCompleteTheLook(product, allProducts, 3, dismissedRecIds);
+      return picks.length > 0 ? picks : getComplementaryProducts(product, allProducts);
+    },
+    [product, allProducts, dismissedRecIds]
   );
 
   const relatedPieces = useMemo(
-    () => allProducts.filter((p) => p.id !== product.id),
-    [allProducts, product.id]
+    () => getSimilarProducts(product, allProducts, 6, dismissedRecIds),
+    [allProducts, product, dismissedRecIds]
   );
 
   const handleAdd = () => {
@@ -624,13 +641,20 @@ export function ProductPage({
         </div>
       </section>
 
-      {/* Complete the Uniform — High-Contrast Dark Editorial Section */}
+      {/* Complete the Uniform & Product-Level AI Styling — High-Contrast Dark Editorial Section */}
       <section
         aria-labelledby="uniform-pairings-heading"
-        className="mt-16 bg-[#080808] py-20 text-[#F2F0EB] md:mt-24 md:py-28"
+        className="mt-16 bg-[#080808] pb-20 pt-8 text-[#F2F0EB] md:mt-24 md:pb-28 md:pt-12"
       >
         <div className="mx-auto w-full max-w-[1600px] px-5 md:px-10 lg:px-12">
-          <div className="flex flex-col gap-5 border-b border-[#F2F0EB]/14 pb-8 sm:flex-row sm:items-end sm:justify-between">
+          <ProductAiAssistant
+            product={product}
+            products={allProducts}
+            preferences={stylePreferences}
+            onSelectProduct={(p) => onNavigateProduct(p)}
+          />
+
+          <div className="mt-8 flex flex-col gap-5 border-t border-b border-[#F2F0EB]/14 py-8 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <span className="text-[11px] uppercase tracking-[0.22em] text-[#B6B0A7]">
                 Curated Styling · Archive 04
@@ -747,35 +771,49 @@ export function ProductPage({
             className="no-scrollbar mt-10 flex snap-x snap-mandatory gap-6 overflow-x-auto pb-4 md:gap-8"
           >
             {relatedPieces.map((item, idx) => (
-              <button
+              <div
                 key={item.id}
-                type="button"
-                onClick={() => onNavigateProduct(item)}
-                className={`group flex w-[72vw] shrink-0 snap-start flex-col text-left sm:w-[44vw] md:w-[310px] lg:w-[340px] ${
+                className={`group relative flex w-[72vw] shrink-0 snap-start flex-col text-left sm:w-[44vw] md:w-[310px] lg:w-[340px] ${
                   idx % 2 === 1 ? 'md:mt-8' : ''
                 }`}
               >
-                <div className="aspect-[3/4] w-full overflow-hidden bg-[#DDD9D0]">
-                  <EditorialImage
-                    src={item.primaryImage}
-                    alt={item.name}
-                    objectPosition={item.primaryObjectPosition}
-                    className="h-full w-full"
-                    imgClassName="group-hover:scale-[1.04]"
-                  />
-                </div>
-                <div className="mt-3.5 flex items-baseline justify-between gap-3 border-t border-[#111111]/14 pt-3">
-                  <span className="truncate text-sm font-semibold text-[#111111] transition-opacity group-hover:opacity-65">
-                    {item.name}
+                {onDismissRecommendation && (
+                  <button
+                    type="button"
+                    onClick={() => onDismissRecommendation(item.id)}
+                    aria-label={`Hide ${item.name} from recommendations`}
+                    className="absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center bg-[#080808]/75 text-[#F2F0EB] opacity-0 transition-opacity hover:bg-[#080808] group-hover:opacity-100 focus:opacity-100"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onNavigateProduct(item)}
+                  className="flex flex-col text-left"
+                >
+                  <div className="aspect-[3/4] w-full overflow-hidden bg-[#DDD9D0]">
+                    <EditorialImage
+                      src={item.primaryImage}
+                      alt={item.name}
+                      objectPosition={item.primaryObjectPosition}
+                      className="h-full w-full"
+                      imgClassName="group-hover:scale-[1.04]"
+                    />
+                  </div>
+                  <div className="mt-3.5 flex items-baseline justify-between gap-3 border-t border-[#111111]/14 pt-3">
+                    <span className="truncate text-sm font-semibold text-[#111111] transition-opacity group-hover:opacity-65">
+                      {item.name}
+                    </span>
+                    <span className="font-mono-tabular shrink-0 text-xs font-medium text-[#111111]">
+                      {formatInr(item.priceInr)}
+                    </span>
+                  </div>
+                  <span className="mt-0.5 text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                    {item.gsm} · {item.colors.length} {item.colors.length === 1 ? 'tone' : 'tones'}
                   </span>
-                  <span className="font-mono-tabular shrink-0 text-xs font-medium text-[#111111]">
-                    {formatInr(item.priceInr)}
-                  </span>
-                </div>
-                <span className="mt-0.5 text-[10px] uppercase tracking-[0.16em] text-[#595651]">
-                  {item.gsm} · {item.colors.length} {item.colors.length === 1 ? 'tone' : 'tones'}
-                </span>
-              </button>
+                </button>
+              </div>
             ))}
           </div>
         </div>

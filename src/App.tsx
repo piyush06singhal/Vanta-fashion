@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { X } from 'lucide-react';
-import { CAMPAIGNS } from './data/campaigns';
-import { LOOKBOOK_PLATES, PRODUCTS } from './data/catalog';
+import { LOOKBOOK_PLATES } from './data/catalog';
 import {
   AudienceSegment,
   BagItem,
@@ -11,13 +10,18 @@ import {
   PreviewOrder,
   Product,
   ProductCategory,
+  PromotionRecord,
+  StylePreferences,
 } from './types';
 import {
   AccountSection,
+  AdminSection,
   AuthMode,
   CollectionFilterState,
   DEFAULT_COLLECTION_FILTERS,
+  StylistTab,
   buildAccountHash,
+  buildAdminHash,
   buildAuthHash,
   buildBagHash,
   buildCampaignHash,
@@ -25,11 +29,15 @@ import {
   buildCollectionHash,
   buildOrderConfirmationHash,
   buildProductHash,
+  buildStylistHash,
   parseHashRoute,
 } from './utils/collectionRouting';
 import { DEFAULT_CHECKOUT_DRAFT } from './utils/commerce';
+import { EMPTY_STYLE_PREFERENCES } from './utils/recommendations';
 import { updateDocumentMeta } from './utils/seo';
 import { useAuth } from './contexts/AuthContext';
+import { useStore } from './contexts/StoreContext';
+import { AdminConsole } from './components/admin/AdminConsole';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { FeaturedCollection } from './components/FeaturedCollection';
@@ -42,6 +50,7 @@ import { CollectionPage } from './components/CollectionPage';
 import { ProductPage } from './components/ProductPage';
 import { CampaignPage } from './components/CampaignPage';
 import { CampaignDetailPage } from './components/CampaignDetailPage';
+import { StylistPage } from './components/StylistPage';
 import { BagPage } from './components/BagPage';
 import { CheckoutPage } from './components/CheckoutPage';
 import { OrderConfirmationPage } from './components/OrderConfirmationPage';
@@ -59,6 +68,8 @@ const STORAGE_KEYS = {
   orders: 'vanta_orders_v1',
   newsletter: 'vanta_newsletter_v1',
   checkoutDraft: 'vanta_checkout_draft_v1',
+  stylePrefs: 'vanta_style_prefs_v1',
+  dismissedRecs: 'vanta_dismissed_recs_v1',
 };
 
 type AppView =
@@ -67,11 +78,13 @@ type AppView =
   | 'product'
   | 'campaigns'
   | 'campaign'
+  | 'stylist'
   | 'bag'
   | 'checkout'
   | 'order-confirmation'
   | 'account'
-  | 'auth';
+  | 'auth'
+  | 'admin';
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -94,8 +107,15 @@ export default function App() {
     signOutUser,
     syncAddWishlist,
     syncRemoveWishlist,
+    updateStylePreferences,
     persistOrder,
   } = useAuth();
+
+  const {
+    products: PRODUCTS,
+    campaigns: CAMPAIGNS,
+    settings: storeSettings,
+  } = useStore();
 
   const initialRoute = parseHashRoute(typeof window !== 'undefined' ? window.location.hash : '');
 
@@ -127,6 +147,16 @@ export default function App() {
   const [activeAuthMode, setActiveAuthMode] = useState<AuthMode>(
     initialRoute.authMode ?? 'login'
   );
+  const [activeAdminSection, setActiveAdminSection] = useState<AdminSection>(
+    initialRoute.adminSection ?? 'overview'
+  );
+  const [activeStylistTab, setActiveStylistTab] = useState<StylistTab>(
+    initialRoute.stylistTab ?? 'stylist'
+  );
+  const [activeStylistPrompt, setActiveStylistPrompt] = useState<string | undefined>(
+    initialRoute.stylistPrompt
+  );
+  const [appliedPromo, setAppliedPromo] = useState<PromotionRecord | null>(null);
   const [pendingAccountTarget, setPendingAccountTarget] = useState<AccountSection | null>(
     initialRoute.view === 'account' ? (initialRoute.accountSection ?? 'overview') : null
   );
@@ -138,6 +168,13 @@ export default function App() {
   );
   const [localOrders, setLocalOrders] = useState<PreviewOrder[]>(() =>
     loadJson<PreviewOrder[]>(STORAGE_KEYS.orders, [])
+  );
+  const [localStylePrefs, setLocalStylePrefs] = useState<StylePreferences>(() => ({
+    ...EMPTY_STYLE_PREFERENCES,
+    ...loadJson<Partial<StylePreferences>>(STORAGE_KEYS.stylePrefs, {}),
+  }));
+  const [dismissedRecIds, setDismissedRecIds] = useState<string[]>(() =>
+    loadJson<string[]>(STORAGE_KEYS.dismissedRecs, [])
   );
   const [checkoutDraft, setCheckoutDraft] = useState<CheckoutDraft>(() => ({
     ...DEFAULT_CHECKOUT_DRAFT,
@@ -162,7 +199,7 @@ export default function App() {
   const [infoNotice, setInfoNotice] = useState<{ title: string; body: string } | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Single unified wishlist & orders source of truth
+  // Single unified wishlist, orders, and style preference sources of truth
   const wishlistIds = user && isVerified
     ? wishlistEntries.map((e) => e.productId)
     : localWishlistIds;
@@ -170,6 +207,17 @@ export default function App() {
     ? Object.fromEntries(wishlistEntries.map((e) => [e.productId, e.colorId]))
     : {};
   const orders = user && isVerified ? cloudOrders : localOrders;
+  const orderedProductIds = Array.from(
+    new Set(orders.flatMap((o) => (o.items ?? []).map((it) => it.productId)))
+  );
+  const stylePreferences: StylePreferences =
+    user && isVerified && profile?.stylePreferences
+      ? profile.stylePreferences
+      : localStylePrefs;
+  const stylePersistenceNote =
+    user && isVerified
+      ? 'Saved securely to your VANTA cloud account profile.'
+      : 'Stored locally in this browser. Sign in with a verified email to sync across devices.';
 
   // Persist guest local state
   useEffect(() => {
@@ -212,10 +260,33 @@ export default function App() {
     }
   }, [checkoutDraft]);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.stylePrefs, JSON.stringify(localStylePrefs));
+    } catch {
+      // ignore
+    }
+  }, [localStylePrefs]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.dismissedRecs, JSON.stringify(dismissedRecIds));
+    } catch {
+      // ignore
+    }
+  }, [dismissedRecIds]);
+
   // Synchronize with browser back/forward and direct hash navigation
   useEffect(() => {
     const syncFromHash = () => {
       const parsed = parseHashRoute(window.location.hash);
+
+      if (parsed.view === 'admin') {
+        setCurrentView('admin');
+        setActiveAdminSection(parsed.adminSection ?? 'overview');
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        return;
+      }
 
       if (parsed.view === 'campaign' && parsed.campaignSlug) {
         setCurrentView('campaign');
@@ -226,6 +297,14 @@ export default function App() {
 
       if (parsed.view === 'campaigns') {
         setCurrentView('campaigns');
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        return;
+      }
+
+      if (parsed.view === 'stylist') {
+        setCurrentView('stylist');
+        setActiveStylistTab(parsed.stylistTab ?? 'stylist');
+        setActiveStylistPrompt(parsed.stylistPrompt);
         window.scrollTo({ top: 0, behavior: 'auto' });
         return;
       }
@@ -431,6 +510,53 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
+  const navigateToAdminSection = useCallback((section: AdminSection = 'overview') => {
+    const hash = buildAdminHash(section);
+    setActiveAdminSection(section);
+    setCurrentView('admin');
+    if (window.location.hash !== hash) {
+      window.history.pushState(null, '', hash);
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const navigateToStylist = useCallback((tab: StylistTab = 'stylist', prompt?: string) => {
+    const hash = buildStylistHash(tab, prompt);
+    setActiveStylistTab(tab);
+    setActiveStylistPrompt(prompt);
+    setCurrentView('stylist');
+    if (window.location.hash !== hash) {
+      window.history.pushState(null, '', hash);
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const handleSaveStylePreferences = useCallback(
+    async (next: StylePreferences) => {
+      setLocalStylePrefs(next);
+      if (user && isVerified) {
+        await updateStylePreferences(next);
+      }
+      showToast('Style preferences saved');
+    },
+    [user, isVerified, updateStylePreferences, showToast]
+  );
+
+  const handleDismissRecommendation = useCallback(
+    (productId: string) => {
+      setDismissedRecIds((prev) =>
+        prev.includes(productId) ? prev : [...prev, productId]
+      );
+      showToast('Recommendation hidden');
+    },
+    [showToast]
+  );
+
+  const handleResetDismissedRecs = useCallback(() => {
+    setDismissedRecIds([]);
+    showToast('Recommendations restored');
+  }, [showToast]);
+
   const openCollectionBySegment = useCallback(
     (segment: AudienceSegment = 'all', category: 'all' | ProductCategory = 'all') => {
       navigateToCollection({
@@ -577,6 +703,7 @@ export default function App() {
     if (user && isVerified) {
       const saved = await persistOrder(order);
       setBag([]);
+      setAppliedPromo(null);
       showToast(`Order ${saved.orderRef} saved to your account`);
       navigateToOrderConfirmation(saved.orderRef);
       return;
@@ -592,6 +719,7 @@ export default function App() {
       return next;
     });
     setBag([]);
+    setAppliedPromo(null);
     showToast(`Preview order ${order.orderRef} recorded`);
     navigateToOrderConfirmation(order.orderRef);
   };
@@ -690,10 +818,18 @@ export default function App() {
         });
         break;
       }
+      case 'stylist': {
+        updateDocumentMeta({
+          title: 'Personal Stylist & Outfit Builder — VANTA',
+          description: 'Curate complete contemporary streetwear looks, build outfits, and refine your style profile grounded in the live VANTA Archive 04 catalogue.',
+        });
+        break;
+      }
       case 'account': {
         const labels: Record<AccountSection, string> = {
           overview: 'Account',
           profile: 'Profile',
+          style: 'Style Profile',
           orders: 'Orders',
           'order-detail': 'Order Detail',
           addresses: 'Addresses',
@@ -701,7 +837,7 @@ export default function App() {
         };
         updateDocumentMeta({
           title: `${labels[activeAccountSection]} — VANTA`,
-          description: 'Manage your VANTA profile, saved addresses, wishlist, and order history.',
+          description: 'Manage your VANTA profile, style preferences, saved addresses, wishlist, and order history.',
         });
         break;
       }
@@ -714,6 +850,13 @@ export default function App() {
         updateDocumentMeta({
           title: `${authLabels[activeAuthMode]} — VANTA`,
           description: 'Access your private VANTA client account, saved pieces, and order history.',
+        });
+        break;
+      }
+      case 'admin': {
+        updateDocumentMeta({
+          title: 'Admin Console — VANTA Operations',
+          description: 'Restricted VANTA store operations console.',
         });
         break;
       }
@@ -735,6 +878,34 @@ export default function App() {
     activeAuthMode,
   ]);
 
+  if (currentView === 'admin') {
+    return (
+      <MotionConfig reducedMotion="user">
+        <AdminConsole
+          section={activeAdminSection}
+          onChangeSection={navigateToAdminSection}
+          onReturnStorefront={handleReturnHome}
+          onToast={showToast}
+        />
+        <AnimatePresence>
+          {toastMessage && (
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 10 }}
+              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+              role="status"
+              aria-live="polite"
+              className="fixed bottom-6 left-5 z-[90] border border-[#F2F0EB]/20 bg-[#111111] px-5 py-3 text-[11px] font-medium uppercase tracking-[0.16em] text-[#F2F0EB] md:left-10"
+            >
+              {toastMessage}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </MotionConfig>
+    );
+  }
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-[#080808] text-[#F2F0EB]">
@@ -745,6 +916,7 @@ export default function App() {
           activeSegment={currentView === 'collection' ? collectionFilters.segment : homeSegment}
           onNavigateCollection={(seg) => openCollectionBySegment(seg, 'all')}
           onNavigateLookbook={navigateToCampaignArchive}
+          onNavigateStylist={() => navigateToStylist('stylist')}
           onNavigateSection={handleScrollToSection}
           onOpenSearch={() => setSearchOpen(true)}
           onOpenAccount={() => openAccountWithTab('wishlist')}
@@ -784,6 +956,9 @@ export default function App() {
                 products={PRODUCTS}
                 wishlistIds={wishlistIds}
                 wishlistColorPrefs={wishlistColorPrefs}
+                stylePreferences={stylePreferences}
+                stylePersistenceNote={stylePersistenceNote}
+                onSaveStylePreferences={handleSaveStylePreferences}
                 onNavigateSection={navigateToAccount}
                 onRemoveWishlist={handleToggleWishlist}
                 onOpenProduct={navigateToProduct}
@@ -792,11 +967,32 @@ export default function App() {
                 onSignedOut={handleReturnHome}
               />
             )
+          ) : currentView === 'stylist' ? (
+            <StylistPage
+              initialTab={activeStylistTab}
+              initialPrompt={activeStylistPrompt}
+              products={PRODUCTS}
+              preferences={stylePreferences}
+              persistenceNote={stylePersistenceNote}
+              wishlistIds={wishlistIds}
+              orderedProductIds={orderedProductIds}
+              dismissedRecIds={dismissedRecIds}
+              onTabChange={(tab) => navigateToStylist(tab)}
+              onSavePreferences={handleSaveStylePreferences}
+              onDismissRecommendation={handleDismissRecommendation}
+              onResetDismissedRecs={handleResetDismissedRecs}
+              onAddToBag={handleAddToBag}
+              onToggleWishlist={handleToggleWishlist}
+              onOpenProduct={navigateToProduct}
+            />
           ) : currentView === 'bag' ? (
             <BagPage
               items={bag}
               products={PRODUCTS}
               wishlistIds={wishlistIds}
+              settings={storeSettings}
+              appliedPromo={appliedPromo}
+              onApplyPromo={setAppliedPromo}
               onUpdateQty={handleUpdateQty}
               onRemoveItem={handleRemoveBagItem}
               onMoveToWishlist={handleMoveToWishlist}
@@ -811,6 +1007,8 @@ export default function App() {
               draft={checkoutDraft}
               profile={user ? profile : null}
               savedAddresses={user ? addresses : []}
+              settings={storeSettings}
+              appliedPromo={appliedPromo}
               onChangeDraft={setCheckoutDraft}
               onBackToBag={navigateToBag}
               onContinueShopping={() => openCollectionBySegment('all', 'all')}
@@ -883,6 +1081,9 @@ export default function App() {
               allProducts={PRODUCTS}
               initialColorId={activeProductRoute?.colorId}
               isSaved={wishlistIds.includes(activeProduct.id)}
+              stylePreferences={stylePreferences}
+              dismissedRecIds={dismissedRecIds}
+              onDismissRecommendation={handleDismissRecommendation}
               onToggleWishlist={handleToggleWishlist}
               onAddToBag={handleAddToBag}
               onNavigateProduct={navigateToProduct}
@@ -1023,8 +1224,10 @@ export default function App() {
         <SearchOverlay
           open={searchOpen}
           products={PRODUCTS}
+          preferences={stylePreferences}
           onClose={() => setSearchOpen(false)}
           onSelectProduct={(product) => navigateToProduct(product)}
+          onAskStylist={(promptText) => navigateToStylist('stylist', promptText)}
         />
 
         <AccountDrawer

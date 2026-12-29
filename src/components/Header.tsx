@@ -10,6 +10,7 @@ interface HeaderProps {
     | 'product'
     | 'campaigns'
     | 'campaign'
+    | 'stylist'
     | 'bag'
     | 'checkout'
     | 'order-confirmation'
@@ -20,6 +21,7 @@ interface HeaderProps {
   activeSegment: AudienceSegment;
   onNavigateCollection: (segment: AudienceSegment) => void;
   onNavigateLookbook: () => void;
+  onNavigateStylist: () => void;
   onNavigateSection: (sectionId: string) => void;
   onOpenSearch: () => void;
   onOpenAccount: () => void;
@@ -34,6 +36,7 @@ export function Header({
   activeSegment,
   onNavigateCollection,
   onNavigateLookbook,
+  onNavigateStylist,
   onNavigateSection,
   onOpenSearch,
   onOpenAccount,
@@ -93,6 +96,7 @@ export function Header({
   const isMenActive = currentView === 'collection' && activeSegment === 'men';
   const isWomenActive = currentView === 'collection' && activeSegment === 'women';
   const isLookbookActive = currentView === 'campaigns' || currentView === 'campaign';
+  const isStylistActive = currentView === 'stylist';
   const isAccountActive = currentView === 'account' || currentView === 'auth';
 
   return (
@@ -187,6 +191,25 @@ export function Header({
               <span
                 className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ${
                   isLookbookActive ? 'w-full' : 'w-0 group-hover:w-full'
+                }`}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onNavigateStylist();
+              }}
+              className={`group relative py-1 text-[11px] font-medium uppercase tracking-[0.18em] whitespace-nowrap shrink-0 transition-colors ${
+                isStylistActive
+                  ? 'text-[#F2F0EB]'
+                  : 'text-[#F2F0EB]/80 hover:text-[#F2F0EB]'
+              }`}
+            >
+              Stylist
+              <span
+                className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ${
+                  isStylistActive ? 'w-full' : 'w-0 group-hover:w-full'
                 }`}
               />
             </button>
@@ -296,6 +319,13 @@ export function Header({
                   action: () => {
                     setMobileOpen(false);
                     onNavigateLookbook();
+                  },
+                },
+                {
+                  label: 'Stylist',
+                  action: () => {
+                    setMobileOpen(false);
+                    onNavigateStylist();
                   },
                 },
                 { label: 'New Arrivals', action: () => handleSectionLink('new-arrivals') },

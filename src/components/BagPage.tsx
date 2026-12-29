@@ -1,12 +1,13 @@
 import { FormEvent, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Heart, Minus, Plus, Trash2 } from 'lucide-react';
-import { BagItem, Product } from '../types';
+import { BagItem, Product, PromotionRecord, StoreSettings } from '../types';
 import { formatInr } from '../data/catalog';
+import { lookupPromotionCode } from '../lib/adminStore';
 import {
   FREE_SHIPPING_THRESHOLD,
   computeBagSummary,
-  validatePromoCode,
+  validatePromotionRecord,
 } from '../utils/commerce';
 import { EditorialImage } from './EditorialImage';
 
@@ -14,6 +15,9 @@ interface BagPageProps {
   items: BagItem[];
   products: Product[];
   wishlistIds: string[];
+  settings?: StoreSettings;
+  appliedPromo?: PromotionRecord | null;
+  onApplyPromo?: (promo: PromotionRecord | null) => void;
   onUpdateQty: (key: string, delta: number) => void;
   onRemoveItem: (key: string) => void;
   onMoveToWishlist: (item: BagItem, product: Product) => void;
@@ -26,6 +30,9 @@ export function BagPage({
   items,
   products,
   wishlistIds,
+  settings,
+  appliedPromo = null,
+  onApplyPromo,
   onUpdateQty,
   onRemoveItem,
   onMoveToWishlist,
@@ -33,21 +40,49 @@ export function BagPage({
   onProceedToCheckout,
   onContinueShopping,
 }: BagPageProps) {
-  const [promoInput, setPromoInput] = useState('');
+  const [promoInput, setPromoInput] = useState(appliedPromo?.code ?? '');
+  const [promoBusy, setPromoBusy] = useState(false);
   const [promoFeedback, setPromoFeedback] = useState<{
     type: 'error' | 'info' | 'success';
     message: string;
-  } | null>(null);
+  } | null>(
+    appliedPromo
+      ? {
+          type: 'success',
+          message: `Code ${appliedPromo.code} applied.`,
+        }
+      : null
+  );
 
-  const summary = computeBagSummary(items, products, 'standard');
+  const summary = computeBagSummary(items, products, 'standard', 0, {
+    appliedPromo,
+    freeShippingThresholdInr: settings?.freeShippingThresholdInr ?? FREE_SHIPPING_THRESHOLD,
+    standardShippingInr: settings?.standardShippingInr,
+    expressShippingInr: settings?.expressShippingInr,
+  });
 
-  const handlePromoSubmit = (e: FormEvent) => {
+  const handlePromoSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const result = validatePromoCode(promoInput);
-    setPromoFeedback({
-      type: result.valid ? 'success' : 'error',
-      message: result.message,
-    });
+    const raw = promoInput.trim().toUpperCase();
+    if (!raw) {
+      onApplyPromo?.(null);
+      setPromoFeedback({ type: 'error', message: 'Enter a promotional code to validate.' });
+      return;
+    }
+    setPromoBusy(true);
+    try {
+      const record = await lookupPromotionCode(raw);
+      const check = validatePromotionRecord(record, summary.subtotalInr);
+      if (check.valid && record) {
+        onApplyPromo?.(record);
+        setPromoFeedback({ type: 'success', message: check.message });
+      } else {
+        onApplyPromo?.(null);
+        setPromoFeedback({ type: 'error', message: check.message });
+      }
+    } finally {
+      setPromoBusy(false);
+    }
   };
 
   return (
@@ -312,6 +347,14 @@ export function BagPage({
                         : formatInr(summary.shippingInr)}
                     </dd>
                   </div>
+                  {summary.discountInr > 0 && appliedPromo && (
+                    <div className="flex items-center justify-between text-[#1F5A34]">
+                      <dt>Promo ({appliedPromo.code})</dt>
+                      <dd className="font-mono-tabular">
+                        −{formatInr(summary.discountInr)}
+                      </dd>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between border-t border-[#111111]/12 pt-4 text-base font-semibold text-[#111111]">
                     <dt>Estimated Total</dt>
                     <dd className="font-mono-tabular">
@@ -321,7 +364,7 @@ export function BagPage({
                 </dl>
 
                 {/* Promotional Code Validation Interface */}
-                <form onSubmit={handlePromoSubmit} className="mt-6">
+                <form onSubmit={(e) => void handlePromoSubmit(e)} className="mt-6">
                   <label
                     htmlFor="vanta-promo-code"
                     className="block text-[10px] font-medium uppercase tracking-[0.18em] text-[#595651]"
@@ -342,9 +385,10 @@ export function BagPage({
                     />
                     <button
                       type="submit"
-                      className="shrink-0 border border-[#111111]/30 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
+                      disabled={promoBusy}
+                      className="shrink-0 border border-[#111111]/30 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB] disabled:opacity-50"
                     >
-                      Apply
+                      {promoBusy ? 'Checking…' : 'Apply'}
                     </button>
                   </div>
                   {promoFeedback ? (
@@ -352,7 +396,7 @@ export function BagPage({
                       role="status"
                       className={`mt-2.5 text-xs leading-relaxed ${
                         promoFeedback.type === 'success'
-                          ? 'text-[#111111]'
+                          ? 'text-[#1F5A34]'
                           : 'text-[#6A2E2A]'
                       }`}
                     >
@@ -360,7 +404,7 @@ export function BagPage({
                     </p>
                   ) : (
                     <p className="mt-2 text-[11px] leading-relaxed text-[#595651]">
-                      Archive 04 currently has no active promotional codes configured.
+                      Codes are verified against active VANTA promotions in Firestore.
                     </p>
                   )}
                 </form>

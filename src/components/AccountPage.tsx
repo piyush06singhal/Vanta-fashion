@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, LogOut, RefreshCw } from 'lucide-react';
-import { GarmentSize, Product } from '../types';
+import { GarmentSize, Product, StylePreferences } from '../types';
 import { AccountSection } from '../utils/collectionRouting';
 import { useAuth } from '../contexts/AuthContext';
 import { EMAIL_REGEX } from '../lib/customerStore';
@@ -10,6 +10,7 @@ import { OrdersPage, ORDER_STATUS_LABELS } from './OrdersPage';
 import { OrderDetailPage } from './OrderDetailPage';
 import { AddressBookSection } from './AddressBookSection';
 import { WishlistPage } from './WishlistPage';
+import { StylePreferencesSection } from './StylePreferencesSection';
 
 interface AccountPageProps {
   section: AccountSection;
@@ -17,6 +18,9 @@ interface AccountPageProps {
   products: Product[];
   wishlistIds: string[];
   wishlistColorPrefs: Record<string, string | undefined>;
+  stylePreferences: StylePreferences;
+  stylePersistenceNote: string;
+  onSaveStylePreferences: (prefs: StylePreferences) => Promise<void> | void;
   onNavigateSection: (section: AccountSection, orderRef?: string) => void;
   onRemoveWishlist: (productId: string) => void;
   onOpenProduct: (product: Product, colorId?: string) => void;
@@ -28,6 +32,7 @@ interface AccountPageProps {
 const NAV_ITEMS: { id: AccountSection; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'profile', label: 'Profile' },
+  { id: 'style', label: 'Style Profile' },
   { id: 'orders', label: 'Orders' },
   { id: 'addresses', label: 'Addresses' },
   { id: 'wishlist', label: 'Wishlist' },
@@ -39,6 +44,9 @@ export function AccountPage({
   products,
   wishlistIds,
   wishlistColorPrefs,
+  stylePreferences,
+  stylePersistenceNote,
+  onSaveStylePreferences,
   onNavigateSection,
   onRemoveWishlist,
   onOpenProduct,
@@ -590,6 +598,17 @@ export function AccountPage({
                     </div>
                   </form>
                 )}
+              </div>
+            )}
+
+            {section === 'style' && (
+              <div className="max-w-3xl">
+                <StylePreferencesSection
+                  theme="light"
+                  preferences={stylePreferences}
+                  onSave={onSaveStylePreferences}
+                  persistenceNote={stylePersistenceNote}
+                />
               </div>
             )}
 

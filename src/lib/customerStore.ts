@@ -17,6 +17,8 @@ import {
   CustomerAddress,
   OrderStatus,
   PreviewOrder,
+  ProductCategory,
+  StylePreferences,
   UserProfile,
   WishlistEntry,
 } from '../types';
@@ -39,6 +41,43 @@ export function sanitizePhone(phone: string): string {
   return phone.trim().slice(0, 24);
 }
 
+const VALID_CATEGORIES: ProductCategory[] = ['outerwear', 'hoodies', 'tees', 'trousers'];
+
+export function sanitizeStylePreferences(raw: unknown): StylePreferences | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const cleanList = (val: unknown, max: number) =>
+    Array.isArray(val)
+      ? Array.from(
+          new Set(
+            val
+              .map((entry) => (typeof entry === 'string' ? entry.trim().slice(0, 40) : ''))
+              .filter(Boolean)
+          )
+        ).slice(0, max)
+      : [];
+
+  const preferredCategories = cleanList(obj.preferredCategories, 4).filter((c): c is ProductCategory =>
+    VALID_CATEGORIES.includes(c as ProductCategory)
+  );
+  const budgetRaw = Number(obj.budgetMaxInr);
+  const budgetMaxInr =
+    obj.budgetMaxInr === null || obj.budgetMaxInr === undefined || obj.budgetMaxInr === ''
+      ? null
+      : Number.isFinite(budgetRaw) && budgetRaw > 0
+      ? Math.min(Math.round(budgetRaw), 500000)
+      : null;
+
+  return {
+    styles: cleanList(obj.styles, 8),
+    preferredColors: cleanList(obj.preferredColors, 8),
+    preferredFits: cleanList(obj.preferredFits, 6),
+    preferredCategories,
+    budgetMaxInr,
+    updatedAt: typeof obj.updatedAt === 'string' ? obj.updatedAt.slice(0, 40) : undefined,
+  };
+}
+
 // === Customer Profile ===
 export async function fetchCustomerProfile(uid: string): Promise<UserProfile | null> {
   const path = `users/${uid}`;
@@ -53,6 +92,7 @@ export async function fetchCustomerProfile(uid: string): Promise<UserProfile | n
       phone: typeof data.phone === 'string' ? data.phone : '',
       defaultAddressId:
         typeof data.defaultAddressId === 'string' ? data.defaultAddressId : '',
+      stylePreferences: sanitizeStylePreferences(data.stylePreferences),
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
@@ -115,6 +155,41 @@ export async function saveCustomerProfile(
       phone,
       defaultAddressId: defaultAddressId || undefined,
     };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function saveCustomerStylePreferences(
+  uid: string,
+  prefs: StylePreferences
+): Promise<StylePreferences> {
+  const path = `users/${uid}`;
+  const clean = sanitizeStylePreferences({
+    ...prefs,
+    updatedAt: new Date().toISOString(),
+  }) ?? {
+    styles: [],
+    preferredColors: [],
+    preferredFits: [],
+    preferredCategories: [],
+    budgetMaxInr: null,
+    updatedAt: new Date().toISOString(),
+  };
+
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      stylePreferences: {
+        styles: clean.styles,
+        preferredColors: clean.preferredColors,
+        preferredFits: clean.preferredFits,
+        preferredCategories: clean.preferredCategories,
+        budgetMaxInr: clean.budgetMaxInr,
+        updatedAt: clean.updatedAt ?? new Date().toISOString(),
+      },
+      updatedAt: serverTimestamp(),
+    });
+    return clean;
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -452,6 +527,7 @@ export async function createCustomerOrder(
       subtotalInr: Number(order.subtotalInr ?? order.totalInr),
       shippingInr: Number(order.shippingInr ?? 0),
       discountInr: Number(order.discountInr ?? 0),
+      ...(order.promoCode ? { promoCode: clip(order.promoCode.toUpperCase(), 32) } : {}),
       totalInr: Number(order.totalInr),
       status: 'placed',
       deliveryMethod: order.deliveryMethod ?? 'standard',
