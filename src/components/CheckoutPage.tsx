@@ -252,9 +252,6 @@ export function CheckoutPage({
               <span>Back to Bag</span>
             </button>
 
-            <span className="font-mono-tabular text-[11px] uppercase tracking-[0.18em] text-[#B6B0A7]">
-              Archive 04 · Step 02 / 03
-            </span>
           </div>
 
           <motion.div
@@ -389,7 +386,12 @@ export function CheckoutPage({
                 )}
 
                 {/* 01 — CONTACT INFORMATION */}
-                <fieldset className="border-t border-[#111111]/18 pt-6">
+                <motion.fieldset
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
+                  className="border-t border-[#111111]/18 pt-6"
+                >
                   <legend className="pr-4 font-mono-tabular text-[11px] font-medium uppercase tracking-[0.2em] text-[#111111]">
                     01 — Contact Information
                   </legend>
@@ -470,10 +472,15 @@ export function CheckoutPage({
                       )}
                     </div>
                   </div>
-                </fieldset>
+                </motion.fieldset>
 
                 {/* 02 — DELIVERY ADDRESS */}
-                <fieldset className="border-t border-[#111111]/18 pt-6">
+                <motion.fieldset
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+                  className="border-t border-[#111111]/18 pt-6"
+                >
                   <legend className="pr-4 font-mono-tabular text-[11px] font-medium uppercase tracking-[0.2em] text-[#111111]">
                     02 — Delivery Address
                   </legend>
@@ -671,22 +678,27 @@ export function CheckoutPage({
                         htmlFor="checkout-notes"
                         className="block text-[10px] font-medium uppercase tracking-[0.18em] text-[#595651]"
                       >
-                        Courier Note (Optional)
+                        Order Note &amp; Special Instructions (Optional)
                       </label>
-                      <input
+                      <textarea
                         id="checkout-notes"
-                        type="text"
+                        rows={3}
                         value={draft.notes}
                         onChange={(e) => updateField('notes', e.target.value)}
-                        placeholder="Gate code or preferred delivery window"
-                        className={fieldClass(false)}
+                        placeholder="Gate code, bespoke packaging preference, or preferred delivery window"
+                        className={`${fieldClass(false)} resize-none py-2`}
                       />
                     </div>
                   </div>
-                </fieldset>
+                </motion.fieldset>
 
                 {/* 03 — DELIVERY METHOD */}
-                <fieldset className="border-t border-[#111111]/18 pt-6">
+                <motion.fieldset
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                  className="border-t border-[#111111]/18 pt-6"
+                >
                   <legend className="pr-4 font-mono-tabular text-[11px] font-medium uppercase tracking-[0.2em] text-[#111111]">
                     03 — Delivery Method
                   </legend>
@@ -735,10 +747,15 @@ export function CheckoutPage({
                       );
                     })}
                   </div>
-                </fieldset>
+                </motion.fieldset>
 
                 {/* 04 — PAYMENT METHOD */}
-                <fieldset className="border-t border-[#111111]/18 pt-6">
+                <motion.fieldset
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                  className="border-t border-[#111111]/18 pt-6"
+                >
                   <legend className="pr-4 font-mono-tabular text-[11px] font-medium uppercase tracking-[0.2em] text-[#111111]">
                     04 — Payment Method (Preview)
                   </legend>
@@ -787,10 +804,15 @@ export function CheckoutPage({
                       );
                     })}
                   </div>
-                </fieldset>
+                </motion.fieldset>
 
                 {/* 05 — ORDER REVIEW & SUBMIT */}
-                <fieldset className="border-t border-[#111111]/18 pt-6">
+                <motion.fieldset
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                  className="border-t border-[#111111]/18 pt-6"
+                >
                   <legend className="pr-4 font-mono-tabular text-[11px] font-medium uppercase tracking-[0.2em] text-[#111111]">
                     05 — Order Review
                   </legend>
@@ -843,7 +865,7 @@ export function CheckoutPage({
                   <p className="mt-3 text-[11px] text-[#595651]">
                     By placing this preview order, your bag selection and contact details are stored locally in your browser. No real payment is taken or shipped.
                   </p>
-                </fieldset>
+                </motion.fieldset>
               </div>
 
               {/* Right Column: Sticky Order Summary (Desktop) */}

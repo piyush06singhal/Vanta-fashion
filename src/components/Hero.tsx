@@ -57,19 +57,7 @@ export function Hero({ onExplore, onOpenLookbook }: HeroProps) {
         style={{ y: copyY, opacity: copyOpacity }}
         className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-col justify-end px-5 pb-8 pt-36 sm:pb-10 md:px-10 md:pb-12 lg:px-12 lg:pb-14"
       >
-        {/* Right-aligned subtle seasonal marker on desktop for cleaner left model breathing room */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-          className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] uppercase tracking-[0.24em] text-[#D8D3CA] sm:text-[11px] md:mb-5"
-        >
-          <span>AW26 · Archive 04</span>
-          <span aria-hidden="true" className="text-[#B6B0A7]">
-            /
-          </span>
-          <span>Seasonal Campaign</span>
-        </motion.div>
+
 
         {/* Monumental VANTA wordmark tightly anchored below model torso */}
         <div className="overflow-hidden">

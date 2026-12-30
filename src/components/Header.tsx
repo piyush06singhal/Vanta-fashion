@@ -135,18 +135,6 @@ export function Header({
                 onClick: () => handleCollectionLink('all'),
               },
               {
-                id: 'men',
-                label: 'Men',
-                active: isMenActive,
-                onClick: () => handleCollectionLink('men'),
-              },
-              {
-                id: 'women',
-                label: 'Women',
-                active: isWomenActive,
-                onClick: () => handleCollectionLink('women'),
-              },
-              {
                 id: 'lookbook',
                 label: 'Lookbook',
                 active: isLookbookActive,
@@ -294,8 +282,6 @@ export function Header({
             <nav className="flex flex-col gap-3 py-8">
               {[
                 { label: 'Collections', action: () => handleCollectionLink('all') },
-                { label: 'Men', action: () => handleCollectionLink('men') },
-                { label: 'Women', action: () => handleCollectionLink('women') },
                 {
                   label: 'Lookbook',
                   action: () => {

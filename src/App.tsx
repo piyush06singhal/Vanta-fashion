@@ -454,6 +454,11 @@ export default function App() {
       }
 
       if (parsed.view === 'checkout') {
+        if (!user || !isVerified) {
+          showToast('Please sign in to access checkout and place payments.');
+          window.location.hash = '#login';
+          return;
+        }
         setCurrentView('checkout');
         window.scrollTo({ top: 0, behavior: 'auto' });
         return;
@@ -586,6 +591,13 @@ export default function App() {
   }, []);
 
   const navigateToCheckout = useCallback(() => {
+    if (!user || !isVerified) {
+      showToast('Please sign in or create an account to proceed to checkout and make payments.');
+      setActiveAuthMode('login');
+      setCurrentView('auth');
+      window.location.hash = '#login';
+      return;
+    }
     const hash = buildCheckoutHash();
     setBagOpen(false);
     setCurrentView('checkout');
@@ -593,7 +605,7 @@ export default function App() {
       window.history.pushState(null, '', hash);
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  }, [user, isVerified, showToast]);
 
   const navigateToOrderConfirmation = useCallback((orderRef?: string) => {
     const hash = buildOrderConfirmationHash(orderRef);

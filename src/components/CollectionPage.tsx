@@ -222,7 +222,7 @@ export function CollectionPage({
               <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
               <span>Back to Editorial</span>
             </button>
-            <span className="text-[#B6B0A7]">Collection 01 / Archive 04</span>
+            <span className="text-[#B6B0A7]">VANTA Archive</span>
           </div>
 
           <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">

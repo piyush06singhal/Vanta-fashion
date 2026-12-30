@@ -21,6 +21,8 @@ export const PRODUCT_CATEGORY_TO_TRYON: Record<string, TryOnCategory> = {
   hoodies: 'tops',
   tees: 'tops',
   trousers: 'bottoms',
+  footwear: 'tops',
+  accessories: 'tops',
 };
 
 const IDM_VTON_BASE = 'https://yisol-idm-vton.hf.space';

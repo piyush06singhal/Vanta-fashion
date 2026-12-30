@@ -110,9 +110,6 @@ export function BagPage({
               <span>Continue Shopping</span>
             </button>
 
-            <span className="font-mono-tabular text-[11px] uppercase tracking-[0.18em] text-[#B6B0A7]">
-              Archive 04 · Step 01 / 03
-            </span>
           </div>
 
           <motion.div

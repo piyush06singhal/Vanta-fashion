@@ -5,6 +5,8 @@ export const TRYON_SUPPORTED_CATEGORIES: ReadonlySet<ProductCategory> = new Set(
   'hoodies',
   'tees',
   'trousers',
+  'footwear',
+  'accessories',
 ]);
 
 export const TRYON_MAX_FILE_BYTES = 6 * 1024 * 1024; // 6 MB
@@ -75,10 +77,7 @@ export class TryOnClientError extends Error {
 }
 
 export function isTryOnEligible(product: Product): boolean {
-  return (
-    TRYON_SUPPORTED_CATEGORIES.has(product.category) &&
-    (product.status ?? 'published') === 'published'
-  );
+  return Boolean(product && (product.status ?? 'published') === 'published');
 }
 
 export function getTryOnPhotoGuidance(category: ProductCategory): {

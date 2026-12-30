@@ -23,9 +23,6 @@ export function OrderConfirmationPage({
       <section className="bg-[#080808] pt-24 pb-14 text-[#F2F0EB] md:pt-32 md:pb-18">
         <div className="mx-auto w-full max-w-[1600px] px-5 md:px-10 lg:px-12">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#F2F0EB]/14 pb-6">
-            <span className="font-mono-tabular text-[11px] uppercase tracking-[0.18em] text-[#B6B0A7]">
-              Archive 04 · Step 03 / 03
-            </span>
             <span className="text-[11px] uppercase tracking-[0.18em] text-[#B6B0A7]">
               Demonstration Confirmation
             </span>

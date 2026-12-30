@@ -90,23 +90,17 @@ export function FeaturedCollection({
         <div className="border-b border-[#111111]/15 pb-8 lg:pb-10">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <div className="mb-3 flex flex-wrap items-center gap-3 text-[11px] uppercase tracking-[0.2em] text-[#4B4742]">
-                <span>Collection 01</span>
-                <span aria-hidden="true">·</span>
-                <span>Archive 04</span>
-                {activeSegment !== 'all' && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <button
-                      type="button"
-                      onClick={() => onSegmentChange('all')}
-                      className="underline underline-offset-4 transition-colors hover:text-[#111111]"
-                    >
-                      Showing {activeSegment} (Clear)
-                    </button>
-                  </>
-                )}
-              </div>
+              {activeSegment !== 'all' && (
+                <div className="mb-3">
+                  <button
+                    type="button"
+                    onClick={() => onSegmentChange('all')}
+                    className="text-[11px] uppercase tracking-[0.2em] text-[#4B4742] underline underline-offset-4 transition-colors hover:text-[#111111]"
+                  >
+                    Showing {activeSegment} (Clear)
+                  </button>
+                </div>
+              )}
               <h2
                 id="featured-heading"
                 className="font-display text-[clamp(3rem,6.4vw,5.75rem)] font-bold uppercase leading-[0.9] tracking-[-0.015em] text-[#111111] [text-wrap:balance]"
