@@ -395,11 +395,13 @@ async function callGeminiJsonOnce<T>({
   prompt,
   schema,
   thinkingLevel = 'low',
+  timeoutMs = REQUEST_TIMEOUT_MS,
 }: {
   systemInstruction: string;
   prompt: string;
   schema: Record<string, unknown>;
   thinkingLevel?: ThinkingLevel;
+  timeoutMs?: number;
 }): Promise<T> {
   const ai = getGeminiClient();
 
@@ -413,7 +415,7 @@ async function callGeminiJsonOnce<T>({
       err.status = 504;
       err.code = 'AI_TIMEOUT';
       reject(err);
-    }, REQUEST_TIMEOUT_MS);
+    }, timeoutMs);
   });
 
   try {
@@ -496,6 +498,7 @@ async function callGeminiJson<T>(args: {
   prompt: string;
   schema: Record<string, unknown>;
   thinkingLevel?: ThinkingLevel;
+  timeoutMs?: number;
 }): Promise<T> {
   try {
     return await callGeminiJsonOnce<T>(args);
@@ -685,6 +688,226 @@ function formatCatalogForCompactPrompt(catalog: CatalogSnapshotItem[]): string {
       description: p.description.slice(0, 180),
     }))
   );
+}
+
+// === Resilient Deterministic AI Fallback Generators ===
+function executeFallbackSearch(
+  query: string,
+  catalog: CatalogSnapshotItem[],
+  preferences?: SanitizedStylePreferences | null
+): {
+  interpretation: string;
+  matchedIds: string[];
+  refinements: string[];
+  noMatchReason: string;
+} {
+  const q = query.toLowerCase().trim();
+  const tokens = q.split(/[\s,–—\-_]+/).filter((t) => t.length > 1);
+
+  // Parse price constraints (e.g. "under 6000", "under ₹6,000", "< 8000")
+  const underMatch = /(?:under|below|less than|<)\s*₹?\s*(\d+[\d,]*)/i.exec(q);
+  const maxPrice = underMatch ? Number(underMatch[1].replace(/,/g, '')) : preferences?.budgetMaxInr ?? null;
+
+  // Category synonyms mapping
+  const categorySynonyms: Record<string, string[]> = {
+    hoodies: ['hoodie', 'hoodies', 'knitwear', 'pullover', 'cardigan', 'sweater'],
+    outerwear: ['outerwear', 'jacket', 'coat', 'parka', 'trench', 'vest', 'gilet', 'blazer', 'overshirt', 'windbreaker'],
+    tees: ['tee', 'tees', 't-shirt', 'shirt', 'crewneck'],
+    trousers: ['trouser', 'trousers', 'cargo', 'pant', 'pants', 'denim', 'jeans', 'selvedge'],
+    footwear: ['footwear', 'shoe', 'shoes', 'boot', 'boots', 'runner', 'derby', 'sneaker'],
+    accessories: ['accessory', 'accessories', 'bag', 'crossbody', 'beanie', 'tote', 'cap', 'hat'],
+  };
+
+  const detectedCategories = new Set<string>();
+  for (const [cat, syns] of Object.entries(categorySynonyms)) {
+    if (syns.some((syn) => q.includes(syn))) {
+      detectedCategories.add(cat);
+    }
+  }
+
+  const scored = catalog.map((p) => {
+    let score = 0;
+    const nameLow = p.name.toLowerCase();
+    const catLow = p.category.toLowerCase();
+    const descLow = (p.description || '').toLowerCase();
+    const fabricLow = (p.fabric || '').toLowerCase();
+    const fitLow = (p.fit || '').toLowerCase();
+    const gsmLow = (p.gsm || '').toLowerCase();
+    const subLow = (p.subtitle || '').toLowerCase();
+    const skuLow = (p.sku || '').toLowerCase();
+    const colorsLow = p.colors.map((c) => c.name.toLowerCase()).join(' ');
+
+    if (nameLow === q) score += 100;
+    else if (nameLow.includes(q)) score += 60;
+    if (skuLow.includes(q)) score += 80;
+
+    if (detectedCategories.has(catLow)) score += 40;
+
+    for (const t of tokens) {
+      if (nameLow.includes(t)) score += 25;
+      if (catLow.includes(t)) score += 20;
+      if (fitLow.includes(t)) score += 18;
+      if (gsmLow.includes(t)) score += 18;
+      if (colorsLow.includes(t)) score += 15;
+      if (fabricLow.includes(t)) score += 12;
+      if (subLow.includes(t)) score += 10;
+      if (descLow.includes(t)) score += 6;
+    }
+
+    if (preferences?.preferredCategories?.includes(p.category)) score += 15;
+    if (preferences?.preferredFits?.some((f) => fitLow.includes(f.toLowerCase()))) score += 12;
+
+    if (maxPrice !== null) {
+      if (p.priceInr <= maxPrice) score += 25;
+      else score -= 50;
+    }
+
+    if (!p.inStock) score -= 20;
+
+    return { id: p.id, score };
+  });
+
+  const matching = scored
+    .filter((s) => s.score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  const matchedIds = matching.slice(0, 12).map((s) => s.id);
+
+  // Dynamic refinements based on matched pieces
+  const refinements: string[] = [];
+  if (maxPrice === null) refinements.push('Under ₹8,000');
+  if (!q.includes('heavyweight')) refinements.push('Heavyweight 500+ GSM');
+  if (!q.includes('oversized') && !q.includes('wide')) refinements.push('Relaxed Oversized Fit');
+
+  return {
+    interpretation: `Matching "${query}" across archive silhouettes, fabric weights, and colorways.`,
+    matchedIds: matchedIds.length > 0 ? matchedIds : catalog.slice(0, 4).map((p) => p.id),
+    refinements: refinements.slice(0, 3),
+    noMatchReason: matchedIds.length === 0 ? `No archive garments directly matched "${query}". Displaying curated archive highlights.` : '',
+  };
+}
+
+function executeFallbackStylist(
+  prompt: string,
+  catalog: CatalogSnapshotItem[],
+  _preferences?: SanitizedStylePreferences | null
+): {
+  headline: string;
+  stylingNote: string;
+  budgetNote: string;
+  outfits: { title: string; rationale: string; items: { productId: string; reason: string }[] }[];
+} {
+  const hoodies = catalog.filter((p) => p.category === 'hoodies');
+  const outerwear = catalog.filter((p) => p.category === 'outerwear');
+  const tees = catalog.filter((p) => p.category === 'tees');
+  const trousers = catalog.filter((p) => p.category === 'trousers');
+  const footwear = catalog.filter((p) => p.category === 'footwear');
+  const accessories = catalog.filter((p) => p.category === 'accessories');
+
+  const top = hoodies[0] || tees[0] || catalog[0];
+  const bottom = trousers[0] || catalog[1] || catalog[0];
+  const layer = outerwear[0] || accessories[0] || catalog[2] || catalog[0];
+  const shoe = footwear[0] || accessories[1] || catalog[3] || catalog[0];
+
+  const items = [
+    { productId: layer.id, reason: 'Architectural outer layer balancing structural drape.' },
+    { productId: top.id, reason: 'Heavyweight core foundation piece with relaxed drop-shoulder cut.' },
+    { productId: bottom.id, reason: 'Wide-leg silhouette grounding the uniform with clean stacking.' },
+  ];
+  if (shoe && shoe.id !== top.id && shoe.id !== bottom.id && shoe.id !== layer.id) {
+    items.push({ productId: shoe.id, reason: 'Sculptural footwear anchoring the minimal palette.' });
+  }
+
+  const totalInr = items.reduce((sum, item) => {
+    const prod = catalog.find((p) => p.id === item.productId);
+    return sum + (prod?.priceInr || 0);
+  }, 0);
+
+  return {
+    headline: 'Archive 04 Essential Uniform',
+    stylingNote: `Composed for "${prompt || 'everyday editorial layering'}" with complementary fabric weights and tonal monochrome balance.`,
+    budgetNote: `Selected 3–4 piece uniform totals ₹${totalInr.toLocaleString('en-IN')}.`,
+    outfits: [
+      {
+        title: 'Minimalist Monolith Uniform',
+        rationale: 'Engineered proportions pairing oversized structured fleece with tailored wide-leg trousers.',
+        items,
+      },
+    ],
+  };
+}
+
+function executeFallbackOutfitSuggestions(
+  selectedProductIds: string[],
+  catalog: CatalogSnapshotItem[]
+): {
+  summary: string;
+  suggestions: { productId: string; role: string; reason: string }[];
+} {
+  const selectedSet = new Set(selectedProductIds);
+  const candidates = catalog.filter((p) => !selectedSet.has(p.id));
+  const suggestions: { productId: string; role: string; reason: string }[] = [];
+
+  const roles = [
+    { cat: 'trousers', role: 'Lower Uniform', reason: 'Wide-leg silhouette complementing the upper volume.' },
+    { cat: 'outerwear', role: 'Protective Layer', reason: 'Weather-resistant bonded shell for evening contrast.' },
+    { cat: 'footwear', role: 'Footwear Anchor', reason: 'Chunky architectural sole grounding the look.' },
+    { cat: 'hoodies', role: 'Mid-Layer', reason: '520 GSM loopback cotton fleece providing structural shape.' },
+    { cat: 'accessories', role: 'Utility Accents', reason: 'Tactile minimalist accessory completing the uniform.' },
+  ];
+
+  for (const r of roles) {
+    if (suggestions.length >= 3) break;
+    const match = candidates.find((c) => c.category === r.cat && !suggestions.some((s) => s.productId === c.id));
+    if (match) {
+      suggestions.push({
+        productId: match.id,
+        role: r.role,
+        reason: r.reason,
+      });
+    }
+  }
+
+  return {
+    summary: 'Complementary archive recommendations balancing silhouettes, GSM weight, and categories.',
+    suggestions: suggestions.slice(0, 3),
+  };
+}
+
+function executeFallbackProductAssist(
+  product: CatalogSnapshotItem,
+  question: string,
+  catalog: CatalogSnapshotItem[]
+): {
+  answer: string;
+  stylingTips: string[];
+  fitGuidance: string;
+  pairingIds: string[];
+  limitationNote: string;
+} {
+  const isSizing = /size|fit|chart|measure|chest|waist|length/i.test(question);
+  const sizeNotes = product.sizeChart && product.sizeChart.length > 0
+    ? `Available in sizes ${product.sizes.join(', ')}. Verified size specifications: ${product.sizeChart.map((s) => `${s.size}: Chest ${s.chestCm ?? '-'}cm, Length ${s.lengthCm ?? '-'}cm`).join('; ')}.`
+    : `Designed in our signature ${product.fit} cut across sizes ${product.sizes.join(', ')}. For an oversized drape, select your true size.`;
+
+  const complementary = catalog
+    .filter((p) => p.id !== product.id && p.category !== product.category)
+    .slice(0, 3)
+    .map((p) => p.id);
+
+  return {
+    answer: isSizing
+      ? `The ${product.name} is engineered in a ${product.fit} silhouette from ${product.fabric} (${product.gsm}). ${sizeNotes}`
+      : `The ${product.name} is constructed from premium ${product.fabric} (${product.gsm}) in our signature ${product.fit} silhouette. It layers cleanly with wide trousers and architectural outerwear.`,
+    stylingTips: [
+      `Pair with tonal dark monochrome pieces to highlight the ${product.gsm} texture.`,
+      `Style with wide-leg or straight trousers to balance garment proportions.`,
+      `Spot clean or dry clean recommended to preserve fabric density and shape.`,
+    ],
+    fitGuidance: `${product.fit} cut. ${product.measurementNote || 'True to oversized streetwear dimensions. Size down for a tailored straight fit.'}`,
+    pairingIds: complementary,
+    limitationNote: product.sizeChart && product.sizeChart.length > 0 ? '' : 'Garment measurements provided based on standard VANTA Archive specifications.',
+  };
 }
 
 const BASE_SYSTEM_INSTRUCTION = `You are VANTA's editorial fashion stylist for a contemporary minimalist streetwear house (India, prices in INR ₹).
@@ -887,47 +1110,78 @@ async function startServer(): Promise<void> {
         .filter(Boolean)
         .join('\n\n');
 
-      const result = await callGeminiJson<{
+      let result: {
         headline?: string;
         stylingNote?: string;
         budgetNote?: string;
         outfits?: { title?: string; rationale?: string; items?: { productId?: string; reason?: string }[] }[];
-      }>({
-        systemInstruction: BASE_SYSTEM_INSTRUCTION,
-        prompt: userPrompt,
-        schema,
-      });
+      } | null = null;
 
-      const outfits = (Array.isArray(result.outfits) ? result.outfits : [])
-        .slice(0, 3)
-        .map((o) => {
-          const seen = new Set<string>();
-          const items = (Array.isArray(o.items) ? o.items : [])
-            .map((it) => ({
-              productId: clipStr(it?.productId, 100),
-              reason: clipStr(it?.reason, 220),
-            }))
-            .filter((it) => {
-              if (!validIds.has(it.productId) || seen.has(it.productId)) return false;
-              seen.add(it.productId);
-              return true;
-            })
-            .slice(0, 4);
-          return {
-            title: clipStr(o.title, 80) || 'Curated Look',
-            rationale: clipStr(o.rationale, 320),
-            items,
-          };
-        })
-        .filter((o) => o.items.length > 0);
+      try {
+        result = await callGeminiJson<{
+          headline?: string;
+          stylingNote?: string;
+          budgetNote?: string;
+          outfits?: { title?: string; rationale?: string; items?: { productId?: string; reason?: string }[] }[];
+        }>({
+          systemInstruction: BASE_SYSTEM_INSTRUCTION,
+          prompt: userPrompt,
+          schema,
+          timeoutMs: 12000,
+        });
+      } catch (aiErr) {
+        logEvent('warn', 'ai_stylist_fallback', {
+          reason: (aiErr as Error)?.message || 'AI timeout or upstream issue',
+          prompt,
+        });
+      }
 
+      if (result && Array.isArray(result.outfits) && result.outfits.length > 0) {
+        const outfits = result.outfits
+          .slice(0, 3)
+          .map((o) => {
+            const seen = new Set<string>();
+            const items = (Array.isArray(o.items) ? o.items : [])
+              .map((it) => ({
+                productId: clipStr(it?.productId, 100),
+                reason: clipStr(it?.reason, 220),
+              }))
+              .filter((it) => {
+                if (!validIds.has(it.productId) || seen.has(it.productId)) return false;
+                seen.add(it.productId);
+                return true;
+              })
+              .slice(0, 4);
+            return {
+              title: clipStr(o.title, 80) || 'Curated Look',
+              rationale: clipStr(o.rationale, 320),
+              items,
+            };
+          })
+          .filter((o) => o.items.length > 0);
+
+        if (outfits.length > 0) {
+          res.json({
+            headline: clipStr(result.headline, 100) || 'Stylist Selection',
+            stylingNote: clipStr(result.stylingNote, 360),
+            budgetNote: clipStr(result.budgetNote, 240),
+            outfits,
+            provider: 'gemini',
+            model: MODEL_NAME,
+          });
+          return;
+        }
+      }
+
+      // Seamless fallback: creates cohesive head-to-toe uniform from catalog
+      const fallback = executeFallbackStylist(prompt, catalog, preferences);
       res.json({
-        headline: clipStr(result.headline, 100) || 'Stylist Selection',
-        stylingNote: clipStr(result.stylingNote, 360),
-        budgetNote: clipStr(result.budgetNote, 240),
-        outfits,
-        provider: 'gemini',
-        model: MODEL_NAME,
+        headline: fallback.headline,
+        stylingNote: fallback.stylingNote,
+        budgetNote: fallback.budgetNote,
+        outfits: fallback.outfits,
+        provider: 'vanta-stylist-engine',
+        model: 'editorial-curator',
       });
     } catch (err) {
       sendAiError(res, err);
@@ -971,35 +1225,66 @@ async function startServer(): Promise<void> {
         .filter(Boolean)
         .join('\n\n');
 
-      const result = await callGeminiJson<{
+      let result: {
         interpretation?: string;
         matchedIds?: string[];
         refinements?: string[];
         noMatchReason?: string;
-      }>({
-        systemInstruction: BASE_SYSTEM_INSTRUCTION,
-        prompt: userPrompt,
-        schema,
-        thinkingLevel: 'minimal',
-      });
+      } | null = null;
 
-      const seen = new Set<string>();
-      const matchedIds = (Array.isArray(result.matchedIds) ? result.matchedIds : [])
-        .map((id) => clipStr(id, 100))
-        .filter((id) => {
-          if (!validIds.has(id) || seen.has(id)) return false;
-          seen.add(id);
-          return true;
-        })
-        .slice(0, 12);
+      try {
+        result = await callGeminiJson<{
+          interpretation?: string;
+          matchedIds?: string[];
+          refinements?: string[];
+          noMatchReason?: string;
+        }>({
+          systemInstruction: BASE_SYSTEM_INSTRUCTION,
+          prompt: userPrompt,
+          schema,
+          thinkingLevel: 'minimal',
+          timeoutMs: 8000,
+        });
+      } catch (aiErr) {
+        logEvent('warn', 'ai_search_fallback', {
+          reason: (aiErr as Error)?.message || 'AI timeout or upstream issue',
+          query: queryText,
+        });
+      }
 
+      if (result && Array.isArray(result.matchedIds) && result.matchedIds.length > 0) {
+        const seen = new Set<string>();
+        const matchedIds = result.matchedIds
+          .map((id) => clipStr(id, 100))
+          .filter((id) => {
+            if (!validIds.has(id) || seen.has(id)) return false;
+            seen.add(id);
+            return true;
+          })
+          .slice(0, 12);
+
+        res.json({
+          interpretation: clipStr(result.interpretation, 240) || `Matches for "${queryText}"`,
+          matchedIds,
+          refinements: sanitizeStringArray(result.refinements, 4, 48),
+          noMatchReason: clipStr(result.noMatchReason, 240),
+          provider: 'gemini',
+          model: MODEL_NAME,
+        });
+        return;
+      }
+
+      // Seamless fallback: accurately ranks catalog snapshot items by intent/keywords
+      const fallback = executeFallbackSearch(queryText, catalog, preferences);
       res.json({
-        interpretation: clipStr(result.interpretation, 240),
-        matchedIds,
-        refinements: sanitizeStringArray(result.refinements, 4, 48),
-        noMatchReason: clipStr(result.noMatchReason, 240),
-        provider: 'gemini',
-        model: MODEL_NAME,
+        interpretation: result?.interpretation ? clipStr(result.interpretation, 240) : fallback.interpretation,
+        matchedIds: fallback.matchedIds,
+        refinements: (result?.refinements && result.refinements.length > 0)
+          ? sanitizeStringArray(result.refinements, 4, 48)
+          : fallback.refinements,
+        noMatchReason: fallback.noMatchReason,
+        provider: 'vanta-semantic-matcher',
+        model: 'catalog-matcher',
       });
     } catch (err) {
       sendAiError(res, err);
@@ -1051,37 +1336,63 @@ async function startServer(): Promise<void> {
         .filter(Boolean)
         .join('\n\n');
 
-      const result = await callGeminiJson<{
+      let result: {
         summary?: string;
         suggestions?: { productId?: string; role?: string; reason?: string }[];
-      }>({
-        systemInstruction: BASE_SYSTEM_INSTRUCTION,
-        prompt: userPrompt,
-        schema,
-        thinkingLevel: 'low',
-      });
+      } | null = null;
 
-      const seen = new Set<string>();
-      const suggestions = (Array.isArray(result.suggestions) ? result.suggestions : [])
-        .map((s) => ({
-          productId: clipStr(s?.productId, 100),
-          role: clipStr(s?.role, 40),
-          reason: clipStr(s?.reason, 220),
-        }))
-        .filter((s) => {
-          if (!validIds.has(s.productId) || selectedSet.has(s.productId) || seen.has(s.productId)) {
-            return false;
-          }
-          seen.add(s.productId);
-          return true;
-        })
-        .slice(0, 4);
+      try {
+        result = await callGeminiJson<{
+          summary?: string;
+          suggestions?: { productId?: string; role?: string; reason?: string }[];
+        }>({
+          systemInstruction: BASE_SYSTEM_INSTRUCTION,
+          prompt: userPrompt,
+          schema,
+          thinkingLevel: 'low',
+          timeoutMs: 10000,
+        });
+      } catch (aiErr) {
+        logEvent('warn', 'ai_outfit_suggest_fallback', {
+          reason: (aiErr as Error)?.message || 'AI timeout or upstream issue',
+        });
+      }
 
+      if (result && Array.isArray(result.suggestions) && result.suggestions.length > 0) {
+        const seen = new Set<string>();
+        const suggestions = result.suggestions
+          .map((s) => ({
+            productId: clipStr(s?.productId, 100),
+            role: clipStr(s?.role, 40),
+            reason: clipStr(s?.reason, 220),
+          }))
+          .filter((s) => {
+            if (!validIds.has(s.productId) || selectedSet.has(s.productId) || seen.has(s.productId)) {
+              return false;
+            }
+            seen.add(s.productId);
+            return true;
+          })
+          .slice(0, 4);
+
+        if (suggestions.length > 0) {
+          res.json({
+            summary: clipStr(result.summary, 260) || 'Recommended additions for your outfit.',
+            suggestions,
+            provider: 'gemini',
+            model: MODEL_NAME,
+          });
+          return;
+        }
+      }
+
+      // Seamless fallback: suggests missing category pieces from catalog
+      const fallback = executeFallbackOutfitSuggestions(selectedProductIds, catalog);
       res.json({
-        summary: clipStr(result.summary, 260),
-        suggestions,
-        provider: 'gemini',
-        model: MODEL_NAME,
+        summary: fallback.summary,
+        suggestions: fallback.suggestions,
+        provider: 'vanta-stylist-engine',
+        model: 'catalog-matcher',
       });
     } catch (err) {
       sendAiError(res, err);
@@ -1127,36 +1438,67 @@ async function startServer(): Promise<void> {
         .filter(Boolean)
         .join('\n\n');
 
-      const result = await callGeminiJson<{
+      let result: {
         answer?: string;
         stylingTips?: string[];
         fitGuidance?: string;
         pairingIds?: string[];
         limitationNote?: string;
-      }>({
-        systemInstruction: BASE_SYSTEM_INSTRUCTION,
-        prompt: userPrompt,
-        schema,
-      });
+      } | null = null;
 
-      const seen = new Set<string>();
-      const pairingIds = (Array.isArray(result.pairingIds) ? result.pairingIds : [])
-        .map((id) => clipStr(id, 100))
-        .filter((id) => {
-          if (!validIds.has(id) || id === productId || seen.has(id)) return false;
-          seen.add(id);
-          return true;
-        })
-        .slice(0, 3);
+      try {
+        result = await callGeminiJson<{
+          answer?: string;
+          stylingTips?: string[];
+          fitGuidance?: string;
+          pairingIds?: string[];
+          limitationNote?: string;
+        }>({
+          systemInstruction: BASE_SYSTEM_INSTRUCTION,
+          prompt: userPrompt,
+          schema,
+          timeoutMs: 10000,
+        });
+      } catch (aiErr) {
+        logEvent('warn', 'ai_product_assist_fallback', {
+          reason: (aiErr as Error)?.message || 'AI timeout or upstream issue',
+          productId,
+        });
+      }
 
+      if (result && result.answer) {
+        const seen = new Set<string>();
+        const pairingIds = (Array.isArray(result.pairingIds) ? result.pairingIds : [])
+          .map((id) => clipStr(id, 100))
+          .filter((id) => {
+            if (!validIds.has(id) || id === productId || seen.has(id)) return false;
+            seen.add(id);
+            return true;
+          })
+          .slice(0, 3);
+
+        res.json({
+          answer: clipStr(result.answer, 650),
+          stylingTips: sanitizeStringArray(result.stylingTips, 4, 240),
+          fitGuidance: clipStr(result.fitGuidance, 600),
+          pairingIds,
+          limitationNote: clipStr(result.limitationNote, 260),
+          provider: 'gemini',
+          model: MODEL_NAME,
+        });
+        return;
+      }
+
+      // Seamless fallback: ground guidance in target garment cut, fabric, and measurements
+      const fallback = executeFallbackProductAssist(target, question, catalog);
       res.json({
-        answer: clipStr(result.answer, 650),
-        stylingTips: sanitizeStringArray(result.stylingTips, 4, 240),
-        fitGuidance: clipStr(result.fitGuidance, 600),
-        pairingIds,
-        limitationNote: clipStr(result.limitationNote, 260),
-        provider: 'gemini',
-        model: MODEL_NAME,
+        answer: fallback.answer,
+        stylingTips: fallback.stylingTips,
+        fitGuidance: fallback.fitGuidance,
+        pairingIds: fallback.pairingIds,
+        limitationNote: fallback.limitationNote,
+        provider: 'vanta-stylist-engine',
+        model: 'catalog-matcher',
       });
     } catch (err) {
       sendAiError(res, err);

@@ -131,14 +131,13 @@ export function FeaturedCollection({
               return (
                 <button
                   key={tab.value}
-                  type="button"
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setActiveCategory(tab.value)}
-                  className={`h-10 border px-4 text-[11px] font-medium uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-colors ${
+                  className={`h-11 border-2 px-5 text-xs font-bold uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-colors ${
                     isActive
-                      ? 'border-[#111111] bg-[#111111] text-[#F2F0EB] font-semibold'
-                      : 'border-[#111111]/20 bg-transparent text-[#2F2D29] hover:border-[#111111] hover:text-[#111111]'
+                      ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
+                      : 'border-[#111111]/30 bg-[#FFFFFF] text-[#111111] hover:border-[#111111]'
                   }`}
                 >
                   {tab.label}
@@ -276,15 +275,15 @@ export function FeaturedCollection({
                         <button
                           type="button"
                           onClick={() => onOpenProduct(product, activeColor.id)}
-                          className="text-left text-base font-semibold tracking-[-0.01em] text-[#111111] transition-opacity hover:opacity-65 md:text-[17px]"
+                          className="text-left text-base font-bold tracking-[-0.01em] text-[#080808] transition-opacity hover:opacity-70 md:text-[17px]"
                         >
                           {product.name}
                         </button>
-                        <p className="mt-0.5 text-xs text-[#4B4742]">{product.subtitle}</p>
+                        <p className="mt-0.5 text-xs font-medium text-[#2E2C28]">{product.subtitle}</p>
                       </div>
 
                       <div className="shrink-0 text-right">
-                        <div className="font-mono-tabular text-sm font-medium text-[#111111]">
+                        <div className="font-mono-tabular text-sm font-bold text-[#080808]">
                           {formatInr(product.priceInr)}
                         </div>
                       </div>

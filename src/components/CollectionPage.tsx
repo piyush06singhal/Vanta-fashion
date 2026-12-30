@@ -253,7 +253,7 @@ export function CollectionPage({
           {/* Primary Category Navigation Strip */}
           <nav
             aria-label="Collection categories"
-            className="no-scrollbar mt-10 flex items-center gap-2.5 overflow-x-auto border-t border-[#F2F0EB]/14 pt-6 sm:flex-wrap sm:overflow-visible"
+            className="no-scrollbar mt-10 flex items-center gap-3 overflow-x-auto border-t-2 border-[#F2F0EB]/20 pt-6 sm:flex-wrap sm:overflow-visible"
           >
             {CATEGORY_NAV.map((item) => {
               const isActive = filters.category === item.value;
@@ -262,10 +262,10 @@ export function CollectionPage({
                   key={item.value}
                   type="button"
                   onClick={() => onChangeFilters({ ...filters, category: item.value })}
-                  className={`h-10 whitespace-nowrap shrink-0 border px-4 text-[11px] font-medium uppercase tracking-[0.16em] transition-colors ${
+                  className={`h-11 whitespace-nowrap shrink-0 border-2 px-5 text-xs font-bold uppercase tracking-[0.16em] transition-colors ${
                     isActive
-                      ? 'border-[#F2F0EB] bg-[#F2F0EB] text-[#080808] font-semibold'
-                      : 'border-[#F2F0EB]/20 bg-[#131312] text-[#D0CAC0] hover:border-[#F2F0EB]/60 hover:text-[#F2F0EB]'
+                      ? 'border-[#F2F0EB] bg-[#F2F0EB] text-[#080808]'
+                      : 'border-[#F2F0EB]/30 bg-[#141414] text-[#DDD9D0] hover:border-[#F2F0EB] hover:text-[#FFFFFF]'
                   }`}
                 >
                   {item.label}
@@ -279,11 +279,11 @@ export function CollectionPage({
       {/* Sticky Editorial Filter Bar */}
       <div
         ref={filterBarRef}
-        className="sticky top-16 z-30 border-b border-[#111111]/15 bg-[#F2F0EB]/96 backdrop-blur-md md:top-[72px]"
+        className="sticky top-16 z-30 border-b-2 border-[#111111]/20 bg-[#F2F0EB]/98 backdrop-blur-md md:top-[72px]"
       >
         <div className="mx-auto w-full max-w-[1600px] px-5 md:px-10 lg:px-12">
-          <div className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+            <div className="flex flex-wrap items-center gap-3">
               {/* Structured Filter Drawer Trigger (Mobile + Desktop All-Filters View) */}
               <button
                 type="button"
@@ -291,35 +291,35 @@ export function CollectionPage({
                   setOpenMenu(null);
                   setMobileDrawerOpen(true);
                 }}
-                className={`inline-flex h-10 items-center gap-2 border px-4 text-[11px] font-semibold uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-colors ${
+                className={`inline-flex h-11 items-center gap-2.5 border-2 px-4.5 text-xs font-bold uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-colors ${
                   activeCount > 0
                     ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
-                    : 'border-[#111111]/28 bg-[#EAE6DE]/60 text-[#111111] hover:border-[#111111]'
+                    : 'border-[#111111]/35 bg-[#FFFFFF] text-[#111111] hover:border-[#111111]'
                 }`}
               >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <SlidersHorizontal className="h-4 w-4" />
                 <span>All Filters{activeCount > 0 ? ` (${activeCount})` : ''}</span>
               </button>
 
               {/* Desktop Horizontal Framed Filter Triggers */}
-              <div className="hidden items-center gap-2 lg:flex">
+              <div className="hidden items-center gap-2.5 lg:flex">
                 {/* Segment Dropdown */}
                 <div className="relative">
                   <button
                     type="button"
                     onClick={() => setOpenMenu(openMenu === 'segment' ? null : 'segment')}
                     aria-expanded={openMenu === 'segment'}
-                    className={`inline-flex h-10 items-center gap-2 border px-3.5 text-[11px] font-medium uppercase tracking-[0.15em] whitespace-nowrap shrink-0 transition-colors ${
+                    className={`inline-flex h-11 items-center gap-2 border-2 px-4 text-xs font-semibold uppercase tracking-[0.14em] whitespace-nowrap shrink-0 transition-colors ${
                       filters.segment !== 'all' || openMenu === 'segment'
-                        ? 'border-[#111111] bg-[#EAE6DE] text-[#111111]'
-                        : 'border-[#111111]/20 bg-[#F2F0EB] text-[#2F2D29] hover:border-[#111111] hover:text-[#111111]'
+                        ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
+                        : 'border-[#111111]/30 bg-[#FFFFFF] text-[#111111] hover:border-[#111111]'
                     }`}
                   >
                     <span>
                       Segment{filters.segment !== 'all' ? `: ${filters.segment}` : ''}
                     </span>
                     <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                      className={`h-4 w-4 transition-transform duration-200 ${
                         openMenu === 'segment' ? 'rotate-180' : ''
                       }`}
                     />
@@ -331,9 +331,9 @@ export function CollectionPage({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 4 }}
                         transition={{ duration: 0.16 }}
-                        className="absolute left-0 top-full z-40 mt-2 w-56 border border-[#111111]/25 bg-[#F2F0EB] p-2.5 shadow-xl"
+                        className="absolute left-0 top-full z-40 mt-2 w-64 border-2 border-[#111111] bg-[#FFFFFF] p-3 shadow-2xl"
                       >
-                        <p className="px-3 pb-2 font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#4B4742]">
+                        <p className="px-3 pb-2.5 font-mono-tabular text-xs font-bold uppercase tracking-[0.18em] text-[#111111]">
                           Audience Segment
                         </p>
                         <div className="space-y-1">
@@ -347,14 +347,14 @@ export function CollectionPage({
                                   onChangeFilters({ ...filters, segment: seg });
                                   setOpenMenu(null);
                                 }}
-                                className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-[11px] uppercase tracking-[0.16em] transition-colors ${
+                                className={`flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-semibold uppercase tracking-[0.16em] transition-colors ${
                                   active
                                     ? 'bg-[#111111] text-[#F2F0EB]'
-                                    : 'text-[#111111] hover:bg-[#E4E0D8]'
+                                    : 'text-[#111111] hover:bg-[#F2F0EB]'
                                 }`}
                               >
                                 <span>{seg === 'all' ? 'All Segments' : seg}</span>
-                                {active && <Check className="h-3.5 w-3.5" />}
+                                {active && <Check className="h-4 w-4 stroke-[2.5]" />}
                               </button>
                             );
                           })}
@@ -370,15 +370,15 @@ export function CollectionPage({
                     type="button"
                     onClick={() => setOpenMenu(openMenu === 'fit' ? null : 'fit')}
                     aria-expanded={openMenu === 'fit'}
-                    className={`inline-flex h-10 items-center gap-2 border px-3.5 text-[11px] font-medium uppercase tracking-[0.15em] whitespace-nowrap shrink-0 transition-colors ${
+                    className={`inline-flex h-11 items-center gap-2 border-2 px-4 text-xs font-semibold uppercase tracking-[0.14em] whitespace-nowrap shrink-0 transition-colors ${
                       filters.fits.length > 0 || openMenu === 'fit'
-                        ? 'border-[#111111] bg-[#EAE6DE] text-[#111111]'
-                        : 'border-[#111111]/20 bg-[#F2F0EB] text-[#2F2D29] hover:border-[#111111] hover:text-[#111111]'
+                        ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
+                        : 'border-[#111111]/30 bg-[#FFFFFF] text-[#111111] hover:border-[#111111]'
                     }`}
                   >
                     <span>Fit{filters.fits.length > 0 ? ` (${filters.fits.length})` : ''}</span>
                     <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                      className={`h-4 w-4 transition-transform duration-200 ${
                         openMenu === 'fit' ? 'rotate-180' : ''
                       }`}
                     />
@@ -390,17 +390,17 @@ export function CollectionPage({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 4 }}
                         transition={{ duration: 0.16 }}
-                        className="absolute left-0 top-full z-40 mt-2 w-60 border border-[#111111]/25 bg-[#F2F0EB] p-2.5 shadow-xl"
+                        className="absolute left-0 top-full z-40 mt-2 w-68 border-2 border-[#111111] bg-[#FFFFFF] p-3 shadow-2xl"
                       >
-                        <div className="flex items-center justify-between px-3 pb-2">
-                          <span className="font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#4B4742]">
+                        <div className="flex items-center justify-between px-3 pb-2.5">
+                          <span className="font-mono-tabular text-xs font-bold uppercase tracking-[0.18em] text-[#111111]">
                             Silhouette Fit
                           </span>
                           {filters.fits.length > 0 && (
                             <button
                               type="button"
                               onClick={() => onChangeFilters({ ...filters, fits: [] })}
-                              className="text-[10px] uppercase tracking-[0.14em] text-[#111111] underline underline-offset-4"
+                              className="text-xs font-bold uppercase tracking-[0.14em] text-[#111111] underline underline-offset-4"
                             >
                               Clear
                             </button>
@@ -419,14 +419,14 @@ export function CollectionPage({
                                     fits: toggleArrayValue<FitFilter>(filters.fits, opt.value),
                                   })
                                 }
-                                className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-[11px] uppercase tracking-[0.16em] transition-colors ${
+                                className={`flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-semibold uppercase tracking-[0.16em] transition-colors ${
                                   active
                                     ? 'bg-[#111111] text-[#F2F0EB]'
-                                    : 'text-[#111111] hover:bg-[#E4E0D8]'
+                                    : 'text-[#111111] hover:bg-[#F2F0EB]'
                                 }`}
                               >
                                 <span>{opt.label}</span>
-                                {active && <Check className="h-3.5 w-3.5" />}
+                                {active && <Check className="h-4 w-4 stroke-[2.5]" />}
                               </button>
                             );
                           })}
@@ -442,15 +442,15 @@ export function CollectionPage({
                     type="button"
                     onClick={() => setOpenMenu(openMenu === 'gsm' ? null : 'gsm')}
                     aria-expanded={openMenu === 'gsm'}
-                    className={`inline-flex h-10 items-center gap-2 border px-3.5 text-[11px] font-medium uppercase tracking-[0.15em] whitespace-nowrap shrink-0 transition-colors ${
+                    className={`inline-flex h-11 items-center gap-2 border-2 px-4 text-xs font-semibold uppercase tracking-[0.14em] whitespace-nowrap shrink-0 transition-colors ${
                       filters.gsms.length > 0 || openMenu === 'gsm'
-                        ? 'border-[#111111] bg-[#EAE6DE] text-[#111111]'
-                        : 'border-[#111111]/20 bg-[#F2F0EB] text-[#2F2D29] hover:border-[#111111] hover:text-[#111111]'
+                        ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
+                        : 'border-[#111111]/30 bg-[#FFFFFF] text-[#111111] hover:border-[#111111]'
                     }`}
                   >
                     <span>Weight{filters.gsms.length > 0 ? ` (${filters.gsms.length})` : ''}</span>
                     <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                      className={`h-4 w-4 transition-transform duration-200 ${
                         openMenu === 'gsm' ? 'rotate-180' : ''
                       }`}
                     />
@@ -462,17 +462,17 @@ export function CollectionPage({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 4 }}
                         transition={{ duration: 0.16 }}
-                        className="absolute left-0 top-full z-40 mt-2 w-72 border border-[#111111]/25 bg-[#F2F0EB] p-2.5 shadow-xl"
+                        className="absolute left-0 top-full z-40 mt-2 w-76 border-2 border-[#111111] bg-[#FFFFFF] p-3 shadow-2xl"
                       >
-                        <div className="flex items-center justify-between px-3 pb-2">
-                          <span className="font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#4B4742]">
+                        <div className="flex items-center justify-between px-3 pb-2.5">
+                          <span className="font-mono-tabular text-xs font-bold uppercase tracking-[0.18em] text-[#111111]">
                             Fabric Weight (GSM)
                           </span>
                           {filters.gsms.length > 0 && (
                             <button
                               type="button"
                               onClick={() => onChangeFilters({ ...filters, gsms: [] })}
-                              className="text-[10px] uppercase tracking-[0.14em] text-[#111111] underline underline-offset-4"
+                              className="text-xs font-bold uppercase tracking-[0.14em] text-[#111111] underline underline-offset-4"
                             >
                               Clear
                             </button>
@@ -491,16 +491,16 @@ export function CollectionPage({
                                     gsms: toggleArrayValue<GsmFilter>(filters.gsms, opt.value),
                                   })
                                 }
-                                className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-[11px] uppercase tracking-[0.14em] transition-colors ${
+                                className={`flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-semibold uppercase tracking-[0.14em] transition-colors ${
                                   active
                                     ? 'bg-[#111111] text-[#F2F0EB]'
-                                    : 'text-[#111111] hover:bg-[#E4E0D8]'
+                                    : 'text-[#111111] hover:bg-[#F2F0EB]'
                                 }`}
                               >
                                 <span>{opt.label}</span>
-                                <span className="flex items-center gap-2 font-mono-tabular text-[10px] opacity-80">
+                                <span className="flex items-center gap-2 font-mono-tabular text-xs">
                                   <span>{opt.range}</span>
-                                  {active && <Check className="h-3.5 w-3.5" />}
+                                  {active && <Check className="h-4 w-4 stroke-[2.5]" />}
                                 </span>
                               </button>
                             );
@@ -517,17 +517,17 @@ export function CollectionPage({
                     type="button"
                     onClick={() => setOpenMenu(openMenu === 'color' ? null : 'color')}
                     aria-expanded={openMenu === 'color'}
-                    className={`inline-flex h-10 items-center gap-2 border px-3.5 text-[11px] font-medium uppercase tracking-[0.15em] whitespace-nowrap shrink-0 transition-colors ${
+                    className={`inline-flex h-11 items-center gap-2 border-2 px-4 text-xs font-semibold uppercase tracking-[0.14em] whitespace-nowrap shrink-0 transition-colors ${
                       filters.colors.length > 0 || openMenu === 'color'
-                        ? 'border-[#111111] bg-[#EAE6DE] text-[#111111]'
-                        : 'border-[#111111]/20 bg-[#F2F0EB] text-[#2F2D29] hover:border-[#111111] hover:text-[#111111]'
+                        ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
+                        : 'border-[#111111]/30 bg-[#FFFFFF] text-[#111111] hover:border-[#111111]'
                     }`}
                   >
                     <span>
                       Colour{filters.colors.length > 0 ? ` (${filters.colors.length})` : ''}
                     </span>
                     <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                      className={`h-4 w-4 transition-transform duration-200 ${
                         openMenu === 'color' ? 'rotate-180' : ''
                       }`}
                     />
@@ -539,17 +539,17 @@ export function CollectionPage({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 4 }}
                         transition={{ duration: 0.16 }}
-                        className="absolute left-0 top-full z-40 mt-2 w-64 border border-[#111111]/25 bg-[#F2F0EB] p-2.5 shadow-xl"
+                        className="absolute left-0 top-full z-40 mt-2 w-72 border-2 border-[#111111] bg-[#FFFFFF] p-3 shadow-2xl"
                       >
-                        <div className="flex items-center justify-between px-3 pb-2">
-                          <span className="font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#4B4742]">
-                            Colour Tone
+                        <div className="flex items-center justify-between px-3 pb-2.5">
+                          <span className="font-mono-tabular text-xs font-bold uppercase tracking-[0.18em] text-[#111111]">
+                            Colourway Tones
                           </span>
                           {filters.colors.length > 0 && (
                             <button
                               type="button"
                               onClick={() => onChangeFilters({ ...filters, colors: [] })}
-                              className="text-[10px] uppercase tracking-[0.14em] text-[#111111] underline underline-offset-4"
+                              className="text-xs font-bold uppercase tracking-[0.14em] text-[#111111] underline underline-offset-4"
                             >
                               Clear
                             </button>
@@ -571,20 +571,20 @@ export function CollectionPage({
                                     ),
                                   })
                                 }
-                                className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-[11px] uppercase tracking-[0.16em] transition-colors ${
+                                className={`flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-semibold uppercase tracking-[0.16em] transition-colors ${
                                   active
                                     ? 'bg-[#111111] text-[#F2F0EB]'
-                                    : 'text-[#111111] hover:bg-[#E4E0D8]'
+                                    : 'text-[#111111] hover:bg-[#F2F0EB]'
                                 }`}
                               >
-                                <span className="flex items-center gap-2.5">
+                                <span className="flex items-center gap-3">
                                   <span
-                                    className="h-3.5 w-3.5 border border-[#111111]/30"
+                                    className="h-4 w-4 border-2 border-[#111111]/40"
                                     style={{ backgroundColor: opt.hex }}
                                   />
                                   <span>{opt.label}</span>
                                 </span>
-                                {active && <Check className="h-3.5 w-3.5" />}
+                                {active && <Check className="h-4 w-4 stroke-[2.5]" />}
                               </button>
                             );
                           })}
@@ -600,17 +600,17 @@ export function CollectionPage({
                     type="button"
                     onClick={() => setOpenMenu(openMenu === 'price' ? null : 'price')}
                     aria-expanded={openMenu === 'price'}
-                    className={`inline-flex h-10 items-center gap-2 border px-3.5 text-[11px] font-medium uppercase tracking-[0.15em] whitespace-nowrap shrink-0 transition-colors ${
+                    className={`inline-flex h-11 items-center gap-2 border-2 px-4 text-xs font-semibold uppercase tracking-[0.14em] whitespace-nowrap shrink-0 transition-colors ${
                       filters.minPrice !== null ||
                       filters.maxPrice !== null ||
                       openMenu === 'price'
-                        ? 'border-[#111111] bg-[#EAE6DE] text-[#111111]'
-                        : 'border-[#111111]/20 bg-[#F2F0EB] text-[#2F2D29] hover:border-[#111111] hover:text-[#111111]'
+                        ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
+                        : 'border-[#111111]/30 bg-[#FFFFFF] text-[#111111] hover:border-[#111111]'
                     }`}
                   >
                     <span>Price (INR)</span>
                     <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                      className={`h-4 w-4 transition-transform duration-200 ${
                         openMenu === 'price' ? 'rotate-180' : ''
                       }`}
                     />
@@ -622,14 +622,14 @@ export function CollectionPage({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 4 }}
                         transition={{ duration: 0.16 }}
-                        className="absolute left-0 top-full z-40 mt-2 w-80 border border-[#111111]/25 bg-[#F2F0EB] p-4 shadow-xl"
+                        className="absolute left-0 top-full z-40 mt-2 w-84 border-2 border-[#111111] bg-[#FFFFFF] p-4 shadow-2xl"
                       >
-                        <p className="mb-3 font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#4B4742]">
+                        <p className="mb-3 font-mono-tabular text-xs font-bold uppercase tracking-[0.18em] text-[#111111]">
                           Price Range (INR)
                         </p>
                         <div className="grid grid-cols-2 gap-3">
                           <label className="block">
-                            <span className="text-[10px] uppercase tracking-[0.16em] text-[#4B4742]">
+                            <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#111111]">
                               Min (₹)
                             </span>
                             <input
@@ -645,11 +645,11 @@ export function CollectionPage({
                                   minPrice: raw === '' ? null : Math.max(0, Number(raw)),
                                 });
                               }}
-                              className="font-mono-tabular mt-1 w-full border border-[#111111]/25 bg-transparent px-2.5 py-2 text-sm text-[#111111] placeholder-[#6B665F] outline-none focus:border-[#111111]"
+                              className="font-mono-tabular mt-1.5 w-full border-2 border-[#111111]/35 bg-[#F8F7F4] px-3 py-2 text-sm font-bold text-[#111111] placeholder-[#88837C] outline-none focus:border-[#111111]"
                             />
                           </label>
                           <label className="block">
-                            <span className="text-[10px] uppercase tracking-[0.16em] text-[#4B4742]">
+                            <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#111111]">
                               Max (₹)
                             </span>
                             <input
@@ -665,11 +665,11 @@ export function CollectionPage({
                                   maxPrice: raw === '' ? null : Math.max(0, Number(raw)),
                                 });
                               }}
-                              className="font-mono-tabular mt-1 w-full border border-[#111111]/25 bg-transparent px-2.5 py-2 text-sm text-[#111111] placeholder-[#6B665F] outline-none focus:border-[#111111]"
+                              className="font-mono-tabular mt-1.5 w-full border-2 border-[#111111]/35 bg-[#F8F7F4] px-3 py-2 text-sm font-bold text-[#111111] placeholder-[#88837C] outline-none focus:border-[#111111]"
                             />
                           </label>
                         </div>
-                        <div className="mt-4 flex items-center justify-between text-[10px] uppercase tracking-[0.14em] text-[#4B4742]">
+                        <div className="mt-4 flex items-center justify-between border-t border-[#111111]/12 pt-3 text-[11px] font-bold uppercase tracking-[0.14em] text-[#111111]">
                           <span>
                             Range: {formatInr(catalogBounds.min)}–{formatInr(catalogBounds.max)}
                           </span>
@@ -681,7 +681,7 @@ export function CollectionPage({
                               }
                               className="text-[#111111] underline underline-offset-4"
                             >
-                              Reset
+                              Reset Price
                             </button>
                           )}
                         </div>
@@ -698,21 +698,21 @@ export function CollectionPage({
                 <button
                   type="button"
                   onClick={() => onChangeFilters({ ...DEFAULT_COLLECTION_FILTERS })}
-                  className="hidden text-[11px] font-medium uppercase tracking-[0.16em] text-[#4B4742] underline underline-offset-4 transition-colors hover:text-[#111111] xl:inline"
+                  className="hidden text-xs font-bold uppercase tracking-[0.16em] text-[#111111] underline underline-offset-4 transition-colors hover:opacity-75 xl:inline"
                 >
                   Clear All
                 </button>
               )}
 
-              <label className="flex h-10 items-center gap-2 border border-[#111111]/22 bg-[#F2F0EB] px-3 text-[11px] uppercase tracking-[0.14em]">
-                <span className="hidden text-[#4B4742] sm:inline">Sort:</span>
+              <label className="flex h-11 items-center gap-2 border-2 border-[#111111]/30 bg-[#FFFFFF] px-3.5 text-xs uppercase tracking-[0.14em]">
+                <span className="hidden font-bold text-[#111111] sm:inline">Sort:</span>
                 <select
                   value={filters.sort}
                   onChange={(e) =>
                     onChangeFilters({ ...filters, sort: e.target.value as SortOption })
                   }
                   aria-label="Sort collection products"
-                  className="bg-transparent pr-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#111111] outline-none"
+                  className="bg-transparent pr-1 text-xs font-bold uppercase tracking-[0.14em] text-[#111111] outline-none"
                 >
                   {SORT_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -726,8 +726,8 @@ export function CollectionPage({
 
           {/* Active Filter Bar (only visible when filters are active) */}
           {activeTokens.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2.5 border-t border-[#111111]/12 py-3.5">
-              <span className="font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#4B4742]">
+            <div className="flex flex-wrap items-center gap-2.5 border-t-2 border-[#111111]/15 py-3.5">
+              <span className="font-mono-tabular text-xs font-bold uppercase tracking-[0.18em] text-[#111111]">
                 Active:
               </span>
               {activeTokens.map((token) => (
@@ -735,16 +735,16 @@ export function CollectionPage({
                   key={token.id}
                   type="button"
                   onClick={token.remove}
-                  className="inline-flex items-center gap-2 border border-[#111111]/28 bg-[#EAE6DE] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-[#111111] transition-colors hover:border-[#111111] hover:bg-[#111111] hover:text-[#F2F0EB]"
+                  className="inline-flex items-center gap-2 border-2 border-[#111111] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.15em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
                 >
                   <span>{token.label}</span>
-                  <X className="h-3 w-3" />
+                  <X className="h-3.5 w-3.5 stroke-[2.5]" />
                 </button>
               ))}
               <button
                 type="button"
                 onClick={() => onChangeFilters({ ...DEFAULT_COLLECTION_FILTERS })}
-                className="ml-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#4B4742] underline underline-offset-4 transition-colors hover:text-[#111111]"
+                className="ml-2 text-xs font-bold uppercase tracking-[0.18em] text-[#111111] underline underline-offset-4 transition-colors hover:opacity-70"
               >
                 Clear All
               </button>
@@ -886,9 +886,9 @@ export function CollectionPage({
                   </div>
 
                   {/* Swiss Hairline Product Metadata */}
-                  <div className="mt-3.5 flex flex-1 flex-col justify-between gap-3 border-t border-[#111111]/14 pt-3.5 sm:mt-4 sm:pt-4">
+                  <div className="mt-3.5 flex flex-1 flex-col justify-between gap-3 border-t-2 border-[#111111]/18 pt-3.5 sm:mt-4 sm:pt-4">
                     <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] uppercase tracking-[0.15em] text-[#4B4742] sm:text-[11px]">
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#2E2C28]">
                         <span className="font-mono-tabular">{product.sku}</span>
                         <span>{product.gsm}</span>
                       </div>
@@ -897,16 +897,16 @@ export function CollectionPage({
                         <button
                           type="button"
                           onClick={() => onOpenProduct(product, activeColor.id)}
-                          className="text-left text-sm font-semibold leading-snug text-[#111111] transition-opacity hover:opacity-65 sm:text-base"
+                          className="text-left text-sm font-bold leading-snug text-[#080808] transition-opacity hover:opacity-70 sm:text-base"
                         >
                           {product.name}
                         </button>
-                        <span className="font-mono-tabular shrink-0 text-xs font-medium text-[#111111] sm:text-sm">
+                        <span className="font-mono-tabular shrink-0 text-xs font-bold text-[#080808] sm:text-sm">
                           {formatInr(product.priceInr)}
                         </span>
                       </div>
 
-                      <p className="hidden text-xs text-[#4B4742] sm:block">{product.fabric}</p>
+                      <p className="hidden text-xs font-medium text-[#2E2C28] sm:block">{product.fabric}</p>
                     </div>
 
                     {/* Swatches + Explore */}
@@ -1021,77 +1021,88 @@ export function CollectionPage({
               exit={{ x: '100%' }}
               transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="flex h-full w-full max-w-[420px] flex-col bg-[#F2F0EB] text-[#111111] shadow-2xl"
+              className="flex h-full w-full max-w-[500px] flex-col bg-[#F2F0EB] text-[#111111] shadow-2xl"
             >
-              <div className="flex items-center justify-between border-b border-[#111111]/14 px-5 py-4">
-                <h2 className="font-display text-2xl font-bold uppercase tracking-[0.06em]">
-                  Filter Archive
-                </h2>
+              <div className="flex items-center justify-between border-b-2 border-[#111111] px-6 py-5">
+                <div>
+                  <h2 className="font-display text-3xl font-bold uppercase tracking-[0.04em] text-[#111111]">
+                    Filter Archive
+                  </h2>
+                  <p className="text-xs uppercase tracking-[0.14em] text-[#111111]">
+                    Refine by segment, silhouette, weight & price
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => setMobileDrawerOpen(false)}
                   aria-label="Close filters"
-                  className="flex h-10 w-10 items-center justify-center text-[#111111]"
+                  className="flex h-11 w-11 items-center justify-center border-2 border-[#111111] bg-[#FFFFFF] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
                 >
-                  <X className="h-5 w-5" />
+                  <X className="h-5 w-5 stroke-[2.5]" />
                 </button>
               </div>
 
-              <div className="flex-1 space-y-7 overflow-y-auto px-5 py-6">
+              <div className="flex-1 space-y-8 overflow-y-auto px-6 py-6">
                 {/* Segment */}
                 <div>
-                  <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#595651]">
-                    Segment
+                  <h3 className="mb-3 font-mono-tabular text-xs font-bold uppercase tracking-[0.2em] text-[#111111]">
+                    Audience Segment
                   </h3>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(['all', 'men', 'women', 'unisex'] as AudienceSegment[]).map((seg) => (
-                      <button
-                        key={seg}
-                        type="button"
-                        onClick={() => setDraftFilters((prev) => ({ ...prev, segment: seg }))}
-                        className={`h-10 border text-[11px] font-medium uppercase tracking-[0.14em] transition-colors ${
-                          draftFilters.segment === seg
-                            ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
-                            : 'border-[#111111]/20 text-[#111111]'
-                        }`}
-                      >
-                        {seg === 'all' ? 'All' : seg}
-                      </button>
-                    ))}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {(['all', 'men', 'women', 'unisex'] as AudienceSegment[]).map((seg) => {
+                      const active = draftFilters.segment === seg;
+                      return (
+                        <button
+                          key={seg}
+                          type="button"
+                          onClick={() => setDraftFilters((prev) => ({ ...prev, segment: seg }))}
+                          className={`h-12 border-2 px-3 text-xs font-bold uppercase tracking-[0.16em] transition-colors ${
+                            active
+                              ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
+                              : 'border-[#111111]/30 bg-[#FFFFFF] text-[#111111] hover:border-[#111111]'
+                          }`}
+                        >
+                          {seg === 'all' ? 'All Segments' : seg}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
                 {/* Category */}
                 <div>
-                  <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#595651]">
+                  <h3 className="mb-3 font-mono-tabular text-xs font-bold uppercase tracking-[0.2em] text-[#111111]">
                     Category
                   </h3>
-                  <div className="grid grid-cols-2 gap-2">
-                    {CATEGORY_NAV.map((cat) => (
-                      <button
-                        key={cat.value}
-                        type="button"
-                        onClick={() =>
-                          setDraftFilters((prev) => ({ ...prev, category: cat.value }))
-                        }
-                        className={`h-10 border text-[11px] font-medium uppercase tracking-[0.12em] transition-colors ${
-                          draftFilters.category === cat.value
-                            ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
-                            : 'border-[#111111]/20 text-[#111111]'
-                        }`}
-                      >
-                        {cat.label}
-                      </button>
-                    ))}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {CATEGORY_NAV.map((cat) => {
+                      const active = draftFilters.category === cat.value;
+                      return (
+                        <button
+                          key={cat.value}
+                          type="button"
+                          onClick={() =>
+                            setDraftFilters((prev) => ({ ...prev, category: cat.value }))
+                          }
+                          className={`h-12 border-2 px-3 text-xs font-bold uppercase tracking-[0.14em] transition-colors ${
+                            active
+                              ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
+                              : 'border-[#111111]/30 bg-[#FFFFFF] text-[#111111] hover:border-[#111111]'
+                          }`}
+                        >
+                          {cat.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
                 {/* Fit */}
                 <div>
-                  <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#595651]">
-                    Fit
+                  <h3 className="mb-3 font-mono-tabular text-xs font-bold uppercase tracking-[0.2em] text-[#111111]">
+                    Silhouette Fit
                   </h3>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-3 gap-2.5">
                     {FIT_OPTIONS.map((opt) => {
                       const active = draftFilters.fits.includes(opt.value);
                       return (
@@ -1104,10 +1115,10 @@ export function CollectionPage({
                               fits: toggleArrayValue<FitFilter>(prev.fits, opt.value),
                             }))
                           }
-                          className={`h-10 border text-[10px] font-medium uppercase tracking-[0.12em] ${
+                          className={`h-12 border-2 px-2 text-xs font-bold uppercase tracking-[0.14em] transition-colors ${
                             active
                               ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
-                              : 'border-[#111111]/20 text-[#111111]'
+                              : 'border-[#111111]/30 bg-[#FFFFFF] text-[#111111] hover:border-[#111111]'
                           }`}
                         >
                           {opt.label}
@@ -1119,10 +1130,10 @@ export function CollectionPage({
 
                 {/* GSM */}
                 <div>
-                  <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#595651]">
+                  <h3 className="mb-3 font-mono-tabular text-xs font-bold uppercase tracking-[0.2em] text-[#111111]">
                     Fabric Weight (GSM)
                   </h3>
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {GSM_OPTIONS.map((opt) => {
                       const active = draftFilters.gsms.includes(opt.value);
                       return (
@@ -1135,14 +1146,14 @@ export function CollectionPage({
                               gsms: toggleArrayValue<GsmFilter>(prev.gsms, opt.value),
                             }))
                           }
-                          className={`flex h-11 w-full items-center justify-between border px-3.5 text-[11px] uppercase tracking-[0.14em] ${
+                          className={`flex h-13 w-full items-center justify-between border-2 px-4 text-xs font-bold uppercase tracking-[0.15em] transition-colors ${
                             active
                               ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
-                              : 'border-[#111111]/20 text-[#111111]'
+                              : 'border-[#111111]/30 bg-[#FFFFFF] text-[#111111] hover:border-[#111111]'
                           }`}
                         >
                           <span>{opt.label}</span>
-                          <span className="font-mono-tabular text-[10px] opacity-75">
+                          <span className="font-mono-tabular text-xs">
                             {opt.range}
                           </span>
                         </button>
@@ -1153,10 +1164,10 @@ export function CollectionPage({
 
                 {/* Colour */}
                 <div>
-                  <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#595651]">
-                    Colourway
+                  <h3 className="mb-3 font-mono-tabular text-xs font-bold uppercase tracking-[0.2em] text-[#111111]">
+                    Colourway Tones
                   </h3>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2.5">
                     {COLOR_FAMILY_OPTIONS.map((opt) => {
                       const active = draftFilters.colors.includes(opt.value);
                       return (
@@ -1169,14 +1180,14 @@ export function CollectionPage({
                               colors: toggleArrayValue<ColorFamilyFilter>(prev.colors, opt.value),
                             }))
                           }
-                          className={`flex h-10 items-center gap-2 border px-3 text-[11px] uppercase tracking-[0.12em] ${
+                          className={`flex h-12 items-center gap-3 border-2 px-3.5 text-xs font-bold uppercase tracking-[0.14em] transition-colors ${
                             active
                               ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
-                              : 'border-[#111111]/20 text-[#111111]'
+                              : 'border-[#111111]/30 bg-[#FFFFFF] text-[#111111] hover:border-[#111111]'
                           }`}
                         >
                           <span
-                            className="h-3 w-3 shrink-0 border border-[#111111]/25"
+                            className="h-4 w-4 shrink-0 border-2 border-[#111111]/40"
                             style={{ backgroundColor: opt.hex }}
                           />
                           <span className="truncate">{opt.label}</span>
@@ -1188,12 +1199,12 @@ export function CollectionPage({
 
                 {/* Price */}
                 <div>
-                  <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#595651]">
+                  <h3 className="mb-3 font-mono-tabular text-xs font-bold uppercase tracking-[0.2em] text-[#111111]">
                     Price Range (INR)
                   </h3>
-                  <div className="grid grid-cols-2 gap-3">
-                    <label>
-                      <span className="text-[10px] uppercase tracking-[0.14em] text-[#595651]">
+                  <div className="grid grid-cols-2 gap-3.5">
+                    <label className="block">
+                      <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#111111]">
                         Min (₹)
                       </span>
                       <input
@@ -1209,11 +1220,11 @@ export function CollectionPage({
                               e.target.value === '' ? null : Math.max(0, Number(e.target.value)),
                           }))
                         }
-                        className="font-mono-tabular mt-1 w-full border-b border-[#111111]/35 bg-transparent py-2 text-sm text-[#111111] outline-none"
+                        className="font-mono-tabular mt-1.5 w-full border-2 border-[#111111]/35 bg-[#FFFFFF] px-3.5 py-2.5 text-sm font-bold text-[#111111] outline-none focus:border-[#111111]"
                       />
                     </label>
-                    <label>
-                      <span className="text-[10px] uppercase tracking-[0.14em] text-[#595651]">
+                    <label className="block">
+                      <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#111111]">
                         Max (₹)
                       </span>
                       <input
@@ -1229,14 +1240,14 @@ export function CollectionPage({
                               e.target.value === '' ? null : Math.max(0, Number(e.target.value)),
                           }))
                         }
-                        className="font-mono-tabular mt-1 w-full border-b border-[#111111]/35 bg-transparent py-2 text-sm text-[#111111] outline-none"
+                        className="font-mono-tabular mt-1.5 w-full border-2 border-[#111111]/35 bg-[#FFFFFF] px-3.5 py-2.5 text-sm font-bold text-[#111111] outline-none focus:border-[#111111]"
                       />
                     </label>
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 border-t border-[#111111]/14 bg-[#EAE6DE] px-5 py-4">
+              <div className="grid grid-cols-2 gap-3 border-t-2 border-[#111111] bg-[#EAE6DE] px-6 py-5">
                 <button
                   type="button"
                   onClick={() => {
@@ -1244,9 +1255,9 @@ export function CollectionPage({
                     onChangeFilters({ ...DEFAULT_COLLECTION_FILTERS });
                     setMobileDrawerOpen(false);
                   }}
-                  className="h-12 border border-[#111111] text-[11px] font-semibold uppercase tracking-[0.18em] text-[#111111]"
+                  className="h-13 border-2 border-[#111111] bg-[#FFFFFF] text-xs font-bold uppercase tracking-[0.18em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
                 >
-                  Reset
+                  Reset All
                 </button>
                 <button
                   type="button"
@@ -1254,7 +1265,7 @@ export function CollectionPage({
                     onChangeFilters(draftFilters);
                     setMobileDrawerOpen(false);
                   }}
-                  className="h-12 bg-[#111111] text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F2F0EB]"
+                  className="h-13 border-2 border-[#111111] bg-[#111111] text-xs font-bold uppercase tracking-[0.18em] text-[#F2F0EB] transition-colors hover:bg-[#282826]"
                 >
                   Apply ({filterAndSortProducts(products, draftFilters).length})
                 </button>
