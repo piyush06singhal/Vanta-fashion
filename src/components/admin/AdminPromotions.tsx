@@ -1,20 +1,28 @@
 import { FormEvent, useState } from 'react';
 import { Edit3, Plus, Trash2, X } from 'lucide-react';
 import { formatInr } from '../../data/catalog';
-import { PromotionRecord } from '../../types';
+import { Product, PromotionCampaignStatus, PromotionEligibility, PromotionRecord, StoreCollection } from '../../types';
 import {
   deletePromotionAdmin,
   sanitizePromoCode,
   savePromotionAdmin,
 } from '../../lib/adminStore';
+import { getEffectivePromotionStatus } from '../../utils/commerce';
 import { AdminConfirmModal } from './AdminConfirmModal';
 
 interface AdminPromotionsProps {
   promotions: PromotionRecord[];
+  products?: Product[];
+  collections?: StoreCollection[];
   onChanged: (msg: string) => Promise<void>;
 }
 
-export function AdminPromotions({ promotions, onChanged }: AdminPromotionsProps) {
+export function AdminPromotions({
+  promotions,
+  products = [],
+  collections = [],
+  onChanged,
+}: AdminPromotionsProps) {
   const [editing, setEditing] = useState<PromotionRecord | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -34,7 +42,13 @@ export function AdminPromotions({ promotions, onChanged }: AdminPromotionsProps)
       maxDiscountInr: 2500,
       maxUses: 100,
       usedCount: 0,
+      startsAt: '',
       expiresAt: '',
+      productIds: [],
+      collectionIds: [],
+      customerEligibility: 'all',
+      stackable: false,
+      campaignStatus: 'active',
       active: true,
     });
   };
@@ -120,18 +134,25 @@ export function AdminPromotions({ promotions, onChanged }: AdminPromotionsProps)
                     {p.usedCount}{p.maxUses ? ` / ${p.maxUses}` : ''}
                   </td>
                   <td className="px-4 py-3 font-mono-tabular text-[#595651]">
-                    {p.expiresAt || 'No expiry'}
+                    {p.startsAt ? `${p.startsAt} → ` : ''}{p.expiresAt || 'No expiry'}
                   </td>
                   <td className="px-4 py-3">
-                    <span
-                      className={`border px-2 py-0.5 font-mono-tabular text-[10px] uppercase ${
-                        p.active
-                          ? 'border-[#1F5A34]/40 text-[#1F5A34]'
-                          : 'border-[#111111]/25 text-[#595651]'
-                      }`}
-                    >
-                      {p.active ? 'Active' : 'Inactive'}
-                    </span>
+                    {(() => {
+                      const st = getEffectivePromotionStatus(p);
+                      return (
+                        <span
+                          className={`border px-2 py-0.5 font-mono-tabular text-[10px] uppercase ${
+                            st === 'active'
+                              ? 'border-[#1F5A34]/40 text-[#1F5A34]'
+                              : st === 'expired'
+                                ? 'border-[#7A2E2A]/40 text-[#7A2E2A]'
+                                : 'border-[#111111]/25 text-[#595651]'
+                          }`}
+                        >
+                          {st}
+                        </span>
+                      );
+                    })()}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1.5">
@@ -272,25 +293,135 @@ export function AdminPromotions({ promotions, onChanged }: AdminPromotionsProps)
                   />
                 </div>
               </div>
-              <div>
-                <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
-                  Expiry Date (optional)
-                </label>
-                <input
-                  type="date"
-                  value={editing.expiresAt ?? ''}
-                  onChange={(e) => setEditing({ ...editing, expiresAt: e.target.value })}
-                  className="mt-1 h-9 w-full border border-[#111111]/20 bg-transparent px-3 font-mono-tabular"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                    Start Date (optional)
+                  </label>
+                  <input
+                    type="date"
+                    value={editing.startsAt ?? ''}
+                    onChange={(e) => setEditing({ ...editing, startsAt: e.target.value })}
+                    className="mt-1 h-9 w-full border border-[#111111]/20 bg-transparent px-3 font-mono-tabular"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                    Expiry Date (optional)
+                  </label>
+                  <input
+                    type="date"
+                    value={editing.expiresAt ?? ''}
+                    onChange={(e) => setEditing({ ...editing, expiresAt: e.target.value })}
+                    className="mt-1 h-9 w-full border border-[#111111]/20 bg-transparent px-3 font-mono-tabular"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                    Eligibility
+                  </label>
+                  <select
+                    value={editing.customerEligibility ?? 'all'}
+                    onChange={(e) =>
+                      setEditing({
+                        ...editing,
+                        customerEligibility: e.target.value as PromotionEligibility,
+                      })
+                    }
+                    className="mt-1 h-9 w-full border border-[#111111]/20 bg-[#F2F0EB] px-2 uppercase"
+                  >
+                    <option value="all">All Customers</option>
+                    <option value="new">New Only</option>
+                    <option value="returning">Returning Only</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                    Campaign Status
+                  </label>
+                  <select
+                    value={editing.campaignStatus ?? 'active'}
+                    onChange={(e) =>
+                      setEditing({
+                        ...editing,
+                        campaignStatus: e.target.value as PromotionCampaignStatus,
+                      })
+                    }
+                    className="mt-1 h-9 w-full border border-[#111111]/20 bg-[#F2F0EB] px-2 uppercase"
+                  >
+                    <option value="draft">Draft</option>
+                    <option value="scheduled">Scheduled</option>
+                    <option value="active">Active</option>
+                    <option value="paused">Paused</option>
+                  </select>
+                </div>
               </div>
-              <label className="inline-flex items-center gap-2 uppercase tracking-[0.12em]">
-                <input
-                  type="checkbox"
-                  checked={editing.active}
-                  onChange={(e) => setEditing({ ...editing, active: e.target.checked })}
-                />
-                <span>Active</span>
-              </label>
+              {(products.length > 0 || collections.length > 0) && (
+                <div className="grid grid-cols-1 gap-3 border-t border-[#111111]/10 pt-3">
+                  {collections.length > 0 && (
+                    <div>
+                      <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                        Restrict to Collection (optional)
+                      </label>
+                      <select
+                        value={editing.collectionIds?.[0] ?? ''}
+                        onChange={(e) =>
+                          setEditing({
+                            ...editing,
+                            collectionIds: e.target.value ? [e.target.value] : [],
+                          })
+                        }
+                        className="mt-1 h-9 w-full border border-[#111111]/20 bg-[#F2F0EB] px-2"
+                      >
+                        <option value="">All Collections</option>
+                        {collections.map((c) => (
+                          <option key={c.id} value={c.id}>{c.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  {products.length > 0 && (
+                    <div>
+                      <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                        Restrict to Product (optional)
+                      </label>
+                      <select
+                        value={editing.productIds?.[0] ?? ''}
+                        onChange={(e) =>
+                          setEditing({
+                            ...editing,
+                            productIds: e.target.value ? [e.target.value] : [],
+                          })
+                        }
+                        className="mt-1 h-9 w-full border border-[#111111]/20 bg-[#F2F0EB] px-2"
+                      >
+                        <option value="">All Products</option>
+                        {products.map((pr) => (
+                          <option key={pr.id} value={pr.id}>{pr.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className="flex flex-wrap gap-5 pt-1">
+                <label className="inline-flex items-center gap-2 uppercase tracking-[0.12em]">
+                  <input
+                    type="checkbox"
+                    checked={editing.active}
+                    onChange={(e) => setEditing({ ...editing, active: e.target.checked })}
+                  />
+                  <span>Active</span>
+                </label>
+                <label className="inline-flex items-center gap-2 uppercase tracking-[0.12em]">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editing.stackable)}
+                    onChange={(e) => setEditing({ ...editing, stackable: e.target.checked })}
+                  />
+                  <span>Allow Stacking</span>
+                </label>
+              </div>
             </div>
             <div className="mt-6 flex gap-3">
               <button

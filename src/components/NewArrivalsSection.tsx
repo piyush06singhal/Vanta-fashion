@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { ArrowUpRight, Heart } from 'lucide-react';
 import { GarmentSize, Product } from '../types';
 import { formatInr } from '../data/catalog';
+import { getVariantStockCount } from '../utils/recommendations';
 import { EditorialImage } from './EditorialImage';
 
 interface NewArrivalsSectionProps {
@@ -89,7 +90,7 @@ export function NewArrivalsSection({
                     onClick={() => onToggleWishlist(product.id)}
                     aria-label={isSaved ? `Remove ${product.name} from saved` : `Save ${product.name}`}
                     aria-pressed={isSaved}
-                    className="flex h-9 w-9 items-center justify-center text-[#111111] transition-transform duration-200 hover:opacity-65 active:scale-90"
+                    className="flex h-10 w-10 items-center justify-center text-[#111111] transition-transform duration-200 hover:opacity-65 active:scale-90"
                   >
                     <Heart
                       className={`h-3.5 w-3.5 stroke-[1.6] ${isSaved ? 'fill-current' : ''}`}
@@ -131,19 +132,33 @@ export function NewArrivalsSection({
                       <span>{secondaryLabel}</span>
                     </div>
                     <div className="grid grid-cols-4 gap-1">
-                      {quickSizes.map((size) => (
-                        <button
-                          key={size}
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onQuickAdd(product, size);
-                          }}
-                          className="h-8 border border-[#F2F0EB]/22 text-[11px] font-medium uppercase tracking-[0.1em] transition-colors hover:border-[#F2F0EB] hover:bg-[#F2F0EB] hover:text-[#111111]"
-                        >
-                          {size}
-                        </button>
-                      ))}
+                      {quickSizes.map((size) => {
+                        const stockCount = getVariantStockCount(product, product.colors[0].id, size);
+                        const outOfStock = stockCount !== null && stockCount <= 0;
+                        return (
+                          <button
+                            key={size}
+                            type="button"
+                            disabled={outOfStock}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (!outOfStock) onQuickAdd(product, size);
+                            }}
+                            aria-label={
+                              outOfStock
+                                ? `${product.name} size ${size} out of stock`
+                                : `Quick add ${product.name} size ${size}`
+                            }
+                            className={`h-8 border text-[11px] font-medium uppercase tracking-[0.1em] transition-colors ${
+                              outOfStock
+                                ? 'cursor-not-allowed border-[#F2F0EB]/10 text-[#898989] line-through'
+                                : 'border-[#F2F0EB]/22 hover:border-[#F2F0EB] hover:bg-[#F2F0EB] hover:text-[#111111]'
+                            }`}
+                          >
+                            {size}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -180,17 +195,30 @@ export function NewArrivalsSection({
 
                   {/* Mobile / Tablet touch-accessible Quick Add row */}
                   <div className="grid grid-cols-4 gap-1.5 lg:hidden">
-                    {quickSizes.map((size) => (
-                      <button
-                        key={size}
-                        type="button"
-                        onClick={() => onQuickAdd(product, size)}
-                        aria-label={`Quick add ${product.name} size ${size}`}
-                        className="h-9 border border-[#111111]/20 text-[11px] font-medium uppercase tracking-[0.08em] text-[#111111] transition-colors active:bg-[#111111] active:text-[#F2F0EB]"
-                      >
-                        {size}
-                      </button>
-                    ))}
+                    {quickSizes.map((size) => {
+                      const stockCount = getVariantStockCount(product, product.colors[0].id, size);
+                      const outOfStock = stockCount !== null && stockCount <= 0;
+                      return (
+                        <button
+                          key={size}
+                          type="button"
+                          disabled={outOfStock}
+                          onClick={() => !outOfStock && onQuickAdd(product, size)}
+                          aria-label={
+                            outOfStock
+                              ? `${product.name} size ${size} out of stock`
+                              : `Quick add ${product.name} size ${size}`
+                          }
+                          className={`h-10 border text-[11px] font-medium uppercase tracking-[0.08em] transition-colors ${
+                            outOfStock
+                              ? 'cursor-not-allowed border-[#111111]/12 text-[#898989] line-through'
+                              : 'border-[#111111]/20 text-[#111111] active:bg-[#111111] active:text-[#F2F0EB]'
+                          }`}
+                        >
+                          {size}
+                        </button>
+                      );
+                    })}
                   </div>
 
                   <div className="flex items-center justify-between border-t border-[#111111]/12 pt-3">
@@ -200,7 +228,7 @@ export function NewArrivalsSection({
                     <button
                       type="button"
                       onClick={() => onOpenProduct(product)}
-                      className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#111111] transition-opacity hover:opacity-60"
+                      className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#111111] whitespace-nowrap shrink-0 transition-opacity hover:opacity-60"
                     >
                       <span>Details</span>
                       <ArrowUpRight className="h-3 w-3" />

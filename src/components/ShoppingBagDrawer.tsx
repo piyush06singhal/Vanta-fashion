@@ -1,15 +1,17 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Minus, Plus, Trash2, X } from 'lucide-react';
-import { BagItem, Product } from '../types';
+import { BagItem, Product, StoreSettings } from '../types';
 import { formatInr } from '../data/catalog';
-import { computeBagSummary } from '../utils/commerce';
+import { FREE_SHIPPING_THRESHOLD, computeBagSummary } from '../utils/commerce';
+import { getVariantStockCount } from '../utils/recommendations';
 import { EditorialImage } from './EditorialImage';
 
 interface ShoppingBagDrawerProps {
   open: boolean;
   items: BagItem[];
   products: Product[];
+  settings?: StoreSettings;
   onClose: () => void;
   onUpdateQty: (key: string, delta: number) => void;
   onRemoveItem: (key: string) => void;
@@ -23,6 +25,7 @@ export function ShoppingBagDrawer({
   open,
   items,
   products,
+  settings,
   onClose,
   onUpdateQty,
   onRemoveItem,
@@ -48,7 +51,11 @@ export function ShoppingBagDrawer({
     grandTotalInr: grandTotal,
     remainingForFreeShipping: remainingForFree,
     freeShippingProgressPct: progressPct,
-  } = computeBagSummary(items, products, 'standard');
+  } = computeBagSummary(items, products, 'standard', 0, {
+    freeShippingThresholdInr: settings?.freeShippingThresholdInr ?? FREE_SHIPPING_THRESHOLD,
+    standardShippingInr: settings?.standardShippingInr,
+    expressShippingInr: settings?.expressShippingInr,
+  });
 
   return (
     <AnimatePresence>
@@ -86,7 +93,7 @@ export function ShoppingBagDrawer({
                 type="button"
                 onClick={onClose}
                 aria-label="Close shopping bag"
-                className="flex h-10 w-10 items-center justify-center text-[#F2F0EB] transition-opacity hover:opacity-65"
+                className="flex h-11 w-11 items-center justify-center text-[#F2F0EB] transition-opacity hover:opacity-65"
               >
                 <X className="h-5 w-5 stroke-[1.5]" />
               </button>
@@ -120,7 +127,7 @@ export function ShoppingBagDrawer({
                     Your uniform awaits.
                   </h3>
                   <p className="mt-3 max-w-xs text-sm leading-relaxed text-[#B6B0A7]">
-                    Explore Archive 04 outerwear, 520 GSM fleece, and wide-leg trousers.
+                    Explore Archive 04 outerwear, 520 GSM fleece, trousers, footwear, and accessories.
                   </p>
                   <button
                     type="button"
@@ -173,7 +180,7 @@ export function ShoppingBagDrawer({
                               type="button"
                               onClick={() => onRemoveItem(item.key)}
                               aria-label={`Remove ${product.name}`}
-                              className="p-1 text-[#898989] transition-colors hover:text-[#F2F0EB]"
+                              className="flex h-9 w-9 shrink-0 items-center justify-center text-[#898989] transition-colors hover:text-[#F2F0EB]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -189,18 +196,22 @@ export function ShoppingBagDrawer({
                               type="button"
                               onClick={() => onUpdateQty(item.key, -1)}
                               aria-label="Decrease quantity"
-                              className="flex h-8 w-8 items-center justify-center text-[#F2F0EB] transition-colors hover:bg-[#F2F0EB]/10"
+                              className="flex h-10 w-10 items-center justify-center text-[#F2F0EB] transition-colors hover:bg-[#F2F0EB]/10"
                             >
                               <Minus className="h-3 w-3" />
                             </button>
-                            <span className="font-mono-tabular w-8 text-center text-xs">
+                            <span className="font-mono-tabular w-9 text-center text-xs">
                               {item.quantity}
                             </span>
                             <button
                               type="button"
+                              disabled={(() => {
+                                const maxStock = getVariantStockCount(product, item.colorId, item.size);
+                                return maxStock !== null && item.quantity >= maxStock;
+                              })()}
                               onClick={() => onUpdateQty(item.key, 1)}
                               aria-label="Increase quantity"
-                              className="flex h-8 w-8 items-center justify-center text-[#F2F0EB] transition-colors hover:bg-[#F2F0EB]/10"
+                              className="flex h-10 w-10 items-center justify-center text-[#F2F0EB] transition-colors hover:bg-[#F2F0EB]/10 disabled:cursor-not-allowed disabled:opacity-35"
                             >
                               <Plus className="h-3 w-3" />
                             </button>

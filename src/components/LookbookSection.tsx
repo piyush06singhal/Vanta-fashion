@@ -75,10 +75,10 @@ export function LookbookSection({
           <button
             type="button"
             onClick={() => onExploreCampaign(0)}
-            className="group inline-flex h-12 w-fit items-center gap-3 border border-[#F2F0EB]/60 bg-[#080808]/45 px-7 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2F0EB] backdrop-blur-sm whitespace-nowrap shrink-0 transition-all duration-200 hover:bg-[#F2F0EB] hover:text-[#080808]"
+            className="group inline-flex h-12 w-fit items-center gap-3 border border-[#F2F0EB]/65 bg-[#080808]/50 px-7 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2F0EB] backdrop-blur-sm whitespace-nowrap shrink-0 transition-colors duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-[#F2F0EB] hover:text-[#080808]"
           >
             <span>Explore Campaign</span>
-            <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </button>
         </div>
       </div>
@@ -90,7 +90,7 @@ export function LookbookSection({
           <div className="flex flex-col gap-10 md:col-span-5">
             <div className="border-t border-[#111111]/18 pt-6">
               <p className="font-mono-tabular text-[11px] uppercase tracking-[0.2em] text-[#595651]">
-                {heroPlate.plateNumber} — {heroPlate.location}
+                {heroPlate.plateNumber} · {heroPlate.location}
               </p>
               <p className="mt-4 max-w-md text-base leading-relaxed text-[#111111]/85">
                 {heroPlate.caption} A visual study in spatial calm, matte surface absorption, and unhurried proportion.

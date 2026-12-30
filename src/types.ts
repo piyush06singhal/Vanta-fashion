@@ -1,8 +1,46 @@
-export type ProductCategory = 'outerwear' | 'hoodies' | 'tees' | 'trousers';
+export type ProductCategory =
+  | 'outerwear'
+  | 'hoodies'
+  | 'tees'
+  | 'trousers'
+  | 'footwear'
+  | 'accessories';
 
 export type AudienceSegment = 'all' | 'men' | 'women' | 'unisex';
 
-export type GarmentSize = 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL';
+export type GarmentSize =
+  | 'XS'
+  | 'S'
+  | 'M'
+  | 'L'
+  | 'XL'
+  | 'XXL'
+  | 'UK 6'
+  | 'UK 7'
+  | 'UK 8'
+  | 'UK 9'
+  | 'UK 10'
+  | 'UK 11'
+  | 'OS';
+
+export interface ProductSizeMeasurement {
+  size: GarmentSize;
+  chestCm?: number;
+  shoulderCm?: number;
+  lengthCm?: number;
+  sleeveCm?: number;
+  waistCm?: number;
+  inseamCm?: number;
+  thighCm?: number;
+  hemOpeningCm?: number;
+  footLengthCm?: number;
+  soleHeightCm?: number;
+  widthCm?: number;
+  heightCm?: number;
+  depthCm?: number;
+  strapDropCm?: number;
+  circumferenceCm?: number;
+}
 
 export interface ProductColor {
   id: string;
@@ -38,6 +76,10 @@ export interface Product {
   details: string[];
   care: string[];
   sizes: GarmentSize[];
+  /** Real per-SKU flat-garment or object measurements in centimetres. */
+  sizeChart?: ProductSizeMeasurement[];
+  /** Concise note describing how sizeChart values are measured. */
+  measurementNote?: string;
   colors: ProductColor[];
   primaryImage: string;
   hoverImage: string;
@@ -58,6 +100,10 @@ export interface Product {
   lowStockThreshold?: number;
   /** Optional linked collection IDs. */
   collectionIds?: string[];
+  /** Optional real variant-specific studio photo URLs keyed by colorId. */
+  colorImages?: Record<string, string>;
+  /** Optional real 360-degree multi-angle frame URLs (>= 8 frames activates drag/touch turntable). */
+  turntableFrames?: string[];
   updatedAt?: string;
 }
 
@@ -135,6 +181,15 @@ export interface StylePreferences {
   updatedAt?: string;
 }
 
+export interface NotificationPreferences {
+  orderUpdates: boolean;
+  loyaltyUpdates: boolean;
+  referralUpdates: boolean;
+  marketingEmails: boolean;
+  abandonedCartEmails: boolean;
+  updatedAt?: string;
+}
+
 export interface UserProfile {
   uid: string;
   fullName: string;
@@ -142,6 +197,9 @@ export interface UserProfile {
   phone?: string;
   defaultAddressId?: string;
   stylePreferences?: StylePreferences;
+  notificationPreferences?: NotificationPreferences;
+  marketingConsent?: boolean;
+  referralCode?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -247,6 +305,9 @@ export interface InventoryLogEntry {
   createdAtMs?: number;
 }
 
+export type PromotionEligibility = 'all' | 'new' | 'returning';
+export type PromotionCampaignStatus = 'draft' | 'scheduled' | 'active' | 'paused' | 'expired';
+
 export interface PromotionRecord {
   code: string;
   label: string;
@@ -256,7 +317,13 @@ export interface PromotionRecord {
   maxDiscountInr?: number;
   maxUses?: number;
   usedCount: number;
+  startsAt?: string;
   expiresAt?: string;
+  productIds?: string[];
+  collectionIds?: string[];
+  customerEligibility?: PromotionEligibility;
+  stackable?: boolean;
+  campaignStatus?: PromotionCampaignStatus;
   active: boolean;
   updatedAt?: string;
 }
@@ -289,7 +356,22 @@ export interface AdminUserRecord {
 export interface ActivityLogEntry {
   id: string;
   action: string;
-  entityType: 'product' | 'collection' | 'campaign' | 'inventory' | 'order' | 'promotion' | 'settings' | 'admin' | 'seed';
+  entityType:
+    | 'product'
+    | 'collection'
+    | 'campaign'
+    | 'inventory'
+    | 'order'
+    | 'promotion'
+    | 'settings'
+    | 'admin'
+    | 'seed'
+    | 'review'
+    | 'loyalty'
+    | 'gift-card'
+    | 'referral'
+    | 'abandoned-cart'
+    | 'notification';
   entityId: string;
   summary: string;
   actorUid: string;
@@ -297,4 +379,198 @@ export interface ActivityLogEntry {
   createdAt: string;
   createdAtMs?: number;
 }
+
+// === Phase 5: Advanced Commerce, Retention & Growth ===
+
+export type ReviewStatus = 'pending' | 'approved' | 'hidden' | 'removed';
+
+export interface ProductReview {
+  id: string;
+  productId: string;
+  productName: string;
+  userId: string;
+  authorName: string;
+  orderRef: string;
+  rating: number;
+  title: string;
+  body: string;
+  verifiedPurchase: boolean;
+  status: ReviewStatus;
+  moderationNote?: string;
+  createdAt: string;
+  createdAtMs?: number;
+  updatedAt?: string;
+}
+
+export interface LoyaltyRuleConfig {
+  pointsPerHundredInr: number;
+  signupBonusPoints: number;
+  reviewBonusPoints: number;
+  referralBonusPoints: number;
+  minRedeemPoints: number;
+  pointValueInr: number;
+  enabled: boolean;
+  updatedAt?: string;
+}
+
+export type LoyaltyTransactionType =
+  | 'earn-purchase'
+  | 'earn-review'
+  | 'earn-referral'
+  | 'earn-bonus'
+  | 'redeem-request'
+  | 'redeem-fulfilled'
+  | 'reversal'
+  | 'adjustment';
+
+export interface LoyaltyAccount {
+  uid: string;
+  pointsBalance: number;
+  lifetimeEarned: number;
+  lifetimeRedeemed: number;
+  tier: 'obsidian' | 'archive' | 'atelier';
+  updatedAt?: string;
+}
+
+export interface LoyaltyTransaction {
+  id: string;
+  uid: string;
+  type: LoyaltyTransactionType;
+  points: number;
+  balanceAfter: number;
+  description: string;
+  sourceOrderRef?: string;
+  sourceRewardId?: string;
+  status: 'posted' | 'pending' | 'reversed' | 'rejected';
+  actorUid?: string;
+  createdAt: string;
+  createdAtMs?: number;
+}
+
+export interface LoyaltyReward {
+  id: string;
+  title: string;
+  description: string;
+  pointsCost: number;
+  discountValueInr: number;
+  minOrderInr: number;
+  active: boolean;
+  updatedAt?: string;
+}
+
+export type GiftCardStatus = 'active' | 'depleted' | 'voided' | 'expired';
+
+export interface GiftCardRecord {
+  code: string;
+  initialBalanceInr: number;
+  currentBalanceInr: number;
+  status: GiftCardStatus;
+  recipientEmail?: string;
+  ownerUid?: string;
+  note?: string;
+  issuedByUid: string;
+  expiresAt?: string;
+  createdAt: string;
+  createdAtMs?: number;
+  updatedAt?: string;
+}
+
+export interface GiftCardTransaction {
+  id: string;
+  code: string;
+  type: 'issue' | 'redeem-preview' | 'adjust' | 'void' | 'restore';
+  amountInr: number;
+  balanceAfterInr: number;
+  note: string;
+  actorUid: string;
+  createdAt: string;
+  createdAtMs?: number;
+}
+
+export interface ReferralRuleConfig {
+  enabled: boolean;
+  referrerRewardPoints: number;
+  refereeDiscountInr: number;
+  minQualifyingOrderInr: number;
+  maxReferralsPerUser: number;
+  updatedAt?: string;
+}
+
+export interface ReferralCodeRecord {
+  code: string;
+  ownerUid: string;
+  ownerName: string;
+  usesCount: number;
+  active: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export type ReferralStatus = 'pending' | 'qualified' | 'rewarded' | 'rejected' | 'disabled';
+
+export interface ReferralRecord {
+  id: string;
+  code: string;
+  referrerUid: string;
+  refereeUid: string;
+  refereeEmail?: string;
+  qualifyingOrderRef?: string;
+  status: ReferralStatus;
+  rewardPointsIssued: number;
+  note?: string;
+  createdAt: string;
+  createdAtMs?: number;
+  updatedAt?: string;
+}
+
+export interface AbandonedCartRecord {
+  id: string;
+  userId?: string;
+  sessionToken?: string;
+  customerEmail?: string;
+  customerName?: string;
+  items: BagItem[];
+  subtotalInr: number;
+  itemsCount: number;
+  marketingConsent: boolean;
+  converted: boolean;
+  convertedOrderRef?: string;
+  recoveryEmailStatus: 'not-sent' | 'not-configured' | 'sent' | 'skipped-no-consent';
+  lastActiveAt: string;
+  lastActiveMs?: number;
+  updatedAt?: string;
+}
+
+export interface CartRecoveryCampaign {
+  id: string;
+  name: string;
+  inactiveAfterHours: number;
+  reminderLimit: number;
+  promoCode?: string;
+  active: boolean;
+  updatedAt?: string;
+}
+
+export type NotificationCategory =
+  | 'order'
+  | 'shipping'
+  | 'loyalty'
+  | 'referral'
+  | 'review'
+  | 'promotion';
+
+export interface NotificationRecord {
+  id: string;
+  userId: string;
+  category: NotificationCategory;
+  title: string;
+  message: string;
+  linkHash?: string;
+  channel: 'in-app' | 'email';
+  emailDeliveryStatus: 'not-applicable' | 'not-configured' | 'sent' | 'failed';
+  read: boolean;
+  createdAt: string;
+  createdAtMs?: number;
+}
+
 

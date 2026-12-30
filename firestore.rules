@@ -72,14 +72,32 @@ service cloud.firestore {
         (!('styles' in prefs) || (prefs.styles is list && prefs.styles.size() <= 8)) &&
         (!('preferredColors' in prefs) || (prefs.preferredColors is list && prefs.preferredColors.size() <= 8)) &&
         (!('preferredFits' in prefs) || (prefs.preferredFits is list && prefs.preferredFits.size() <= 6)) &&
-        (!('preferredCategories' in prefs) || (prefs.preferredCategories is list && prefs.preferredCategories.size() <= 4)) &&
+        (!('preferredCategories' in prefs) || (prefs.preferredCategories is list && prefs.preferredCategories.size() <= 6)) &&
         (!('budgetMaxInr' in prefs) || prefs.budgetMaxInr == null || (prefs.budgetMaxInr is number && prefs.budgetMaxInr >= 0 && prefs.budgetMaxInr <= 500000)) &&
+        (!('updatedAt' in prefs) || (prefs.updatedAt is string && prefs.updatedAt.size() <= 40));
+    }
+
+    function isValidNotificationPreferences(prefs) {
+      return prefs is map &&
+        prefs.keys().hasOnly([
+          'orderUpdates', 'loyaltyUpdates', 'referralUpdates',
+          'marketingEmails', 'abandonedCartEmails', 'updatedAt'
+        ]) &&
+        (!('orderUpdates' in prefs) || prefs.orderUpdates is bool) &&
+        (!('loyaltyUpdates' in prefs) || prefs.loyaltyUpdates is bool) &&
+        (!('referralUpdates' in prefs) || prefs.referralUpdates is bool) &&
+        (!('marketingEmails' in prefs) || prefs.marketingEmails is bool) &&
+        (!('abandonedCartEmails' in prefs) || prefs.abandonedCartEmails is bool) &&
         (!('updatedAt' in prefs) || (prefs.updatedAt is string && prefs.updatedAt.size() <= 40));
     }
 
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'fullName', 'email', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['uid', 'fullName', 'email', 'phone', 'defaultAddressId', 'stylePreferences', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'fullName', 'email', 'phone', 'defaultAddressId',
+          'stylePreferences', 'notificationPreferences', 'marketingConsent',
+          'referralCode', 'createdAt', 'updatedAt'
+        ]) &&
         data.uid == userId &&
         data.uid == request.auth.uid &&
         isValidId(data.uid) &&
@@ -88,6 +106,9 @@ service cloud.firestore {
         (!('phone' in data) || (data.phone is string && data.phone.size() <= 24)) &&
         (!('defaultAddressId' in data) || (data.defaultAddressId is string && data.defaultAddressId.size() <= 128 && (data.defaultAddressId == '' || isValidId(data.defaultAddressId)))) &&
         (!('stylePreferences' in data) || isValidStylePreferences(data.stylePreferences)) &&
+        (!('notificationPreferences' in data) || isValidNotificationPreferences(data.notificationPreferences)) &&
+        (!('marketingConsent' in data) || data.marketingConsent is bool) &&
+        (!('referralCode' in data) || (data.referralCode is string && data.referralCode.size() <= 32)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -170,8 +191,10 @@ service cloud.firestore {
         data.subtotalInr is number && data.subtotalInr >= 0 &&
         data.shippingInr is number && data.shippingInr >= 0 &&
         data.discountInr is number && data.discountInr >= 0 &&
+        data.discountInr <= data.subtotalInr &&
         (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() <= 40)) &&
         data.totalInr is number && data.totalInr >= 0 &&
+        data.totalInr == (data.subtotalInr - data.discountInr + data.shippingInr) &&
         data.status in ['placed', 'confirmed', 'processing', 'shipped', 'out-for-delivery', 'delivered', 'cancelled'] &&
         data.deliveryMethod in ['standard', 'express'] &&
         data.deliveryLabel is string && data.deliveryLabel.size() <= 80 &&
@@ -187,6 +210,7 @@ service cloud.firestore {
         data.items[0] is map &&
         data.items[0].productId is string && data.items[0].productId.size() <= 128 &&
         data.items[0].name is string && data.items[0].name.size() <= 120 &&
+        data.items[0].size is string && data.items[0].size.size() <= 16 &&
         data.items[0].quantity is int && data.items[0].quantity >= 1 && data.items[0].quantity <= 50 &&
         data.items[0].unitPriceInr is number && data.items[0].unitPriceInr >= 0 &&
         (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
@@ -223,10 +247,12 @@ service cloud.firestore {
         isValidId(data.id) &&
         data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 64 &&
         data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
-        data.category in ['outerwear', 'hoodies', 'tees', 'trousers'] &&
+        data.category in ['outerwear', 'hoodies', 'tees', 'trousers', 'footwear', 'accessories'] &&
         data.segment is list && data.segment.size() >= 1 && data.segment.size() <= 3 &&
         data.priceInr is number && data.priceInr > 0 && data.priceInr <= 1000000 &&
-        data.sizes is list && data.sizes.size() >= 1 && data.sizes.size() <= 8 &&
+        data.sizes is list && data.sizes.size() >= 1 && data.sizes.size() <= 10 &&
+        (!('sizeChart' in data) || (data.sizeChart is list && data.sizeChart.size() <= 12)) &&
+        (!('measurementNote' in data) || (data.measurementNote is string && data.measurementNote.size() <= 300)) &&
         data.colors is list && data.colors.size() >= 1 && data.colors.size() <= 10 &&
         data.details is list && data.details.size() <= 20 &&
         data.care is list && data.care.size() <= 12 &&
@@ -292,7 +318,9 @@ service cloud.firestore {
         data.keys().hasOnly([
           'code', 'label', 'discountType', 'discountValue',
           'minOrderInr', 'maxDiscountInr', 'maxUses', 'usedCount',
-          'expiresAt', 'active', 'updatedAt'
+          'startsAt', 'expiresAt', 'productIds', 'collectionIds',
+          'customerEligibility', 'stackable', 'campaignStatus',
+          'active', 'updatedAt'
         ]) &&
         data.code == promoCode &&
         isValidId(data.code) &&
@@ -305,7 +333,13 @@ service cloud.firestore {
         (!('maxDiscountInr' in data) || (data.maxDiscountInr is number && data.maxDiscountInr >= 0)) &&
         (!('maxUses' in data) || (data.maxUses is number && data.maxUses >= 1)) &&
         data.usedCount is number && data.usedCount >= 0 &&
+        (!('startsAt' in data) || (data.startsAt is string && data.startsAt.size() <= 40)) &&
         (!('expiresAt' in data) || (data.expiresAt is string && data.expiresAt.size() <= 40)) &&
+        (!('productIds' in data) || (data.productIds is list && data.productIds.size() <= 100)) &&
+        (!('collectionIds' in data) || (data.collectionIds is list && data.collectionIds.size() <= 50)) &&
+        (!('customerEligibility' in data) || data.customerEligibility in ['all', 'new', 'returning']) &&
+        (!('stackable' in data) || data.stackable is bool) &&
+        (!('campaignStatus' in data) || data.campaignStatus in ['draft', 'scheduled', 'active', 'paused', 'expired']) &&
         data.active is bool &&
         data.updatedAt is timestamp;
     }
@@ -344,7 +378,11 @@ service cloud.firestore {
         ]) &&
         data.id == logId &&
         isValidId(data.id) &&
-        data.entityType in ['product', 'collection', 'campaign', 'inventory', 'order', 'promotion', 'settings', 'admin', 'seed'] &&
+        data.entityType in [
+          'product', 'collection', 'campaign', 'inventory', 'order', 'promotion',
+          'settings', 'admin', 'seed', 'review', 'loyalty', 'gift-card',
+          'referral', 'abandoned-cart', 'notification'
+        ] &&
         data.action is string && data.action.size() <= 80 &&
         data.summary is string && data.summary.size() <= 300 &&
         data.actorUid == request.auth.uid &&
@@ -479,7 +517,10 @@ service cloud.firestore {
         incoming().uid == existing().uid &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'phone', 'defaultAddressId', 'stylePreferences', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'email', 'phone', 'defaultAddressId', 'stylePreferences',
+          'notificationPreferences', 'marketingConsent', 'referralCode', 'updatedAt'
+        ]);
       allow delete: if false;
 
       // === Saved Delivery Addresses ===
@@ -545,7 +586,9 @@ service cloud.firestore {
             'promoCode' in incoming() &&
             isValidId(incoming().promoCode) &&
             exists(/databases/$(database)/documents/promotions/$(incoming().promoCode)) &&
-            get(/databases/$(database)/documents/promotions/$(incoming().promoCode)).data.active == true
+            get(/databases/$(database)/documents/promotions/$(incoming().promoCode)).data.active == true &&
+            (!('campaignStatus' in get(/databases/$(database)/documents/promotions/$(incoming().promoCode)).data) ||
+              get(/databases/$(database)/documents/promotions/$(incoming().promoCode)).data.campaignStatus == 'active')
           )) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time;
@@ -576,6 +619,396 @@ service cloud.firestore {
         );
         allow delete: if false;
       }
+
+      // === Customer In-App Notifications ===
+      match /notifications/{notifId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId) && isValidId(notifId);
+        allow list: if (isOwner(userId) && resource.data.userId == request.auth.uid) || isAdmin();
+        allow create: if (
+          isAdmin() ||
+          (isVerifiedOwner(userId) &&
+            incoming().category == 'order' &&
+            incoming().channel == 'in-app' &&
+            incoming().emailDeliveryStatus in ['not-applicable', 'not-configured'])
+        ) &&
+          isValidId(userId) &&
+          isValidId(notifId) &&
+          incoming().keys().hasAll([
+            'id', 'userId', 'category', 'title', 'message',
+            'channel', 'emailDeliveryStatus', 'read', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'id', 'userId', 'category', 'title', 'message', 'linkHash',
+            'channel', 'emailDeliveryStatus', 'read', 'createdAt'
+          ]) &&
+          incoming().id == notifId &&
+          incoming().userId == userId &&
+          incoming().category in ['order', 'shipping', 'loyalty', 'referral', 'review', 'promotion'] &&
+          incoming().title is string && incoming().title.size() >= 2 && incoming().title.size() <= 120 &&
+          incoming().message is string && incoming().message.size() >= 2 && incoming().message.size() <= 500 &&
+          (!('linkHash' in incoming()) || (incoming().linkHash is string && incoming().linkHash.size() <= 120)) &&
+          incoming().channel in ['in-app', 'email'] &&
+          incoming().emailDeliveryStatus in ['not-applicable', 'not-configured', 'sent', 'failed'] &&
+          incoming().read is bool &&
+          incoming().createdAt == request.time;
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(notifId) &&
+          incoming().userId == existing().userId &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['read']) &&
+          incoming().read is bool;
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(notifId);
+      }
+    }
+
+    // === Phase 5: Product Reviews & Ratings ===
+    match /product_reviews/{reviewId} {
+      allow get: if (existing().status == 'approved' || isOwner(existing().userId) || isAdmin()) && isValidId(reviewId);
+      allow list: if existing().status == 'approved' || (isSignedIn() && existing().userId == request.auth.uid) || isAdmin();
+      allow create: if isVerifiedOwner(incoming().userId) &&
+        isValidId(reviewId) &&
+        incoming().keys().hasAll([
+          'id', 'productId', 'productName', 'userId', 'authorName',
+          'orderRef', 'rating', 'title', 'body', 'verifiedPurchase',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'id', 'productId', 'productName', 'userId', 'authorName',
+          'orderRef', 'rating', 'title', 'body', 'verifiedPurchase',
+          'status', 'moderationNote', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().id == reviewId &&
+        reviewId == (request.auth.uid + '__' + incoming().orderRef + '__' + incoming().productId) &&
+        isValidId(incoming().productId) &&
+        isValidId(incoming().orderRef) &&
+        incoming().productName is string && incoming().productName.size() >= 1 && incoming().productName.size() <= 120 &&
+        incoming().authorName is string && incoming().authorName.size() >= 1 && incoming().authorName.size() <= 100 &&
+        incoming().rating is int && incoming().rating >= 1 && incoming().rating <= 5 &&
+        incoming().title is string && incoming().title.size() >= 2 && incoming().title.size() <= 120 &&
+        incoming().body is string && incoming().body.size() >= 10 && incoming().body.size() <= 1500 &&
+        incoming().verifiedPurchase == true &&
+        incoming().status == 'pending' &&
+        !('moderationNote' in incoming()) &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)/orders/$(incoming().orderRef)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)/orders/$(incoming().orderRef)).data.userId == request.auth.uid &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)/orders/$(incoming().orderRef)).data.status != 'cancelled' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if (
+        isVerifiedOwner(existing().userId) &&
+        isValidId(reviewId) &&
+        incoming().userId == existing().userId &&
+        incoming().productId == existing().productId &&
+        incoming().orderRef == existing().orderRef &&
+        incoming().verifiedPurchase == existing().verifiedPurchase &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().rating is int && incoming().rating >= 1 && incoming().rating <= 5 &&
+        incoming().title is string && incoming().title.size() >= 2 && incoming().title.size() <= 120 &&
+        incoming().body is string && incoming().body.size() >= 10 && incoming().body.size() <= 1500 &&
+        incoming().status == 'pending' &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'title', 'body', 'status', 'updatedAt'])
+      ) || (
+        isAdmin() &&
+        isValidId(reviewId) &&
+        incoming().userId == existing().userId &&
+        incoming().productId == existing().productId &&
+        incoming().orderRef == existing().orderRef &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().status in ['pending', 'approved', 'hidden', 'removed'] &&
+        (!('moderationNote' in incoming()) || (incoming().moderationNote is string && incoming().moderationNote.size() <= 300)) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'moderationNote', 'updatedAt'])
+      );
+      allow delete: if (isVerifiedOwner(existing().userId) || isAdmin()) && isValidId(reviewId);
+    }
+
+    // === Phase 5: Loyalty & Rewards ===
+    match /loyalty_rules/{ruleId} {
+      allow get: if ruleId == 'default' || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() &&
+        ruleId == 'default' &&
+        incoming().keys().hasAll([
+          'pointsPerHundredInr', 'signupBonusPoints', 'reviewBonusPoints',
+          'referralBonusPoints', 'minRedeemPoints', 'pointValueInr', 'enabled', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'pointsPerHundredInr', 'signupBonusPoints', 'reviewBonusPoints',
+          'referralBonusPoints', 'minRedeemPoints', 'pointValueInr', 'enabled', 'updatedAt'
+        ]) &&
+        incoming().pointsPerHundredInr is number && incoming().pointsPerHundredInr >= 0 && incoming().pointsPerHundredInr <= 100 &&
+        incoming().signupBonusPoints is number && incoming().signupBonusPoints >= 0 && incoming().signupBonusPoints <= 5000 &&
+        incoming().reviewBonusPoints is number && incoming().reviewBonusPoints >= 0 && incoming().reviewBonusPoints <= 2000 &&
+        incoming().referralBonusPoints is number && incoming().referralBonusPoints >= 0 && incoming().referralBonusPoints <= 5000 &&
+        incoming().minRedeemPoints is number && incoming().minRedeemPoints >= 1 && incoming().minRedeemPoints <= 100000 &&
+        incoming().pointValueInr is number && incoming().pointValueInr >= 0 && incoming().pointValueInr <= 100 &&
+        incoming().enabled is bool &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /loyalty_rewards/{rewardId} {
+      allow get: if (existing().active == true || isAdmin()) && isValidId(rewardId);
+      allow list: if existing().active == true || isAdmin();
+      allow create, update: if isAdmin() &&
+        isValidId(rewardId) &&
+        incoming().keys().hasAll([
+          'id', 'title', 'description', 'pointsCost',
+          'discountValueInr', 'minOrderInr', 'active', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'id', 'title', 'description', 'pointsCost',
+          'discountValueInr', 'minOrderInr', 'active', 'updatedAt'
+        ]) &&
+        incoming().id == rewardId &&
+        incoming().title is string && incoming().title.size() >= 2 && incoming().title.size() <= 100 &&
+        incoming().description is string && incoming().description.size() <= 400 &&
+        incoming().pointsCost is number && incoming().pointsCost >= 1 &&
+        incoming().discountValueInr is number && incoming().discountValueInr >= 0 &&
+        incoming().minOrderInr is number && incoming().minOrderInr >= 0 &&
+        incoming().active is bool &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(rewardId);
+    }
+
+    match /loyalty_accounts/{uid} {
+      allow get: if (isOwner(uid) || isAdmin()) && isValidId(uid);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() &&
+        isValidId(uid) &&
+        incoming().keys().hasAll([
+          'uid', 'pointsBalance', 'lifetimeEarned', 'lifetimeRedeemed', 'tier', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'uid', 'pointsBalance', 'lifetimeEarned', 'lifetimeRedeemed', 'tier', 'updatedAt'
+        ]) &&
+        incoming().uid == uid &&
+        incoming().pointsBalance is number && incoming().pointsBalance >= 0 &&
+        incoming().lifetimeEarned is number && incoming().lifetimeEarned >= 0 &&
+        incoming().lifetimeRedeemed is number && incoming().lifetimeRedeemed >= 0 &&
+        incoming().tier in ['obsidian', 'archive', 'atelier'] &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /loyalty_transactions/{txId} {
+      allow get: if (isOwner(existing().uid) || isAdmin()) && isValidId(txId);
+      allow list: if (isSignedIn() && existing().uid == request.auth.uid) || isAdmin();
+      allow create: if (
+        isAdmin() &&
+        isValidId(txId) &&
+        incoming().keys().hasAll([
+          'id', 'uid', 'type', 'points', 'balanceAfter', 'description', 'status', 'createdAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'id', 'uid', 'type', 'points', 'balanceAfter', 'description',
+          'sourceOrderRef', 'sourceRewardId', 'status', 'actorUid', 'createdAt'
+        ]) &&
+        incoming().id == txId &&
+        incoming().balanceAfter is number && incoming().balanceAfter >= 0 &&
+        incoming().type in [
+          'earn-purchase', 'earn-review', 'earn-referral', 'earn-bonus',
+          'redeem-request', 'redeem-fulfilled', 'reversal', 'adjustment'
+        ] &&
+        incoming().status in ['posted', 'pending', 'reversed', 'rejected'] &&
+        incoming().createdAt == request.time
+      ) || (
+        isVerifiedOwner(incoming().uid) &&
+        isValidId(txId) &&
+        incoming().keys().hasAll([
+          'id', 'uid', 'type', 'points', 'balanceAfter', 'description',
+          'sourceRewardId', 'status', 'createdAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'id', 'uid', 'type', 'points', 'balanceAfter', 'description',
+          'sourceRewardId', 'status', 'createdAt'
+        ]) &&
+        incoming().id == txId &&
+        incoming().type == 'redeem-request' &&
+        incoming().status == 'pending' &&
+        incoming().points is number && incoming().points < 0 &&
+        incoming().balanceAfter is number && incoming().balanceAfter >= 0 &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/loyalty_accounts/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/loyalty_accounts/$(request.auth.uid)).data.pointsBalance >= (-incoming().points)
+      );
+      allow update: if isAdmin() &&
+        isValidId(txId) &&
+        incoming().uid == existing().uid &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().status in ['posted', 'pending', 'reversed', 'rejected'] &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'balanceAfter', 'actorUid']);
+      allow delete: if false;
+    }
+
+    // === Phase 5: Gift Cards (single-code lookup; owner-scoped list; admin issue/adjust/void only) ===
+    match /gift_cards/{code} {
+      allow get: if isValidId(code);
+      allow list: if (isSignedIn() && existing().ownerUid == request.auth.uid) || isAdmin();
+      allow create, update: if isAdmin() &&
+        isValidId(code) &&
+        incoming().keys().hasAll([
+          'code', 'initialBalanceInr', 'currentBalanceInr',
+          'status', 'issuedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'code', 'initialBalanceInr', 'currentBalanceInr', 'status',
+          'recipientEmail', 'ownerUid', 'note', 'issuedByUid',
+          'expiresAt', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().code == code &&
+        incoming().initialBalanceInr is number && incoming().initialBalanceInr >= 1 &&
+        incoming().currentBalanceInr is number && incoming().currentBalanceInr >= 0 &&
+        incoming().status in ['active', 'depleted', 'voided', 'expired'] &&
+        incoming().issuedByUid is string &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /gift_card_transactions/{txId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(txId) &&
+        incoming().keys().hasAll([
+          'id', 'code', 'type', 'amountInr', 'balanceAfterInr', 'note', 'actorUid', 'createdAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'id', 'code', 'type', 'amountInr', 'balanceAfterInr', 'note', 'actorUid', 'createdAt'
+        ]) &&
+        incoming().id == txId &&
+        incoming().balanceAfterInr is number && incoming().balanceAfterInr >= 0 &&
+        incoming().type in ['issue', 'redeem-preview', 'adjust', 'void', 'restore'] &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // === Phase 5: Referral Programme ===
+    match /referral_rules/{ruleId} {
+      allow get: if ruleId == 'default' || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() &&
+        ruleId == 'default' &&
+        incoming().keys().hasAll([
+          'enabled', 'referrerRewardPoints', 'refereeDiscountInr',
+          'minQualifyingOrderInr', 'maxReferralsPerUser', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'enabled', 'referrerRewardPoints', 'refereeDiscountInr',
+          'minQualifyingOrderInr', 'maxReferralsPerUser', 'updatedAt'
+        ]) &&
+        incoming().enabled is bool &&
+        incoming().referrerRewardPoints is number && incoming().referrerRewardPoints >= 0 &&
+        incoming().refereeDiscountInr is number && incoming().refereeDiscountInr >= 0 &&
+        incoming().minQualifyingOrderInr is number && incoming().minQualifyingOrderInr >= 0 &&
+        incoming().maxReferralsPerUser is number && incoming().maxReferralsPerUser >= 1 &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /referral_codes/{code} {
+      allow get: if isValidId(code);
+      allow list: if (isSignedIn() && existing().ownerUid == request.auth.uid) || isAdmin();
+      allow create: if isVerifiedOwner(incoming().ownerUid) &&
+        isValidId(code) &&
+        incoming().keys().hasAll([
+          'code', 'ownerUid', 'ownerName', 'usesCount', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'code', 'ownerUid', 'ownerName', 'usesCount', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().code == code &&
+        incoming().ownerName is string && incoming().ownerName.size() >= 1 && incoming().ownerName.size() <= 100 &&
+        incoming().usesCount == 0 &&
+        incoming().active == true &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(code) &&
+        incoming().code == existing().code &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(code);
+    }
+
+    match /referrals/{refId} {
+      allow get: if (
+        isOwner(existing().referrerUid) ||
+        isOwner(existing().refereeUid) ||
+        isAdmin()
+      ) && isValidId(refId);
+      allow list: if (
+        isSignedIn() &&
+        (existing().referrerUid == request.auth.uid || existing().refereeUid == request.auth.uid)
+      ) || isAdmin();
+      allow create: if isVerifiedOwner(incoming().refereeUid) &&
+        isValidId(refId) &&
+        refId == request.auth.uid &&
+        incoming().referrerUid != request.auth.uid &&
+        incoming().keys().hasAll([
+          'id', 'code', 'referrerUid', 'refereeUid', 'status',
+          'rewardPointsIssued', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'id', 'code', 'referrerUid', 'refereeUid', 'refereeEmail',
+          'qualifyingOrderRef', 'status', 'rewardPointsIssued', 'note',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().id == refId &&
+        isValidId(incoming().code) &&
+        incoming().status == 'pending' &&
+        incoming().rewardPointsIssued == 0 &&
+        exists(/databases/$(database)/documents/referral_codes/$(incoming().code)) &&
+        get(/databases/$(database)/documents/referral_codes/$(incoming().code)).data.active == true &&
+        get(/databases/$(database)/documents/referral_codes/$(incoming().code)).data.ownerUid == incoming().referrerUid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(refId) &&
+        incoming().id == existing().id &&
+        incoming().refereeUid == existing().refereeUid &&
+        incoming().referrerUid == existing().referrerUid &&
+        incoming().status in ['pending', 'qualified', 'rewarded', 'rejected', 'disabled'] &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(refId);
+    }
+
+    // === Phase 5: Abandoned Carts (authenticated customer carts only; admin read/manage) ===
+    match /abandoned_carts/{cartId} {
+      allow get: if (
+        isAdmin() ||
+        (isSignedIn() && cartId == ('user_' + request.auth.uid))
+      ) && isValidId(cartId);
+      allow list: if isAdmin();
+      allow create, update: if isVerifiedOwner(incoming().userId) &&
+        cartId == ('user_' + request.auth.uid) &&
+        incoming().keys().hasAll([
+          'id', 'userId', 'items', 'subtotalInr', 'itemsCount',
+          'marketingConsent', 'converted', 'recoveryEmailStatus',
+          'lastActiveMs', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'id', 'userId', 'customerEmail', 'customerName', 'items',
+          'subtotalInr', 'itemsCount', 'marketingConsent', 'converted',
+          'convertedOrderRef', 'recoveryEmailStatus', 'lastActiveMs', 'updatedAt'
+        ]) &&
+        incoming().id == cartId &&
+        incoming().items is list && incoming().items.size() <= 30 &&
+        incoming().subtotalInr is number && incoming().subtotalInr >= 0 &&
+        incoming().itemsCount is number && incoming().itemsCount >= 0 &&
+        incoming().marketingConsent is bool &&
+        incoming().converted is bool &&
+        incoming().recoveryEmailStatus in ['not-sent', 'not-configured', 'sent', 'skipped-no-consent'] &&
+        incoming().updatedAt == request.time;
+      allow delete: if (isVerifiedOwner(existing().userId) || isAdmin()) && isValidId(cartId);
+    }
+
+    match /cart_recovery_campaigns/{campaignId} {
+      allow get, list, create, update, delete: if isAdmin() && isValidId(campaignId);
     }
   }
 }

@@ -1,4 +1,4 @@
-import { Product, StylePreferences } from '../types';
+import { Product, ProductSizeMeasurement, StylePreferences } from '../types';
 import { getProductStockSummary } from '../utils/recommendations';
 
 export class AiClientError extends Error {
@@ -82,6 +82,8 @@ interface CatalogSnapshot {
   details: string[];
   care: string[];
   sizes: string[];
+  sizeChart?: ProductSizeMeasurement[];
+  measurementNote?: string;
   colors: { id: string; name: string }[];
   inStock: boolean;
   lowStock: boolean;
@@ -131,6 +133,10 @@ export function buildCatalogSnapshot(products: Product[]): CatalogSnapshot[] {
         details: product.details.slice(0, 8),
         care: product.care.slice(0, 6),
         sizes: product.sizes,
+        ...(product.sizeChart && product.sizeChart.length > 0
+          ? { sizeChart: product.sizeChart.slice(0, 12) }
+          : {}),
+        ...(product.measurementNote ? { measurementNote: product.measurementNote } : {}),
         colors: product.colors.map((c) => ({ id: c.id, name: c.name })),
         inStock: summary.inStock,
         lowStock: summary.lowStock,

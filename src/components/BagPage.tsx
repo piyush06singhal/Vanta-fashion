@@ -17,6 +17,8 @@ interface BagPageProps {
   wishlistIds: string[];
   settings?: StoreSettings;
   appliedPromo?: PromotionRecord | null;
+  isNewCustomer?: boolean;
+  recoveryNotice?: string | null;
   onApplyPromo?: (promo: PromotionRecord | null) => void;
   onUpdateQty: (key: string, delta: number) => void;
   onRemoveItem: (key: string) => void;
@@ -32,6 +34,8 @@ export function BagPage({
   wishlistIds,
   settings,
   appliedPromo = null,
+  isNewCustomer = true,
+  recoveryNotice = null,
   onApplyPromo,
   onUpdateQty,
   onRemoveItem,
@@ -56,6 +60,7 @@ export function BagPage({
 
   const summary = computeBagSummary(items, products, 'standard', 0, {
     appliedPromo,
+    isNewCustomer,
     freeShippingThresholdInr: settings?.freeShippingThresholdInr ?? FREE_SHIPPING_THRESHOLD,
     standardShippingInr: settings?.standardShippingInr,
     expressShippingInr: settings?.expressShippingInr,
@@ -72,7 +77,11 @@ export function BagPage({
     setPromoBusy(true);
     try {
       const record = await lookupPromotionCode(raw);
-      const check = validatePromotionRecord(record, summary.subtotalInr);
+      const check = validatePromotionRecord(record, summary.subtotalInr, {
+        enrichedItems: summary.enrichedItems,
+        isNewCustomer,
+        hasOtherDiscount: false,
+      });
       if (check.valid && record) {
         onApplyPromo?.(record);
         setPromoFeedback({ type: 'success', message: check.message });
@@ -129,6 +138,11 @@ export function BagPage({
 
       {/* Main Content */}
       <section className="mx-auto w-full max-w-[1600px] px-5 py-12 md:px-10 md:py-16 lg:px-12">
+        {recoveryNotice && (
+          <div className="mb-8 border border-[#111111]/20 bg-[#EAE6DE] px-5 py-3.5 text-xs text-[#111111]">
+            {recoveryNotice}
+          </div>
+        )}
         {summary.enrichedItems.length === 0 ? (
           <div className="border-t border-b border-[#111111]/15 py-20 md:py-28">
             <p className="text-[11px] uppercase tracking-[0.22em] text-[#595651]">
@@ -138,7 +152,7 @@ export function BagPage({
               Your uniform is currently empty.
             </h2>
             <p className="mt-4 max-w-md text-sm leading-relaxed text-[#595651]">
-              Explore Archive 04 outerwear, 520 GSM fleece, essential jersey, and wide-leg trousers. Pieces added to your bag remain saved on this device.
+              Explore Archive 04 outerwear, 520 GSM fleece, essential jersey, wide-leg trousers, footwear, and accessories. Pieces added to your bag remain saved on this device.
             </p>
             <button
               type="button"
@@ -162,7 +176,7 @@ export function BagPage({
                       : `Add ${formatInr(summary.remainingForFreeShipping)} for complimentary standard shipping`}
                   </span>
                   <span className="font-mono-tabular text-[#595651]">
-                    Threshold {formatInr(FREE_SHIPPING_THRESHOLD)}
+                    Threshold {formatInr(settings?.freeShippingThresholdInr ?? FREE_SHIPPING_THRESHOLD)}
                   </span>
                 </div>
                 <div className="mt-3 h-[2px] w-full bg-[#111111]/12">
@@ -271,7 +285,7 @@ export function BagPage({
                             onClick={() => onUpdateQty(item.key, -1)}
                             disabled={item.quantity <= 1}
                             aria-label={`Decrease quantity for ${product.name}`}
-                            className="flex h-9 w-9 items-center justify-center text-[#111111] transition-colors hover:bg-[#111111]/8 disabled:cursor-not-allowed disabled:opacity-30"
+                            className="flex h-10 w-10 items-center justify-center text-[#111111] transition-colors hover:bg-[#111111]/8 disabled:cursor-not-allowed disabled:opacity-30"
                           >
                             <Minus className="h-3.5 w-3.5" />
                           </button>
@@ -282,7 +296,7 @@ export function BagPage({
                             type="button"
                             onClick={() => onUpdateQty(item.key, 1)}
                             aria-label={`Increase quantity for ${product.name}`}
-                            className="flex h-9 w-9 items-center justify-center text-[#111111] transition-colors hover:bg-[#111111]/8"
+                            className="flex h-10 w-10 items-center justify-center text-[#111111] transition-colors hover:bg-[#111111]/8"
                           >
                             <Plus className="h-3.5 w-3.5" />
                           </button>

@@ -44,25 +44,40 @@ export function handleFirestoreError(
   operationType: OperationType,
   path: string | null
 ): never {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
-    },
-    operationType,
-    path,
-  };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code)
+      : 'unknown';
+  const rawMessage = error instanceof Error ? error.message : String(error);
+
+  // Structured PII-free diagnostic log (never logs email addresses or credentials)
+  if (import.meta.env.DEV) {
+    const errInfo: FirestoreErrorInfo = {
+      error: rawMessage,
+      authInfo: {
+        userId: auth.currentUser?.uid,
+        emailVerified: auth.currentUser?.emailVerified,
+        isAnonymous: auth.currentUser?.isAnonymous,
+        tenantId: auth.currentUser?.tenantId,
+      },
+      operationType,
+      path,
+    };
+    console.error('[VANTA Firestore]', JSON.stringify(errInfo));
+  } else {
+    console.error('[VANTA Firestore]', JSON.stringify({ code, operationType, path }));
+  }
+
+  if (/quota exceeded/i.test(rawMessage) || code === 'resource-exhausted') {
+    throw new Error('Database quota limit reached temporarily. Please try again later.');
+  }
+  if (code === 'permission-denied' || /insufficient permissions/i.test(rawMessage)) {
+    throw new Error('You do not have permission to complete this action. Please sign in with a verified account.');
+  }
+  if (code === 'unavailable' || /offline|network/i.test(rawMessage)) {
+    throw new Error('Unable to connect to the database right now. Please check your connection and retry.');
+  }
+  throw new Error('Unable to complete this database request right now. Please try again.');
 }
 
 export async function testConnection(): Promise<void> {

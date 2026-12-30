@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRight, Check, ChevronDown, Heart, Ruler, X } from 'lucide-react';
 import { GarmentSize, Product } from '../types';
 import { formatInr } from '../data/catalog';
 import { EditorialImage } from './EditorialImage';
+import { formatMeasurementCm, getActiveSizeChartColumns } from '../utils/sizeChart';
+import { getVariantStockCount } from '../utils/recommendations';
 
 interface ProductDetailModalProps {
   product: Product | null;
@@ -30,15 +32,28 @@ export function ProductDetailModal({
   const [showFitGuide, setShowFitGuide] = useState(false);
   const [openSection, setOpenSection] = useState<'details' | 'care' | 'shipping' | null>('details');
   const [justAdded, setJustAdded] = useState(false);
+  const addTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!product) return;
-    setSelectedColorId(initialColorId ?? product.colors[0].id);
-    setSelectedSize(product.sizes.includes('M') ? 'M' : product.sizes[0]);
+    const colorId = initialColorId ?? product.colors[0].id;
+    const firstAvailableSize =
+      product.sizes.find((sz) => {
+        const count = getVariantStockCount(product, colorId, sz);
+        return count === null || count > 0;
+      }) ?? (product.sizes.includes('M') ? 'M' : product.sizes[0]);
+    setSelectedColorId(colorId);
+    setSelectedSize(firstAvailableSize);
     setActiveViewIdx(0);
     setShowFitGuide(false);
     setJustAdded(false);
   }, [product, initialColorId]);
+
+  useEffect(() => {
+    return () => {
+      if (addTimerRef.current !== null) window.clearTimeout(addTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!product) return;
@@ -53,12 +68,31 @@ export function ProductDetailModal({
     ? product.colors.find((c) => c.id === selectedColorId) ?? product.colors[0]
     : null;
   const activeView = product ? product.views[activeViewIdx] ?? product.views[0] : null;
+  const sizeChartColumns = getActiveSizeChartColumns(product?.sizeChart);
+  const activeStock =
+    product && activeColor ? getVariantStockCount(product, activeColor.id, selectedSize) : null;
+  const isVariantOutOfStock = activeStock !== null && activeStock <= 0;
+
+  useEffect(() => {
+    if (!product || !activeColor) return;
+    const current = getVariantStockCount(product, activeColor.id, selectedSize);
+    if (current !== null && current <= 0) {
+      const nextAvailable = product.sizes.find((sz) => {
+        const count = getVariantStockCount(product, activeColor.id, sz);
+        return count === null || count > 0;
+      });
+      if (nextAvailable && nextAvailable !== selectedSize) {
+        setSelectedSize(nextAvailable);
+      }
+    }
+  }, [product, activeColor, selectedSize]);
 
   const handleAdd = () => {
-    if (!product || !activeColor) return;
+    if (!product || !activeColor || isVariantOutOfStock) return;
     onAddToBag(product, activeColor.id, selectedSize);
     setJustAdded(true);
-    window.setTimeout(() => setJustAdded(false), 1600);
+    if (addTimerRef.current !== null) window.clearTimeout(addTimerRef.current);
+    addTimerRef.current = window.setTimeout(() => setJustAdded(false), 1600);
   };
 
   return (
@@ -215,19 +249,33 @@ export function ProductDetailModal({
                   </button>
                 </div>
 
-                <div className="mt-3 grid grid-cols-6 gap-2">
+                <div
+                  className={`mt-3 grid gap-2 ${
+                    product.sizes.length === 1
+                      ? 'grid-cols-2 sm:grid-cols-3'
+                      : product.sizes.length <= 4
+                        ? 'grid-cols-4'
+                        : 'grid-cols-3 sm:grid-cols-6'
+                  }`}
+                >
                   {product.sizes.map((size) => {
                     const active = size === selectedSize;
+                    const stockCount = getVariantStockCount(product, activeColor.id, size);
+                    const outOfStock = stockCount !== null && stockCount <= 0;
                     return (
                       <button
                         key={size}
                         type="button"
-                        onClick={() => setSelectedSize(size)}
+                        disabled={outOfStock}
+                        onClick={() => !outOfStock && setSelectedSize(size)}
                         aria-pressed={active}
-                        className={`h-11 border text-xs font-medium uppercase tracking-[0.08em] transition-colors ${
-                          active
-                            ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
-                            : 'border-[#111111]/20 bg-transparent text-[#111111] hover:border-[#111111]'
+                        aria-label={outOfStock ? `Size ${size} — Out of stock` : `Size ${size}`}
+                        className={`h-11 border px-2 text-xs font-medium uppercase tracking-[0.08em] transition-colors ${
+                          outOfStock
+                            ? 'cursor-not-allowed border-[#111111]/12 bg-transparent text-[#898989] line-through'
+                            : active
+                              ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
+                              : 'border-[#111111]/20 bg-transparent text-[#111111] hover:border-[#111111]'
                         }`}
                       >
                         {size}
@@ -242,8 +290,46 @@ export function ProductDetailModal({
                       {product.fit}
                     </p>
                     <p className="mt-1.5">
-                      Gender-inclusive oversized block. Choose your true size for the intended runway drape, or size down once for a closer shoulder line.
+                      {product.measurementNote ||
+                        'Per-SKU measurements have not been recorded for this piece yet.'}
                     </p>
+                    {product.sizeChart && product.sizeChart.length > 0 && sizeChartColumns.length > 0 && (
+                      <div className="mt-3 overflow-x-auto">
+                        <table className="w-full border-collapse text-left text-[11px]">
+                          <thead>
+                            <tr className="border-b border-[#111111]/18 text-[9px] uppercase tracking-[0.14em] text-[#595651]">
+                              <th className="py-1.5 pr-3">Size</th>
+                              {sizeChartColumns.map((col, idx) => (
+                                <th
+                                  key={col.key}
+                                  className={`py-1.5 ${idx < sizeChartColumns.length - 1 ? 'pr-3' : ''}`}
+                                >
+                                  {col.label}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#111111]/10 font-mono-tabular">
+                            {product.sizeChart.map((row) => (
+                              <tr
+                                key={row.size}
+                                className={row.size === selectedSize ? 'font-semibold text-[#111111]' : 'text-[#3B3935]'}
+                              >
+                                <td className="py-1.5 pr-3">{row.size}</td>
+                                {sizeChartColumns.map((col, idx) => (
+                                  <td
+                                    key={col.key}
+                                    className={`py-1.5 ${idx < sizeChartColumns.length - 1 ? 'pr-3' : ''}`}
+                                  >
+                                    {formatMeasurementCm(row[col.key])}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -252,10 +338,13 @@ export function ProductDetailModal({
               <div className="mt-7 flex gap-3">
                 <button
                   type="button"
+                  disabled={isVariantOutOfStock}
                   onClick={handleAdd}
-                  className="inline-flex h-13 flex-1 items-center justify-center gap-2 bg-[#111111] px-6 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A]"
+                  className="inline-flex h-13 flex-1 items-center justify-center gap-2 bg-[#111111] px-6 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A] disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  {justAdded ? (
+                  {isVariantOutOfStock ? (
+                    <span>Out of Stock</span>
+                  ) : justAdded ? (
                     <>
                       <Check className="h-4 w-4" />
                       <span>Added to Bag</span>

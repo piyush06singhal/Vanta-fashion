@@ -12,9 +12,14 @@ export function AdminMedia() {
   const assetEntries = Object.entries(CAMPAIGN_ASSETS);
 
   const handleCopy = (key: string, url: string) => {
-    void navigator.clipboard?.writeText(url);
-    setCopiedKey(key);
-    window.setTimeout(() => setCopiedKey(null), 1800);
+    if (!navigator.clipboard?.writeText) return;
+    void navigator.clipboard
+      .writeText(url)
+      .then(() => {
+        setCopiedKey(key);
+        window.setTimeout(() => setCopiedKey(null), 1800);
+      })
+      .catch(() => undefined);
   };
 
   const handleValidatePreview = () => {

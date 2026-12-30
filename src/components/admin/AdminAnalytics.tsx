@@ -1,15 +1,36 @@
 import { useMemo, useState } from 'react';
 import { formatInr } from '../../data/catalog';
-import { PreviewOrder, Product } from '../../types';
+import {
+  AbandonedCartRecord,
+  LoyaltyAccount,
+  PreviewOrder,
+  Product,
+  ProductReview,
+  PromotionRecord,
+  ReferralRecord,
+} from '../../types';
 
 interface AdminAnalyticsProps {
   orders: PreviewOrder[];
   products: Product[];
+  reviews?: ProductReview[];
+  loyaltyAccounts?: LoyaltyAccount[];
+  referrals?: ReferralRecord[];
+  abandonedCarts?: AbandonedCartRecord[];
+  promotions?: PromotionRecord[];
 }
 
 type RangeKey = '7d' | '30d' | '90d' | 'all';
 
-export function AdminAnalytics({ orders, products }: AdminAnalyticsProps) {
+export function AdminAnalytics({
+  orders,
+  products,
+  reviews = [],
+  loyaltyAccounts = [],
+  referrals = [],
+  abandonedCarts = [],
+  promotions = [],
+}: AdminAnalyticsProps) {
   const [range, setRange] = useState<RangeKey>('30d');
 
   const filteredOrders = useMemo(() => {
@@ -60,6 +81,46 @@ export function AdminAnalytics({ orders, products }: AdminAnalyticsProps) {
   }, [filteredOrders]);
 
   const maxDayRev = Math.max(1, ...dailyBars.map(([, v]) => v));
+
+  // Retention metrics computed strictly from active filtered orders
+  const retentionStats = useMemo(() => {
+    const byUser = new Map<string, { count: number; revenue: number }>();
+    for (const o of filteredOrders) {
+      if (!o.userId) continue;
+      const cur = byUser.get(o.userId) ?? { count: 0, revenue: 0 };
+      cur.count += 1;
+      cur.revenue += Number(o.totalInr || 0);
+      byUser.set(o.userId, cur);
+    }
+    const buyers = Array.from(byUser.values());
+    const newBuyers = buyers.filter((b) => b.count === 1).length;
+    const returningBuyers = buyers.filter((b) => b.count >= 2).length;
+    const repeatRatePct =
+      buyers.length > 0 ? Math.round((returningBuyers / buyers.length) * 100) : null;
+    const clvEstimate =
+      buyers.length >= 2
+        ? Math.round(buyers.reduce((s, b) => s + b.revenue, 0) / buyers.length)
+        : null;
+    return {
+      uniqueBuyers: buyers.length,
+      newBuyers,
+      returningBuyers,
+      repeatRatePct,
+      clvEstimate,
+    };
+  }, [filteredOrders]);
+
+  const promoRedemptions = promotions.reduce((s, p) => s + p.usedCount, 0);
+  const unconvertedCarts = abandonedCarts.filter((c) => !c.converted && c.itemsCount > 0);
+  const avgReviewRating =
+    reviews.filter((r) => r.status === 'approved').length > 0
+      ? (
+          reviews
+            .filter((r) => r.status === 'approved')
+            .reduce((s, r) => s + r.rating, 0) /
+          reviews.filter((r) => r.status === 'approved').length
+        ).toFixed(1)
+      : null;
 
   return (
     <div className="space-y-8">
@@ -185,12 +246,85 @@ export function AdminAnalytics({ orders, products }: AdminAnalyticsProps) {
         </section>
       </div>
 
+      {/* Phase 5: Retention & Growth Metrics */}
+      <section className="space-y-4">
+        <h2 className="border-b border-[#111111]/12 pb-2 font-display text-2xl font-bold uppercase leading-none">
+          Retention & Growth Analytics
+        </h2>
+        <div className="grid grid-cols-1 gap-px border border-[#111111]/12 bg-[#111111]/12 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="bg-[#F2F0EB] p-5">
+            <p className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+              New vs Returning Buyers
+            </p>
+            <p className="mt-3 font-display text-4xl font-bold leading-none tabular-nums">
+              {retentionStats.newBuyers} / {retentionStats.returningBuyers}
+            </p>
+          </div>
+          <div className="bg-[#F2F0EB] p-5">
+            <p className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+              Repeat Purchase Rate
+            </p>
+            <p className="mt-3 font-display text-4xl font-bold leading-none tabular-nums">
+              {retentionStats.repeatRatePct !== null ? `${retentionStats.repeatRatePct}%` : '—'}
+            </p>
+          </div>
+          <div className="bg-[#F2F0EB] p-5">
+            <p className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+              Observed CLV (≥2 Buyers)
+            </p>
+            <p className="mt-3 font-display text-4xl font-bold leading-none tabular-nums">
+              {retentionStats.clvEstimate !== null ? formatInr(retentionStats.clvEstimate) : 'Insufficient'}
+            </p>
+          </div>
+          <div className="bg-[#F2F0EB] p-5">
+            <p className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+              Avg Approved Rating
+            </p>
+            <p className="mt-3 font-display text-4xl font-bold leading-none tabular-nums">
+              {avgReviewRating ? `${avgReviewRating}★` : '—'}
+            </p>
+          </div>
+          <div className="bg-[#F2F0EB] p-5">
+            <p className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+              Loyalty Accounts
+            </p>
+            <p className="mt-3 font-display text-4xl font-bold leading-none tabular-nums">
+              {loyaltyAccounts.length}
+            </p>
+          </div>
+          <div className="bg-[#F2F0EB] p-5">
+            <p className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+              Referrals Logged
+            </p>
+            <p className="mt-3 font-display text-4xl font-bold leading-none tabular-nums">
+              {referrals.length}
+            </p>
+          </div>
+          <div className="bg-[#F2F0EB] p-5">
+            <p className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+              Unconverted Carts
+            </p>
+            <p className="mt-3 font-display text-4xl font-bold leading-none tabular-nums">
+              {unconvertedCarts.length}
+            </p>
+          </div>
+          <div className="bg-[#F2F0EB] p-5">
+            <p className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+              Promo Uses Logged
+            </p>
+            <p className="mt-3 font-display text-4xl font-bold leading-none tabular-nums">
+              {promoRedemptions}
+            </p>
+          </div>
+        </div>
+      </section>
+
       <div className="border border-[#111111]/15 bg-[#EAE6DE] p-5 text-xs text-[#3B3935]">
         <p className="font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.18em] text-[#111111]">
           Unavailable Metrics
         </p>
         <p className="mt-1.5 leading-relaxed">
-          Storefront sessions, conversion rate, checkout abandonment, traffic attribution, and settled payment-gateway net payouts are not yet connected to an external analytics or payment platform and are intentionally omitted instead of estimated.
+          Storefront sessions, traffic attribution, email open/click rates, automated email recovery revenue, and settled payment-gateway net payouts are not yet connected to external analytics, email, or payment platforms and are intentionally omitted instead of estimated.
         </p>
       </div>
     </div>

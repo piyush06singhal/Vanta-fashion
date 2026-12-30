@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, Trash2 } from 'lucide-react';
 import { GarmentSize, Product } from '../types';
 import { formatInr } from '../data/catalog';
+import { getVariantStockCount } from '../utils/recommendations';
 import { EditorialImage } from './EditorialImage';
 
 interface WishlistPageProps {
@@ -65,9 +66,14 @@ export function WishlistPage({
             const preferredColorId = colorPreferences[product.id];
             const color =
               product.colors.find((c) => c.id === preferredColorId) ?? product.colors[0];
-            const activeSize =
-              selectedSizes[product.id] ??
-              (product.sizes.includes('M') ? 'M' : product.sizes[0]);
+            const fallbackSize =
+              product.sizes.find((sz) => {
+                const count = getVariantStockCount(product, color.id, sz);
+                return count === null || count > 0;
+              }) ?? (product.sizes.includes('M') ? 'M' : product.sizes[0]);
+            const activeSize = selectedSizes[product.id] ?? fallbackSize;
+            const activeStock = getVariantStockCount(product, color.id, activeSize);
+            const activeOutOfStock = activeStock !== null && activeStock <= 0;
 
             return (
               <article key={product.id} className="flex flex-col border-b border-[#111111]/14 pb-6">
@@ -119,31 +125,41 @@ export function WishlistPage({
 
                   <div className="space-y-3">
                     <div className="flex flex-wrap gap-1.5">
-                      {product.sizes.map((size) => (
-                        <button
-                          key={size}
-                          type="button"
-                          onClick={() =>
-                            setSelectedSizes((prev) => ({ ...prev, [product.id]: size }))
-                          }
-                          className={`h-8 min-w-[36px] border px-2 text-[10px] font-medium uppercase tracking-[0.1em] transition-colors ${
-                            activeSize === size
-                              ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
-                              : 'border-[#111111]/22 text-[#111111] hover:border-[#111111]'
-                          }`}
-                        >
-                          {size}
-                        </button>
-                      ))}
+                      {product.sizes.map((size) => {
+                        const stockCount = getVariantStockCount(product, color.id, size);
+                        const outOfStock = stockCount !== null && stockCount <= 0;
+                        return (
+                          <button
+                            key={size}
+                            type="button"
+                            disabled={outOfStock}
+                            onClick={() =>
+                              !outOfStock &&
+                              setSelectedSizes((prev) => ({ ...prev, [product.id]: size }))
+                            }
+                            aria-label={outOfStock ? `Size ${size} — Out of stock` : `Size ${size}`}
+                            className={`h-8 min-w-[36px] border px-2 text-[10px] font-medium uppercase tracking-[0.1em] transition-colors ${
+                              outOfStock
+                                ? 'cursor-not-allowed border-[#111111]/12 text-[#898989] line-through'
+                                : activeSize === size
+                                  ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
+                                  : 'border-[#111111]/22 text-[#111111] hover:border-[#111111]'
+                            }`}
+                          >
+                            {size}
+                          </button>
+                        );
+                      })}
                     </div>
 
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        onClick={() => onAddToBag(product, color.id, activeSize)}
-                        className="h-10 bg-[#111111] text-[10px] font-semibold uppercase tracking-[0.16em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A]"
+                        disabled={activeOutOfStock}
+                        onClick={() => !activeOutOfStock && onAddToBag(product, color.id, activeSize)}
+                        className="h-10 bg-[#111111] text-[10px] font-semibold uppercase tracking-[0.16em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A] disabled:cursor-not-allowed disabled:opacity-45"
                       >
-                        Add to Bag
+                        {activeOutOfStock ? 'Out of Stock' : 'Add to Bag'}
                       </button>
                       <button
                         type="button"

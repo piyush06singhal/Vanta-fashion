@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Eye, X } from 'lucide-react';
 import { formatInr } from '../../data/catalog';
 import { OrderStatus, PreviewOrder } from '../../types';
@@ -31,6 +31,15 @@ export function AdminOrders({ orders, onChanged }: AdminOrdersProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+
+  useEffect(() => {
+    if (!selected) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !saving && !confirmCancelOpen) setSelected(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selected, saving, confirmCancelOpen]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -186,6 +195,9 @@ export function AdminOrders({ orders, onChanged }: AdminOrdersProps) {
       {/* Order Detail Drawer */}
       {selected && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Order ${selected.orderRef}`}
           className="fixed inset-0 z-50 flex justify-end bg-[#080808]/65 backdrop-blur-sm"
           onClick={() => !saving && setSelected(null)}
         >

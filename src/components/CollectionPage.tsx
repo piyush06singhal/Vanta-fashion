@@ -18,6 +18,7 @@ import {
   filterAndSortProducts,
   getColorFamily,
 } from '../utils/collectionRouting';
+import { getVariantStockCount } from '../utils/recommendations';
 import { EditorialImage } from './EditorialImage';
 
 interface CollectionPageProps {
@@ -37,6 +38,8 @@ const CATEGORY_NAV: { value: 'all' | ProductCategory; label: string }[] = [
   { value: 'hoodies', label: 'Hoodies' },
   { value: 'tees', label: 'Essential Tees' },
   { value: 'trousers', label: 'Trousers' },
+  { value: 'footwear', label: 'Footwear' },
+  { value: 'accessories', label: 'Accessories' },
 ];
 
 type OpenDesktopMenu = 'segment' | 'fit' | 'gsm' | 'color' | 'price' | null;
@@ -790,19 +793,33 @@ export function CollectionPage({
                         <span>{activeColor.name}</span>
                       </div>
                       <div className="grid grid-cols-4 gap-1">
-                        {quickSizes.map((size) => (
-                          <button
-                            key={size}
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onQuickAdd(product, activeColor.id, size);
-                            }}
-                            className="h-8 border border-[#F2F0EB]/22 text-[11px] font-medium uppercase tracking-[0.08em] transition-colors hover:border-[#F2F0EB] hover:bg-[#F2F0EB] hover:text-[#111111]"
-                          >
-                            {size}
-                          </button>
-                        ))}
+                        {quickSizes.map((size) => {
+                          const stockCount = getVariantStockCount(product, activeColor.id, size);
+                          const outOfStock = stockCount !== null && stockCount <= 0;
+                          return (
+                            <button
+                              key={size}
+                              type="button"
+                              disabled={outOfStock}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (!outOfStock) onQuickAdd(product, activeColor.id, size);
+                              }}
+                              aria-label={
+                                outOfStock
+                                  ? `${product.name} size ${size} out of stock`
+                                  : `Quick add ${product.name} size ${size}`
+                              }
+                              className={`h-8 border text-[11px] font-medium uppercase tracking-[0.08em] transition-colors ${
+                                outOfStock
+                                  ? 'cursor-not-allowed border-[#F2F0EB]/10 text-[#898989] line-through'
+                                  : 'border-[#F2F0EB]/22 hover:border-[#F2F0EB] hover:bg-[#F2F0EB] hover:text-[#111111]'
+                              }`}
+                            >
+                              {size}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
@@ -876,17 +893,30 @@ export function CollectionPage({
 
                     {/* Touch Quick-Add for Mobile & Tablet */}
                     <div className="grid grid-cols-4 gap-1 lg:hidden">
-                      {quickSizes.map((size) => (
-                        <button
-                          key={size}
-                          type="button"
-                          onClick={() => onQuickAdd(product, activeColor.id, size)}
-                          aria-label={`Quick add ${product.name} size ${size}`}
-                          className="h-8 border border-[#111111]/20 text-[10px] font-medium uppercase tracking-[0.06em] text-[#111111] active:bg-[#111111] active:text-[#F2F0EB]"
-                        >
-                          {size}
-                        </button>
-                      ))}
+                      {quickSizes.map((size) => {
+                        const stockCount = getVariantStockCount(product, activeColor.id, size);
+                        const outOfStock = stockCount !== null && stockCount <= 0;
+                        return (
+                          <button
+                            key={size}
+                            type="button"
+                            disabled={outOfStock}
+                            onClick={() => !outOfStock && onQuickAdd(product, activeColor.id, size)}
+                            aria-label={
+                              outOfStock
+                                ? `${product.name} size ${size} out of stock`
+                                : `Quick add ${product.name} size ${size}`
+                            }
+                            className={`h-8 border text-[10px] font-medium uppercase tracking-[0.06em] ${
+                              outOfStock
+                                ? 'cursor-not-allowed border-[#111111]/12 text-[#898989] line-through'
+                                : 'border-[#111111]/20 text-[#111111] active:bg-[#111111] active:text-[#F2F0EB]'
+                            }`}
+                          >
+                            {size}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </motion.article>

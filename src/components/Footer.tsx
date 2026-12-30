@@ -1,4 +1,3 @@
-import { ArrowUpRight } from 'lucide-react';
 import { AudienceSegment } from '../types';
 
 interface FooterProps {
@@ -29,7 +28,7 @@ export function Footer({
               Wear Your Identity.
             </p>
             <p className="mt-6 max-w-xs text-sm leading-relaxed text-[#898989]">
-              Contemporary minimalist streetwear designed in Mumbai. Built around heavyweight fabric density, architectural volume, and gender-inclusive proportion.
+              Contemporary minimalist streetwear built around heavyweight fabric density, architectural volume, and gender-inclusive proportion.
             </p>
           </div>
 
@@ -98,8 +97,8 @@ export function Footer({
                     type="button"
                     onClick={() =>
                       onShowInfoNotice(
-                        'Textile & Mill Standards',
-                        'VANTA works with certified organic jersey mills in Tiruppur, tailoring ateliers in Bengaluru and New Delhi, and technical twill weavers in Okayama. Every run is numbered to reduce deadstock.'
+                        'Textile & Construction Notes',
+                        'Archive 04 focuses on heavyweight cotton jersey, dense brushed fleece, structured wool blends, and weather-resistant outerwear shells. Exact fabric weights (GSM), composition, and care notes are published on each product page.'
                       )
                     }
                     className="transition-colors hover:text-[#B6B0A7]"
@@ -112,8 +111,8 @@ export function Footer({
                     type="button"
                     onClick={() =>
                       onShowInfoNotice(
-                        'Mumbai Showroom',
-                        'Private appointments for Archive 04 fittings are held Tuesday through Sunday at Kala Ghoda Studio 04, Fort, Mumbai 400001.'
+                        'Showroom & Stockists',
+                        'Private fitting appointments and showroom details will be published ahead of official launch. [Showroom address and hours pending launch finalization.]'
                       )
                     }
                     className="transition-colors hover:text-[#B6B0A7]"
@@ -198,55 +197,118 @@ export function Footer({
               </h3>
               <ul className="mt-5 space-y-3 text-sm text-[#F2F0EB]/85">
                 <li>
-                  <a
-                    href="https://instagram.com"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 transition-colors hover:text-[#B6B0A7]"
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onShowInfoNotice(
+                        'Official Channels',
+                        'VANTA social channels are being finalized ahead of public launch. Verified handles will be linked here once live.'
+                      )
+                    }
+                    className="transition-colors hover:text-[#B6B0A7]"
                   >
-                    <span>Instagram</span>
-                    <ArrowUpRight className="h-3.5 w-3.5 text-[#898989]" />
-                  </a>
+                    Instagram (Pending)
+                  </button>
                 </li>
                 <li>
-                  <a
-                    href="https://x.com"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 transition-colors hover:text-[#B6B0A7]"
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onShowInfoNotice(
+                        'Official Channels',
+                        'VANTA social channels are being finalized ahead of public launch. Verified handles will be linked here once live.'
+                      )
+                    }
+                    className="transition-colors hover:text-[#B6B0A7]"
                   >
-                    <span>X / Twitter</span>
-                    <ArrowUpRight className="h-3.5 w-3.5 text-[#898989]" />
-                  </a>
+                    X / Twitter (Pending)
+                  </button>
                 </li>
                 <li>
-                  <a
-                    href="https://youtube.com"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 transition-colors hover:text-[#B6B0A7]"
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onShowInfoNotice(
+                        'Official Channels',
+                        'VANTA campaign film channels are being finalized ahead of public launch. Verified links will be published here once live.'
+                      )
+                    }
+                    className="transition-colors hover:text-[#B6B0A7]"
                   >
-                    <span>YouTube</span>
-                    <ArrowUpRight className="h-3.5 w-3.5 text-[#898989]" />
-                  </a>
+                    YouTube (Pending)
+                  </button>
                 </li>
                 <li>
-                  <span className="text-xs text-[#898989]">care@vantastudio.in</span>
+                  <span className="text-xs leading-relaxed text-[#898989]">
+                    Support email pending domain setup
+                  </span>
                 </li>
               </ul>
             </div>
           </div>
         </div>
 
+        {/* Legal & Customer Trust Links (matches real configured operations) */}
+        <div className="mt-14 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-[#F2F0EB]/12 pt-6 text-[11px] uppercase tracking-[0.16em] text-[#B6B0A7]">
+          <button
+            type="button"
+            onClick={() =>
+              onShowInfoNotice(
+                'Privacy Policy (Draft)',
+                'VANTA stores account profiles, saved addresses, wishlists, orders, reviews, and loyalty records in Google Firebase Firestore when you sign in. Guest shopping bags and preferences stay in browser localStorage. Optional AI styling requests send garment specs and your prompt to the server without personal identifiers. [Pending final legal review: registered entity name, Grievance Officer contact, and data retention schedule.]'
+              )
+            }
+            className="transition-colors hover:text-[#F2F0EB]"
+          >
+            Privacy Policy
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onShowInfoNotice(
+                'Terms & Conditions (Draft)',
+                'This preview storefront currently records orders in Demonstration / Unpaid mode with no live payment debit. Pricing is listed in INR. Promo codes, gift cards, and loyalty rewards are governed by rules configured in the store admin console. [Pending final legal review: registered corporate entity, GSTIN, governing law, and commercial terms prior to live launch.]'
+              )
+            }
+            className="transition-colors hover:text-[#F2F0EB]"
+          >
+            Terms & Conditions
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onShowInfoNotice(
+                'Cancellation & Refunds (Draft)',
+                'Orders in "placed" status may be cancelled directly from your Account → Orders view before fulfillment begins. Because no live payment gateway is connected in this preview, no monetary refund is initiated automatically. [Pending launch configuration: finalized return window, refund SLA, and payment provider settlement terms.]'
+              )
+            }
+            className="transition-colors hover:text-[#F2F0EB]"
+          >
+            Cancellation & Refunds
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onShowInfoNotice(
+                'Cookies & Local Storage',
+                'VANTA uses essential browser localStorage to retain your shopping bag, checkout draft, style preferences, wishlist (when signed out), and referral code capture before sign-in. Firebase Authentication manages session state strictly for sign-in functionality. No third-party advertising trackers are loaded.'
+              )
+            }
+            className="transition-colors hover:text-[#F2F0EB]"
+          >
+            Cookies & Storage
+          </button>
+        </div>
+
         {/* Bottom Copyright & Region Bar */}
-        <div className="mt-16 flex flex-col gap-4 border-t border-[#F2F0EB]/12 pt-8 text-[11px] uppercase tracking-[0.18em] text-[#898989] sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-6 flex flex-col gap-4 border-t border-[#F2F0EB]/10 pt-6 text-[11px] uppercase tracking-[0.18em] text-[#898989] sm:flex-row sm:items-center sm:justify-between">
           <span>© 2026 VANTA Studio. All Rights Reserved.</span>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[#B6B0A7]">
             <span>India / INR (₹)</span>
             <span aria-hidden="true" className="text-[#898989]">
               ·
             </span>
-            <span>Free Standard Shipping Over ₹10,000</span>
+            <span>Demonstration Checkout Mode · No Real Payment Processed</span>
           </div>
         </div>
       </div>

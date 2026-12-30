@@ -162,7 +162,7 @@ export function SearchOverlay({
               <button
                 type="submit"
                 disabled={aiLoading || query.trim().length < 2}
-                className="inline-flex h-10 shrink-0 items-center gap-2 border border-[#F2F0EB]/35 px-3.5 text-[10px] font-medium uppercase tracking-[0.18em] text-[#F2F0EB] transition-colors hover:bg-[#F2F0EB] hover:text-[#080808] disabled:cursor-not-allowed disabled:opacity-40 sm:px-4"
+                className="inline-flex h-11 shrink-0 items-center gap-2 border border-[#F2F0EB]/35 px-3.5 text-[10px] font-medium uppercase tracking-[0.18em] text-[#F2F0EB] whitespace-nowrap transition-colors hover:bg-[#F2F0EB] hover:text-[#080808] disabled:cursor-not-allowed disabled:opacity-40 sm:px-4"
               >
                 {aiLoading ? (
                   <RefreshCw className="h-3.5 w-3.5 animate-spin" />
@@ -176,7 +176,7 @@ export function SearchOverlay({
                 type="button"
                 onClick={onClose}
                 aria-label="Close search"
-                className="flex h-10 w-10 shrink-0 items-center justify-center text-[#F2F0EB] transition-opacity hover:opacity-65"
+                className="flex h-11 w-11 shrink-0 items-center justify-center text-[#F2F0EB] transition-opacity hover:opacity-65"
               >
                 <X className="h-5 w-5 stroke-[1.5]" />
               </button>
@@ -292,7 +292,7 @@ export function SearchOverlay({
                   </p>
                   <p className="mx-auto mt-3 max-w-md text-xs leading-relaxed text-[#898989]">
                     {aiResult?.noMatchReason ||
-                      'Try searching by category (outerwear, hoodies, tees, trousers), GSM weight, or run AI Search for descriptive matching.'}
+                      'Try searching by category (outerwear, hoodies, tees, trousers, footwear, accessories), GSM weight, or run AI Search for descriptive matching.'}
                   </p>
                   <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                     {!aiResult && query.trim().length >= 2 && (

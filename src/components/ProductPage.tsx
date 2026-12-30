@@ -9,25 +9,40 @@ import {
   Heart,
   Maximize2,
   Ruler,
+  ScanEye,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import {
   AudienceSegment,
   GarmentSize,
   Product,
   ProductCategory,
+  StoreSettings,
   StylePreferences,
 } from '../types';
 import { formatInr } from '../data/catalog';
 import { EditorialImage } from './EditorialImage';
+import { ProductReviewsSection } from './ProductReviewsSection';
 import { ProductAiAssistant } from './ProductAiAssistant';
-import { getCompleteTheLook, getSimilarProducts } from '../utils/recommendations';
+import { VirtualTryOnModal } from './VirtualTryOnModal';
+import { TurntableViewer } from './TurntableViewer';
+import { isTryOnEligible } from '../lib/tryOnClient';
+import {
+  getCompleteTheLook,
+  getFirstAvailableVariant,
+  getSimilarProducts,
+  getVariantStockCount,
+} from '../utils/recommendations';
+import { formatMeasurementCm, getActiveSizeChartColumns } from '../utils/sizeChart';
 
 interface ProductPageProps {
   product: Product;
   allProducts: Product[];
   initialColorId?: string;
   isSaved: boolean;
+  settings?: StoreSettings;
   stylePreferences?: StylePreferences | null;
   dismissedRecIds?: string[];
   onDismissRecommendation?: (productId: string) => void;
@@ -38,26 +53,17 @@ interface ProductPageProps {
   onGoBack: () => void;
 }
 
-const ALL_STANDARD_SIZES: GarmentSize[] = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
-
-const SIZE_GUIDE_ROWS: { size: GarmentSize; chest: string; shoulder: string; length: string }[] = [
-  { size: 'XS', chest: '112 cm', shoulder: '52 cm', length: '66 cm' },
-  { size: 'S', chest: '118 cm', shoulder: '54 cm', length: '68 cm' },
-  { size: 'M', chest: '124 cm', shoulder: '56 cm', length: '70 cm' },
-  { size: 'L', chest: '130 cm', shoulder: '58 cm', length: '72 cm' },
-  { size: 'XL', chest: '136 cm', shoulder: '60 cm', length: '74 cm' },
-  { size: 'XXL', chest: '142 cm', shoulder: '62 cm', length: '76 cm' },
-];
-
 type AccordionId = 'fit' | 'construction' | 'care' | 'shipping';
 
 function getComplementaryProducts(current: Product, all: Product[]): Product[] {
   const others = all.filter((p) => p.id !== current.id);
   const preferredByCategory: Record<ProductCategory, string[]> = {
-    outerwear: ['monolith-520-hoodie', 'pleated-cargo-trouser', 'bone-essential-tee'],
-    hoodies: ['pleated-cargo-trouser', 'storm-flap-shell-coat', 'bone-essential-tee'],
-    tees: ['pleated-cargo-trouser', 'cropped-merino-zip', 'brutalist-wool-overcoat'],
-    trousers: ['cropped-merino-zip', 'monolith-520-hoodie', 'bone-essential-tee'],
+    outerwear: ['monolith-520-hoodie', 'pleated-cargo-trouser', 'monolith-leather-boot'],
+    hoodies: ['pleated-cargo-trouser', 'storm-flap-shell-coat', 'monolith-low-runner'],
+    tees: ['pleated-cargo-trouser', 'cropped-merino-zip', 'architectural-crossbody-bag'],
+    trousers: ['cropped-merino-zip', 'monolith-leather-boot', 'merino-rib-beanie'],
+    footwear: ['pleated-cargo-trouser', 'storm-flap-shell-coat', 'architectural-crossbody-bag'],
+    accessories: ['brutalist-wool-overcoat', 'monolith-520-hoodie', 'monolith-leather-boot'],
   };
   const picks = preferredByCategory[current.category]
     .map((id) => others.find((p) => p.id === id))
@@ -72,6 +78,7 @@ export function ProductPage({
   allProducts,
   initialColorId,
   isSaved,
+  settings,
   stylePreferences,
   dismissedRecIds = [],
   onDismissRecommendation,
@@ -81,22 +88,32 @@ export function ProductPage({
   onNavigateCollection,
   onGoBack,
 }: ProductPageProps) {
+  const defaultVariant = getFirstAvailableVariant(product);
   const [selectedColorId, setSelectedColorId] = useState<string>(
     initialColorId && product.colors.some((c) => c.id === initialColorId)
       ? initialColorId
-      : product.colors[0].id
+      : defaultVariant.colorId
   );
   const [selectedSize, setSelectedSize] = useState<GarmentSize>(
-    product.sizes.includes('M') ? 'M' : product.sizes[0]
+    defaultVariant.size
   );
   const [activePlateIdx, setActivePlateIdx] = useState(0);
   const [openAccordion, setOpenAccordion] = useState<AccordionId | null>('fit');
   const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [lightboxZoom, setLightboxZoom] = useState<1 | 1.75 | 2.5>(1);
+  const [lightboxPan, setLightboxPan] = useState({ x: 0, y: 0 });
+  const [loupeEnabled, setLoupeEnabled] = useState(false);
+  const [loupeState, setLoupeState] = useState<{ idx: number; xPct: number; yPct: number } | null>(null);
+  const [showTryOn, setShowTryOn] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
 
   const plateRefs = useRef<(HTMLDivElement | null)[]>([]);
   const relatedRailRef = useRef<HTMLDivElement>(null);
+  const mobileCarouselRef = useRef<HTMLDivElement>(null);
+  const panDragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
+  const swipeStartXRef = useRef<number | null>(null);
+  const addTimerRef = useRef<number | null>(null);
 
   // Reset local variant/scroll state when navigating between products
   useEffect(() => {
@@ -104,15 +121,36 @@ export function ProductPage({
       initialColorId && product.colors.some((c) => c.id === initialColorId)
         ? initialColorId
         : product.colors[0].id;
+    const firstInStockSize =
+      product.sizes.find((sz) => {
+        const count = getVariantStockCount(product, validColor, sz);
+        return count === null || count > 0;
+      }) ?? (product.sizes.includes('M') ? 'M' : product.sizes[0]);
     setSelectedColorId(validColor);
-    setSelectedSize(product.sizes.includes('M') ? 'M' : product.sizes[0]);
+    setSelectedSize(firstInStockSize);
     setActivePlateIdx(0);
     setOpenAccordion('fit');
     setShowSizeGuide(false);
     setLightboxIdx(null);
+    setLightboxZoom(1);
+    setLightboxPan({ x: 0, y: 0 });
+    setLoupeState(null);
+    setShowTryOn(false);
     setJustAdded(false);
+    if (addTimerRef.current !== null) {
+      window.clearTimeout(addTimerRef.current);
+      addTimerRef.current = null;
+    }
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [product, initialColorId]);
+
+  useEffect(() => {
+    return () => {
+      if (addTimerRef.current !== null) {
+        window.clearTimeout(addTimerRef.current);
+      }
+    };
+  }, []);
 
   // Track which vertical editorial plate is in view on desktop
   useEffect(() => {
@@ -141,8 +179,12 @@ export function ProductPage({
         setShowSizeGuide(false);
         setLightboxIdx(null);
       } else if (lightboxIdx !== null && e.key === 'ArrowRight') {
+        setLightboxZoom(1);
+        setLightboxPan({ x: 0, y: 0 });
         setLightboxIdx((i) => (i === null ? 0 : (i + 1) % product.views.length));
       } else if (lightboxIdx !== null && e.key === 'ArrowLeft') {
+        setLightboxZoom(1);
+        setLightboxPan({ x: 0, y: 0 });
         setLightboxIdx((i) =>
           i === null ? 0 : (i - 1 + product.views.length) % product.views.length
         );
@@ -154,6 +196,24 @@ export function ProductPage({
 
   const activeColor =
     product.colors.find((c) => c.id === selectedColorId) ?? product.colors[0];
+  const tryOnEligible = isTryOnEligible(product);
+  const activeColorFilter = product.colorImages?.[activeColor.id] ? undefined : activeColor.filterClass;
+  const activeStock = getVariantStockCount(product, activeColor.id, selectedSize);
+  const isVariantOutOfStock = activeStock !== null && activeStock <= 0;
+  const freeShippingThreshold = settings?.freeShippingThresholdInr ?? 10000;
+
+  useEffect(() => {
+    const stockForCurrent = getVariantStockCount(product, activeColor.id, selectedSize);
+    if (stockForCurrent !== null && stockForCurrent <= 0) {
+      const fallbackSize = product.sizes.find((sz) => {
+        const count = getVariantStockCount(product, activeColor.id, sz);
+        return count === null || count > 0;
+      });
+      if (fallbackSize && fallbackSize !== selectedSize) {
+        setSelectedSize(fallbackSize);
+      }
+    }
+  }, [product, activeColor.id, selectedSize]);
 
   const complementary = useMemo(
     () => {
@@ -168,10 +228,24 @@ export function ProductPage({
     [allProducts, product, dismissedRecIds]
   );
 
+  const sizeChartColumns = useMemo(
+    () => getActiveSizeChartColumns(product.sizeChart),
+    [product.sizeChart]
+  );
+
+  const activeMeasurement = useMemo(
+    () => product.sizeChart?.find((row) => row.size === selectedSize) ?? null,
+    [product.sizeChart, selectedSize]
+  );
+
   const handleAdd = () => {
+    if (isVariantOutOfStock) return;
     onAddToBag(product, activeColor.id, selectedSize);
     setJustAdded(true);
-    window.setTimeout(() => setJustAdded(false), 1600);
+    if (addTimerRef.current !== null) {
+      window.clearTimeout(addTimerRef.current);
+    }
+    addTimerRef.current = window.setTimeout(() => setJustAdded(false), 1600);
   };
 
   const jumpToPlate = (idx: number) => {
@@ -249,7 +323,28 @@ export function ProductPage({
           <div className="lg:col-span-7">
             {/* Mobile Horizontal Snap Carousel */}
             <div className="relative lg:hidden">
-              <div className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto">
+              {product.turntableFrames && product.turntableFrames.length >= 8 && (
+                <div className="p-4 pb-0">
+                  <TurntableViewer
+                    frames={product.turntableFrames}
+                    productName={product.name}
+                    filterClass={activeColorFilter}
+                  />
+                </div>
+              )}
+              <div
+                ref={mobileCarouselRef}
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  if (el.clientWidth > 0) {
+                    const idx = Math.round(el.scrollLeft / el.clientWidth);
+                    if (idx !== activePlateIdx && idx >= 0 && idx < product.views.length) {
+                      setActivePlateIdx(idx);
+                    }
+                  }
+                }}
+                className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto"
+              >
                 {product.views.map((view, idx) => (
                   <div
                     key={`${product.id}-mob-${view.label}`}
@@ -257,7 +352,11 @@ export function ProductPage({
                   >
                     <button
                       type="button"
-                      onClick={() => setLightboxIdx(idx)}
+                      onClick={() => {
+                        setLightboxZoom(1);
+                        setLightboxPan({ x: 0, y: 0 });
+                        setLightboxIdx(idx);
+                      }}
                       aria-label={`Zoom ${view.label}`}
                       className="block aspect-[3/4] w-full text-left"
                     >
@@ -267,7 +366,7 @@ export function ProductPage({
                         objectPosition={view.objectPosition}
                         scale={view.scale ?? 1}
                         monochrome={view.monochrome}
-                        filterClass={activeColor.filterClass}
+                        filterClass={activeColorFilter}
                         priority={idx === 0}
                         className="h-full w-full"
                       />
@@ -281,16 +380,35 @@ export function ProductPage({
                   </div>
                 ))}
               </div>
-              <div className="flex items-center justify-center gap-2 border-b border-[#111111]/12 bg-[#EAE6DE] py-3">
-                {product.views.map((view, idx) => (
-                  <span
-                    key={view.label}
-                    className="text-[10px] uppercase tracking-[0.16em] text-[#595651]"
-                  >
-                    0{idx + 1} {view.label}
-                    {idx < product.views.length - 1 ? ' · ' : ''}
-                  </span>
-                ))}
+              <div className="flex items-center gap-2 overflow-x-auto border-b border-[#111111]/12 bg-[#EAE6DE] px-4 py-3">
+                {product.views.map((view, idx) => {
+                  const isActive = idx === activePlateIdx;
+                  return (
+                    <button
+                      key={view.label}
+                      type="button"
+                      onClick={() => {
+                        setActivePlateIdx(idx);
+                        const el = mobileCarouselRef.current;
+                        if (el) {
+                          el.scrollTo({ left: idx * el.clientWidth, behavior: 'smooth' });
+                        }
+                      }}
+                      className={`flex shrink-0 items-center gap-2 border p-1 pr-2.5 text-[10px] uppercase tracking-[0.14em] transition-colors ${
+                        isActive
+                          ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
+                          : 'border-[#111111]/20 text-[#595651]'
+                      }`}
+                    >
+                      <img
+                        src={view.src}
+                        alt=""
+                        className={`h-9 w-7 object-cover object-top ${activeColorFilter ?? ''}`}
+                      />
+                      <span>{view.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -325,51 +443,110 @@ export function ProductPage({
                 })}
               </div>
 
-              {/* Large vertical photography plates */}
+              {/* Large vertical photography plates with optional detail loupe & conditional 360° turntable */}
               <div className="flex flex-1 flex-col gap-10">
-                {product.views.map((view, idx) => (
-                  <motion.figure
-                    key={`${product.id}-desk-${view.label}`}
-                    ref={(el) => {
-                      plateRefs.current[idx] = el as HTMLDivElement | null;
+                <div className="flex items-center justify-between border-b border-[#111111]/12 pb-3 text-[10px] uppercase tracking-[0.18em] text-[#595651]">
+                  <span>{product.views.length} Studio Plates</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoupeEnabled((v) => !v);
+                      setLoupeState(null);
                     }}
-                    data-plate-idx={idx}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.6, delay: idx * 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="group"
+                    className={`inline-flex h-8 items-center gap-1.5 border px-3 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors ${
+                      loupeEnabled
+                        ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
+                        : 'border-[#111111]/20 text-[#111111] hover:border-[#111111]'
+                    }`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => setLightboxIdx(idx)}
-                      aria-label={`Expand ${product.name} — ${view.label}`}
-                      className="relative block aspect-[3/4] w-full overflow-hidden bg-[#DDD9D0] text-left"
+                    {loupeEnabled ? <ZoomOut className="h-3.5 w-3.5" /> : <ZoomIn className="h-3.5 w-3.5" />}
+                    <span>{loupeEnabled ? 'Detail Loupe On' : 'Inspect Texture'}</span>
+                  </button>
+                </div>
+
+                {product.turntableFrames && product.turntableFrames.length >= 8 && (
+                  <TurntableViewer
+                    frames={product.turntableFrames}
+                    productName={product.name}
+                    filterClass={activeColorFilter}
+                  />
+                )}
+
+                {product.views.map((view, idx) => {
+                  const isLoupeActive = loupeEnabled && loupeState?.idx === idx;
+                  return (
+                    <motion.figure
+                      key={`${product.id}-desk-${view.label}`}
+                      ref={(el) => {
+                        plateRefs.current[idx] = el as HTMLDivElement | null;
+                      }}
+                      data-plate-idx={idx}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.6, delay: idx * 0.08, ease: [0.16, 1, 0.3, 1] }}
+                      className="group"
                     >
-                      <EditorialImage
-                        src={view.src}
-                        alt={`${product.name} — ${view.label}`}
-                        objectPosition={view.objectPosition}
-                        scale={view.scale ?? 1}
-                        monochrome={view.monochrome}
-                        filterClass={activeColor.filterClass}
-                        priority={idx === 0}
-                        className="h-full w-full"
-                        imgClassName="group-hover:scale-[1.02]"
-                      />
-                      <span className="pointer-events-none absolute right-4 top-4 flex h-10 w-10 items-center justify-center bg-[#080808]/60 text-[#F2F0EB] opacity-0 backdrop-blur-sm transition-opacity duration-300 group-hover:opacity-100">
-                        <Maximize2 className="h-4 w-4 stroke-[1.6]" />
-                      </span>
-                    </button>
-                    <figcaption className="mt-3 flex items-center justify-between border-t border-[#111111]/12 pt-2.5 text-[11px] uppercase tracking-[0.16em] text-[#595651]">
-                      <span>
-                        Plate 0{idx + 1} · {view.label}
-                      </span>
-                      <span>
-                        {activeColor.name} · {product.gsm}
-                      </span>
-                    </figcaption>
-                  </motion.figure>
-                ))}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLightboxZoom(1);
+                          setLightboxPan({ x: 0, y: 0 });
+                          setLightboxIdx(idx);
+                        }}
+                        onMouseMove={(e) => {
+                          if (!loupeEnabled) return;
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const xPct = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+                          const yPct = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+                          setLoupeState({ idx, xPct, yPct });
+                        }}
+                        onMouseLeave={() => {
+                          if (loupeState?.idx === idx) setLoupeState(null);
+                        }}
+                        aria-label={`Expand ${product.name} — ${view.label}`}
+                        className={`relative block aspect-[3/4] w-full overflow-hidden bg-[#DDD9D0] text-left ${
+                          loupeEnabled ? 'cursor-zoom-in' : ''
+                        }`}
+                      >
+                        <EditorialImage
+                          src={view.src}
+                          alt={`${product.name} — ${view.label}`}
+                          objectPosition={view.objectPosition}
+                          scale={view.scale ?? 1}
+                          monochrome={view.monochrome}
+                          filterClass={activeColorFilter}
+                          priority={idx === 0}
+                          className="h-full w-full"
+                          imgClassName={loupeEnabled ? '' : 'group-hover:scale-[1.02]'}
+                        />
+                        {isLoupeActive && loupeState && (
+                          <div
+                            aria-hidden="true"
+                            style={{
+                              backgroundImage: `url(${view.src})`,
+                              backgroundPosition: `${loupeState.xPct}% ${loupeState.yPct}%`,
+                              backgroundSize: `${Math.round(210 * (view.scale ?? 1))}%`,
+                            }}
+                            className={`pointer-events-none absolute inset-0 bg-no-repeat transition-opacity duration-150 ${
+                              view.monochrome ? 'grayscale contrast-[1.08]' : ''
+                            } ${activeColorFilter ?? ''}`}
+                          />
+                        )}
+                        <span className="pointer-events-none absolute right-4 top-4 flex h-10 w-10 items-center justify-center bg-[#080808]/60 text-[#F2F0EB] opacity-0 backdrop-blur-sm transition-opacity duration-300 group-hover:opacity-100">
+                          <Maximize2 className="h-4 w-4 stroke-[1.6]" />
+                        </span>
+                      </button>
+                      <figcaption className="mt-3 flex items-center justify-between border-t border-[#111111]/12 pt-2.5 text-[11px] uppercase tracking-[0.16em] text-[#595651]">
+                        <span>
+                          Plate 0{idx + 1} · {view.label}
+                        </span>
+                        <span>
+                          {activeColor.name} · {product.gsm}
+                        </span>
+                      </figcaption>
+                    </motion.figure>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -462,23 +639,30 @@ export function ProductPage({
                   </button>
                 </div>
 
-                <div className="mt-3 grid grid-cols-6 gap-2">
-                  {ALL_STANDARD_SIZES.map((size) => {
-                    const isAvailable = product.sizes.includes(size);
-                    const isSelected = size === selectedSize && isAvailable;
+                <div
+                  className={`mt-3 grid gap-2 ${
+                    product.sizes.length === 1
+                      ? 'grid-cols-2 sm:grid-cols-3'
+                      : product.sizes.length <= 4
+                        ? 'grid-cols-4'
+                        : 'grid-cols-3 sm:grid-cols-6'
+                  }`}
+                >
+                  {product.sizes.map((size) => {
+                    const isSelected = size === selectedSize;
+                    const stockCount = getVariantStockCount(product, activeColor.id, size);
+                    const outOfStock = stockCount !== null && stockCount <= 0;
                     return (
                       <button
                         key={size}
                         type="button"
-                        disabled={!isAvailable}
-                        onClick={() => isAvailable && setSelectedSize(size)}
+                        disabled={outOfStock}
+                        onClick={() => !outOfStock && setSelectedSize(size)}
                         aria-pressed={isSelected}
-                        aria-label={
-                          isAvailable ? `Size ${size}` : `Size ${size} unavailable`
-                        }
-                        className={`relative h-12 border text-xs font-medium uppercase tracking-[0.08em] transition-colors ${
-                          !isAvailable
-                            ? 'cursor-not-allowed border-[#111111]/12 bg-[#E9E5DD]/60 text-[#898989] line-through'
+                        aria-label={outOfStock ? `Size ${size} — Out of stock` : `Size ${size}`}
+                        className={`relative h-12 border px-2 text-xs font-medium uppercase tracking-[0.08em] transition-colors ${
+                          outOfStock
+                            ? 'cursor-not-allowed border-[#111111]/12 bg-transparent text-[#898989] line-through'
                             : isSelected
                               ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
                               : 'border-[#111111]/22 bg-transparent text-[#111111] hover:border-[#111111]'
@@ -490,19 +674,42 @@ export function ProductPage({
                   })}
                 </div>
 
+                {activeStock !== null && (
+                  <p className="mt-2 font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[#595651]">
+                    {activeStock === 0
+                      ? `${activeColor.name} · ${selectedSize} currently out of stock`
+                      : activeStock <= (product.lowStockThreshold ?? 5)
+                        ? `Low stock: ${activeStock} left in ${selectedSize}`
+                        : `${activeStock} available in ${selectedSize}`}
+                  </p>
+                )}
+
                 <p className="mt-2.5 text-xs text-[#595651]">
                   Fit note: <span className="text-[#111111]">{product.fit}</span>
                 </p>
+                {activeMeasurement && sizeChartColumns.length > 0 && (
+                  <p className="mt-1.5 font-mono-tabular text-[11px] text-[#595651]">
+                    {selectedSize}:{' '}
+                    {sizeChartColumns
+                      .map(
+                        (col) => `${col.label} ${formatMeasurementCm(activeMeasurement[col.key])}`
+                      )
+                      .join(' · ')}
+                  </p>
+                )}
               </div>
 
               {/* Primary Add to Bag + Wishlist Actions */}
               <div className="mt-8 flex gap-3">
                 <button
                   type="button"
+                  disabled={isVariantOutOfStock}
                   onClick={handleAdd}
-                  className="inline-flex h-14 flex-1 items-center justify-center gap-2 bg-[#111111] px-6 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A] active:scale-[0.99]"
+                  className="inline-flex h-14 flex-1 items-center justify-center gap-2 bg-[#111111] px-6 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  {justAdded ? (
+                  {isVariantOutOfStock ? (
+                    <span>Out of Stock</span>
+                  ) : justAdded ? (
                     <>
                       <Check className="h-4 w-4" />
                       <span>Added to Bag</span>
@@ -532,9 +739,20 @@ export function ProductPage({
               </div>
 
               <div className="mt-3 flex items-center justify-between text-[11px] uppercase tracking-[0.14em] text-[#595651]">
-                <span>Free express shipping over ₹10,000</span>
+                <span>Free express shipping over {formatInr(freeShippingThreshold)}</span>
                 <span>14-day exchanges</span>
               </div>
+
+              {tryOnEligible && (
+                <button
+                  type="button"
+                  onClick={() => setShowTryOn(true)}
+                  className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 border border-[#111111] bg-transparent px-5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
+                >
+                  <ScanEye className="h-4 w-4 stroke-[1.7]" />
+                  <span>Virtual Try-On · {activeColor.name}</span>
+                </button>
+              )}
 
               {/* Expandable Editorial Information Sections */}
               <div className="mt-9 divide-y divide-[#111111]/15 border-t border-b border-[#111111]/15">
@@ -546,10 +764,15 @@ export function ProductPage({
                       <div className="space-y-2 pb-5 text-sm leading-relaxed text-[#3B3935]">
                         <p className="font-medium text-[#111111]">{product.fit}</p>
                         <p>
-                          Engineered for a gender-inclusive block across{' '}
-                          {product.segment.join(' / ')}. Take your standard size for the intended
-                          oversized silhouette, or size down once for a closer shoulder line.
+                          {product.category === 'footwear'
+                            ? `Lasted on a gender-inclusive block across ${product.segment.join(' / ')}. Consult the per-SKU UK insole length table in the Size Guide.`
+                            : product.category === 'accessories'
+                              ? `Designed for daily unisex carry across ${product.segment.join(' / ')}. Exact exterior dimensions are listed in centimetres in the Size Guide.`
+                              : `Engineered for a gender-inclusive block across ${product.segment.join(' / ')}. Take your standard size for the intended silhouette, or compare exact flat-garment measurements in the Size Guide.`}
                         </p>
+                        {product.measurementNote && (
+                          <p className="text-xs text-[#595651]">{product.measurementNote}</p>
+                        )}
                       </div>
                     ),
                   },
@@ -592,8 +815,8 @@ export function ProductPage({
                     body: (
                       <div className="space-y-2 pb-5 text-xs leading-relaxed text-[#3B3935]">
                         <p>
-                          Complimentary express air shipping across India on orders above ₹10,000.
-                          Dispatched within 48 hours from Mumbai.
+                          Complimentary express air shipping across India on orders above{' '}
+                          {formatInr(freeShippingThreshold)}. Dispatched within 48 hours from Mumbai.
                         </p>
                         <p>
                           Unworn garments with original archive tags may be exchanged or returned
@@ -648,6 +871,7 @@ export function ProductPage({
       >
         <div className="mx-auto w-full max-w-[1600px] px-5 md:px-10 lg:px-12">
           <ProductAiAssistant
+            key={product.id}
             product={product}
             products={allProducts}
             preferences={stylePreferences}
@@ -819,8 +1043,10 @@ export function ProductPage({
         </div>
       </section>
 
-      {/* Mobile Compact Sticky Bottom Purchase Bar (56px height — stays within 15% cap) */}
-      <div className="fixed inset-x-0 bottom-0 z-30 flex h-14 items-center justify-between gap-3 border-t border-[#F2F0EB]/14 bg-[#080808]/95 px-4 text-[#F2F0EB] backdrop-blur-md lg:hidden">
+      <ProductReviewsSection product={product} />
+
+      {/* Mobile Compact Sticky Bottom Purchase Bar (60px height — well within 15% cap) */}
+      <div className="fixed inset-x-0 bottom-0 z-30 flex h-[60px] items-center justify-between gap-3 border-t border-[#F2F0EB]/14 bg-[#080808]/95 px-4 text-[#F2F0EB] backdrop-blur-md lg:hidden">
         <div className="min-w-0">
           <div className="truncate text-[10px] uppercase tracking-[0.14em] text-[#B6B0A7]">
             {activeColor.name} · Size {selectedSize}
@@ -832,7 +1058,7 @@ export function ProductPage({
         <button
           type="button"
           onClick={handleAdd}
-          className="h-10 shrink-0 bg-[#F2F0EB] px-5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#080808]"
+          className="h-11 shrink-0 bg-[#F2F0EB] px-5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#080808] transition-colors active:bg-[#B6B0A7]"
         >
           {justAdded ? 'Added' : 'Add to Bag'}
         </button>
@@ -880,38 +1106,64 @@ export function ProductPage({
               </div>
 
               <p className="mt-4 text-xs leading-relaxed text-[#595651]">
-                All VANTA garments are cut on an intentionally relaxed, gender-inclusive block.
-                Measurements below represent flat-garment reference proportions in centimetres.
+                {product.measurementNote ||
+                  (sizeChartColumns.length > 0
+                    ? 'Exact per-SKU measurements in centimetres.'
+                    : 'Per-SKU measurements have not been recorded for this piece yet.')}
               </p>
 
-              <div className="mt-5 overflow-x-auto">
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-[#111111]/20 text-[10px] uppercase tracking-[0.18em] text-[#595651]">
-                      <th className="py-2.5 pr-4">Size</th>
-                      <th className="py-2.5 pr-4">Chest</th>
-                      <th className="py-2.5 pr-4">Shoulder</th>
-                      <th className="py-2.5">Length</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#111111]/10 font-mono-tabular">
-                    {SIZE_GUIDE_ROWS.map((row) => {
-                      const available = product.sizes.includes(row.size);
-                      return (
-                        <tr
-                          key={row.size}
-                          className={available ? 'text-[#111111]' : 'text-[#898989] line-through'}
-                        >
-                          <td className="py-2.5 pr-4 font-semibold">{row.size}</td>
-                          <td className="py-2.5 pr-4">{row.chest}</td>
-                          <td className="py-2.5 pr-4">{row.shoulder}</td>
-                          <td className="py-2.5">{row.length}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              {product.sizeChart && product.sizeChart.length > 0 && sizeChartColumns.length > 0 ? (
+                <div className="mt-5 overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#111111]/20 text-[10px] uppercase tracking-[0.18em] text-[#595651]">
+                        <th className="py-2.5 pr-4">Size</th>
+                        {sizeChartColumns.map((col, idx) => (
+                          <th
+                            key={col.key}
+                            className={`py-2.5 ${idx < sizeChartColumns.length - 1 ? 'pr-4' : ''}`}
+                          >
+                            {col.label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#111111]/10 font-mono-tabular">
+                      {product.sizeChart.map((row) => {
+                        const available = product.sizes.includes(row.size);
+                        const isSelected = row.size === selectedSize;
+                        return (
+                          <tr
+                            key={row.size}
+                            className={
+                              !available
+                                ? 'text-[#898989] line-through'
+                                : isSelected
+                                  ? 'bg-[#111111]/6 text-[#111111]'
+                                  : 'text-[#111111]'
+                            }
+                          >
+                            <td className="py-2.5 pr-4 font-semibold">{row.size}</td>
+                            {sizeChartColumns.map((col, idx) => (
+                              <td
+                                key={col.key}
+                                className={`py-2.5 ${idx < sizeChartColumns.length - 1 ? 'pr-4' : ''}`}
+                              >
+                                {formatMeasurementCm(row[col.key])}
+                              </td>
+                            ))}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="mt-5 border border-[#111111]/14 bg-[#E9E5DD] p-4 text-xs text-[#3B3935]">
+                  Per-SKU measurements in centimetres are not yet attached to this record. Fit note:{' '}
+                  <span className="font-medium text-[#111111]">{product.fit}</span>
+                </div>
+              )}
 
               <button
                 type="button"
@@ -925,7 +1177,7 @@ export function ProductPage({
         )}
       </AnimatePresence>
 
-      {/* Fullscreen Editorial Plate Lightbox */}
+      {/* Fullscreen Editorial Plate Lightbox with Zoom, Pan, Swipe & Thumbnails */}
       <AnimatePresence>
         {lightboxIdx !== null && product.views[lightboxIdx] && (
           <motion.div
@@ -934,70 +1186,194 @@ export function ProductPage({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.22 }}
             onClick={() => setLightboxIdx(null)}
-            className="fixed inset-0 z-50 flex flex-col bg-[#080808]/96 p-5 text-[#F2F0EB] backdrop-blur-md md:p-8"
+            className="fixed inset-0 z-50 flex flex-col bg-[#080808]/96 p-4 text-[#F2F0EB] backdrop-blur-md md:p-8"
             role="dialog"
             aria-modal="true"
             aria-label={`${product.name} image lightbox`}
           >
-            <div className="flex items-center justify-between border-b border-[#F2F0EB]/14 pb-4 text-[11px] uppercase tracking-[0.2em]">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F2F0EB]/14 pb-3 text-[11px] uppercase tracking-[0.2em]"
+            >
               <span>
                 0{lightboxIdx + 1} / 0{product.views.length} · {product.views[lightboxIdx].label}
               </span>
-              <button
-                type="button"
-                onClick={() => setLightboxIdx(null)}
-                aria-label="Close lightbox"
-                className="flex h-10 w-10 items-center justify-center text-[#F2F0EB] hover:opacity-65"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                {([1, 1.75, 2.5] as const).map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    onClick={() => {
+                      setLightboxZoom(level);
+                      if (level === 1) setLightboxPan({ x: 0, y: 0 });
+                    }}
+                    className={`h-9 border px-3 font-mono-tabular text-[10px] transition-colors ${
+                      lightboxZoom === level
+                        ? 'border-[#F2F0EB] bg-[#F2F0EB] text-[#080808]'
+                        : 'border-[#F2F0EB]/25 text-[#CFC9BF] hover:border-[#F2F0EB]'
+                    }`}
+                  >
+                    {level}×
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setLightboxIdx(null)}
+                  aria-label="Close lightbox"
+                  className="ml-1 flex h-9 w-9 items-center justify-center border border-[#F2F0EB]/25 text-[#F2F0EB] hover:bg-[#F2F0EB] hover:text-[#080808]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <div
-              className="relative flex flex-1 items-center justify-center py-6"
+              className="relative flex flex-1 items-center justify-center overflow-hidden py-4"
               onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => {
+                if (lightboxZoom > 1) {
+                  panDragRef.current = {
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    origX: lightboxPan.x,
+                    origY: lightboxPan.y,
+                  };
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } else {
+                  swipeStartXRef.current = e.clientX;
+                }
+              }}
+              onPointerMove={(e) => {
+                if (lightboxZoom > 1 && panDragRef.current) {
+                  const dx = e.clientX - panDragRef.current.startX;
+                  const dy = e.clientY - panDragRef.current.startY;
+                  setLightboxPan({
+                    x: Math.max(-280, Math.min(280, panDragRef.current.origX + dx)),
+                    y: Math.max(-340, Math.min(340, panDragRef.current.origY + dy)),
+                  });
+                }
+              }}
+              onPointerUp={(e) => {
+                if (lightboxZoom > 1) {
+                  panDragRef.current = null;
+                } else if (swipeStartXRef.current !== null) {
+                  const dx = e.clientX - swipeStartXRef.current;
+                  swipeStartXRef.current = null;
+                  if (Math.abs(dx) > 55) {
+                    setLightboxIdx((i) =>
+                      i === null
+                        ? 0
+                        : dx < 0
+                          ? (i + 1) % product.views.length
+                          : (i - 1 + product.views.length) % product.views.length
+                    );
+                  }
+                }
+              }}
+              onPointerCancel={() => {
+                panDragRef.current = null;
+                swipeStartXRef.current = null;
+              }}
             >
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  setLightboxZoom(1);
+                  setLightboxPan({ x: 0, y: 0 });
                   setLightboxIdx((i) =>
                     i === null ? 0 : (i - 1 + product.views.length) % product.views.length
-                  )
-                }
+                  );
+                }}
                 aria-label="Previous image"
                 className="absolute left-0 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center border border-[#F2F0EB]/25 bg-[#080808]/70 text-[#F2F0EB] hover:bg-[#F2F0EB] hover:text-[#080808]"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
 
-              <div className="h-[74vh] w-full max-w-2xl overflow-hidden">
-                <EditorialImage
-                  src={product.views[lightboxIdx].src}
-                  alt={`${product.name} — ${product.views[lightboxIdx].label}`}
-                  objectPosition={product.views[lightboxIdx].objectPosition}
-                  scale={product.views[lightboxIdx].scale ?? 1}
-                  monochrome={product.views[lightboxIdx].monochrome}
-                  filterClass={activeColor.filterClass}
-                  fit="contain"
-                  priority
-                  className="h-full w-full bg-transparent"
-                />
+              <div
+                className={`h-[68vh] w-full max-w-3xl overflow-hidden touch-none ${
+                  lightboxZoom > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'
+                }`}
+                onDoubleClick={() => {
+                  if (lightboxZoom === 1) {
+                    setLightboxZoom(1.75);
+                  } else {
+                    setLightboxZoom(1);
+                    setLightboxPan({ x: 0, y: 0 });
+                  }
+                }}
+              >
+                <div
+                  style={{
+                    transform: `translate(${lightboxPan.x}px, ${lightboxPan.y}px) scale(${lightboxZoom})`,
+                  }}
+                  className="h-full w-full transition-transform duration-150 ease-out"
+                >
+                  <EditorialImage
+                    src={product.views[lightboxIdx].src}
+                    alt={`${product.name} — ${product.views[lightboxIdx].label}`}
+                    objectPosition={product.views[lightboxIdx].objectPosition}
+                    scale={product.views[lightboxIdx].scale ?? 1}
+                    monochrome={product.views[lightboxIdx].monochrome}
+                    filterClass={activeColorFilter}
+                    fit="contain"
+                    priority
+                    className="h-full w-full bg-transparent"
+                  />
+                </div>
               </div>
 
               <button
                 type="button"
-                onClick={() =>
-                  setLightboxIdx((i) => (i === null ? 0 : (i + 1) % product.views.length))
-                }
+                onClick={() => {
+                  setLightboxZoom(1);
+                  setLightboxPan({ x: 0, y: 0 });
+                  setLightboxIdx((i) => (i === null ? 0 : (i + 1) % product.views.length));
+                }}
                 aria-label="Next image"
                 className="absolute right-0 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center border border-[#F2F0EB]/25 bg-[#080808]/70 text-[#F2F0EB] hover:bg-[#F2F0EB] hover:text-[#080808]"
               >
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>
+
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center justify-center gap-3 border-t border-[#F2F0EB]/14 pt-3"
+            >
+              {product.views.map((v, idx) => (
+                <button
+                  key={v.label}
+                  type="button"
+                  onClick={() => {
+                    setLightboxZoom(1);
+                    setLightboxPan({ x: 0, y: 0 });
+                    setLightboxIdx(idx);
+                  }}
+                  className={`flex items-center gap-2 border p-1 pr-3 text-[10px] uppercase tracking-[0.14em] transition-colors ${
+                    idx === lightboxIdx
+                      ? 'border-[#F2F0EB] bg-[#F2F0EB]/15 text-[#F2F0EB]'
+                      : 'border-[#F2F0EB]/20 text-[#B6B0A7] hover:border-[#F2F0EB]/60'
+                  }`}
+                >
+                  <img src={v.src} alt="" className="h-9 w-7 object-cover object-top" />
+                  <span className="hidden sm:inline">{v.label}</span>
+                </button>
+              ))}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
+
+      {tryOnEligible && (
+        <VirtualTryOnModal
+          open={showTryOn}
+          product={product}
+          initialColorId={activeColor.id}
+          onSelectColor={setSelectedColorId}
+          onClose={() => setShowTryOn(false)}
+        />
+      )}
     </div>
   );
 }

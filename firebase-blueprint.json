@@ -71,6 +71,84 @@
       "description": "Immutable administrative action audit trail.",
       "type": "object",
       "required": ["id", "action", "entityType", "entityId", "summary", "actorUid", "actorEmail", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app customer notification record with honest email delivery status.",
+      "type": "object",
+      "required": ["id", "userId", "category", "title", "message", "channel", "emailDeliveryStatus", "read", "createdAt"]
+    },
+    "ProductReview": {
+      "title": "ProductReview",
+      "description": "Verified-purchase customer product review with deterministic ID preventing duplicates per order+product.",
+      "type": "object",
+      "required": ["id", "productId", "productName", "userId", "authorName", "orderRef", "rating", "title", "body", "verifiedPurchase", "status", "createdAt", "updatedAt"]
+    },
+    "LoyaltyRule": {
+      "title": "LoyaltyRule",
+      "description": "Admin-managed loyalty earning and redemption rules.",
+      "type": "object",
+      "required": ["pointsPerHundredInr", "signupBonusPoints", "reviewBonusPoints", "referralBonusPoints", "minRedeemPoints", "pointValueInr", "enabled", "updatedAt"]
+    },
+    "LoyaltyReward": {
+      "title": "LoyaltyReward",
+      "description": "Admin-managed redeemable reward catalogue entry.",
+      "type": "object",
+      "required": ["id", "title", "description", "pointsCost", "discountValueInr", "minOrderInr", "active", "updatedAt"]
+    },
+    "LoyaltyAccount": {
+      "title": "LoyaltyAccount",
+      "description": "Customer points balance and tier; mutated strictly by admins via atomic transactions.",
+      "type": "object",
+      "required": ["uid", "pointsBalance", "lifetimeEarned", "lifetimeRedeemed", "tier", "updatedAt"]
+    },
+    "LoyaltyTransaction": {
+      "title": "LoyaltyTransaction",
+      "description": "Audit ledger entry for loyalty points earned, requested, fulfilled, or reversed.",
+      "type": "object",
+      "required": ["id", "uid", "type", "points", "balanceAfter", "description", "status", "createdAt"]
+    },
+    "GiftCard": {
+      "title": "GiftCard",
+      "description": "Admin-issued gift card record; single-code lookup allowed, live purchase gated on payment gateway.",
+      "type": "object",
+      "required": ["code", "initialBalanceInr", "currentBalanceInr", "status", "issuedByUid", "createdAt", "updatedAt"]
+    },
+    "GiftCardTransaction": {
+      "title": "GiftCardTransaction",
+      "description": "Immutable admin gift card balance transaction ledger.",
+      "type": "object",
+      "required": ["id", "code", "type", "amountInr", "balanceAfterInr", "note", "actorUid", "createdAt"]
+    },
+    "ReferralRule": {
+      "title": "ReferralRule",
+      "description": "Admin-managed referral programme rules and abuse caps.",
+      "type": "object",
+      "required": ["enabled", "referrerRewardPoints", "refereeDiscountInr", "minQualifyingOrderInr", "maxReferralsPerUser", "updatedAt"]
+    },
+    "ReferralCode": {
+      "title": "ReferralCode",
+      "description": "Unique customer referral code record.",
+      "type": "object",
+      "required": ["code", "ownerUid", "ownerName", "usesCount", "active", "createdAt", "updatedAt"]
+    },
+    "Referral": {
+      "title": "Referral",
+      "description": "Tracked referral claim with deterministic referee UID preventing duplicates and self-referrals.",
+      "type": "object",
+      "required": ["id", "code", "referrerUid", "refereeUid", "status", "rewardPointsIssued", "createdAt", "updatedAt"]
+    },
+    "AbandonedCart": {
+      "title": "AbandonedCart",
+      "description": "Authenticated customer cart snapshot for abandonment tracking and recovery.",
+      "type": "object",
+      "required": ["id", "userId", "items", "subtotalInr", "itemsCount", "marketingConsent", "converted", "recoveryEmailStatus", "lastActiveMs", "updatedAt"]
+    },
+    "CartRecoveryCampaign": {
+      "title": "CartRecoveryCampaign",
+      "description": "Admin-configured abandoned cart recovery campaign rules.",
+      "type": "object",
+      "required": ["id", "name", "inactiveAfterHours", "reminderLimit", "active", "updatedAt"]
     }
   },
   "firestore": {
@@ -85,6 +163,19 @@
     "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" } },
     "/users/{userId}/addresses/{addressId}": { "schema": { "$ref": "#/entities/CustomerAddress" } },
     "/users/{userId}/wishlist/{productId}": { "schema": { "$ref": "#/entities/WishlistEntry" } },
-    "/users/{userId}/orders/{orderId}": { "schema": { "$ref": "#/entities/CustomerOrder" } }
+    "/users/{userId}/orders/{orderId}": { "schema": { "$ref": "#/entities/CustomerOrder" } },
+    "/users/{userId}/notifications/{notifId}": { "schema": { "$ref": "#/entities/Notification" } },
+    "/product_reviews/{reviewId}": { "schema": { "$ref": "#/entities/ProductReview" } },
+    "/loyalty_rules/{ruleId}": { "schema": { "$ref": "#/entities/LoyaltyRule" } },
+    "/loyalty_rewards/{rewardId}": { "schema": { "$ref": "#/entities/LoyaltyReward" } },
+    "/loyalty_accounts/{uid}": { "schema": { "$ref": "#/entities/LoyaltyAccount" } },
+    "/loyalty_transactions/{txId}": { "schema": { "$ref": "#/entities/LoyaltyTransaction" } },
+    "/gift_cards/{code}": { "schema": { "$ref": "#/entities/GiftCard" } },
+    "/gift_card_transactions/{txId}": { "schema": { "$ref": "#/entities/GiftCardTransaction" } },
+    "/referral_rules/{ruleId}": { "schema": { "$ref": "#/entities/ReferralRule" } },
+    "/referral_codes/{code}": { "schema": { "$ref": "#/entities/ReferralCode" } },
+    "/referrals/{refId}": { "schema": { "$ref": "#/entities/Referral" } },
+    "/abandoned_carts/{cartId}": { "schema": { "$ref": "#/entities/AbandonedCart" } },
+    "/cart_recovery_campaigns/{campaignId}": { "schema": { "$ref": "#/entities/CartRecoveryCampaign" } }
   }
 }

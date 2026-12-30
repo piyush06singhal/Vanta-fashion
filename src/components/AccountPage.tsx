@@ -11,6 +11,12 @@ import { OrderDetailPage } from './OrderDetailPage';
 import { AddressBookSection } from './AddressBookSection';
 import { WishlistPage } from './WishlistPage';
 import { StylePreferencesSection } from './StylePreferencesSection';
+import { MyReviewsSection } from './account/MyReviewsSection';
+import { MyRewardsSection } from './account/MyRewardsSection';
+import { MyGiftCardsSection } from './account/MyGiftCardsSection';
+import { MyReferralsSection } from './account/MyReferralsSection';
+import { MyNotificationsSection } from './account/MyNotificationsSection';
+import { MyPreferencesSection } from './account/MyPreferencesSection';
 
 interface AccountPageProps {
   section: AccountSection;
@@ -36,6 +42,12 @@ const NAV_ITEMS: { id: AccountSection; label: string }[] = [
   { id: 'orders', label: 'Orders' },
   { id: 'addresses', label: 'Addresses' },
   { id: 'wishlist', label: 'Wishlist' },
+  { id: 'reviews', label: 'My Reviews' },
+  { id: 'rewards', label: 'My Rewards' },
+  { id: 'gift-cards', label: 'My Gift Cards' },
+  { id: 'referrals', label: 'My Referrals' },
+  { id: 'notifications', label: 'Notifications' },
+  { id: 'preferences', label: 'Preferences' },
 ];
 
 export function AccountPage({
@@ -653,6 +665,24 @@ export function AccountPage({
                 onContinueShopping={onContinueShopping}
               />
             )}
+
+            {section === 'reviews' && <MyReviewsSection />}
+
+            {section === 'rewards' && <MyRewardsSection />}
+
+            {section === 'gift-cards' && <MyGiftCardsSection />}
+
+            {section === 'referrals' && <MyReferralsSection />}
+
+            {section === 'notifications' && (
+              <MyNotificationsSection
+                onOpenLink={(hash) => {
+                  window.location.hash = hash;
+                }}
+              />
+            )}
+
+            {section === 'preferences' && <MyPreferencesSection />}
           </div>
         </div>
       </section>

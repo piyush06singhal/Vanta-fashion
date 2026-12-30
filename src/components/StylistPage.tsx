@@ -195,12 +195,12 @@ export function StylistPage({
             Personal Styling
           </h1>
           <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#B6B0A7] md:text-base">
-            Build architectural looks from real Archive 04 garments, explore pairings matched
+            Build architectural looks from real Archive 04 pieces — outerwear through footwear and accessories — explore pairings matched
             to your silhouette and budget, or assemble an outfit piece by piece.
           </p>
 
           {/* Editorial Underline Tabs */}
-          <div className="mt-8 flex flex-wrap gap-6 border-t border-[#F2F0EB]/10 pt-5">
+          <div className="no-scrollbar mt-8 flex flex-nowrap gap-6 overflow-x-auto border-t border-[#F2F0EB]/10 pt-5 sm:flex-wrap sm:overflow-visible">
             {(
               [
                 { id: 'stylist', label: 'AI Stylist' },
@@ -214,7 +214,7 @@ export function StylistPage({
                   key={tab.id}
                   type="button"
                   onClick={() => handleSelectTab(tab.id)}
-                  className={`relative pb-2 text-[11px] font-medium uppercase tracking-[0.2em] transition-colors ${
+                  className={`relative pb-2 text-[11px] font-medium uppercase tracking-[0.2em] whitespace-nowrap shrink-0 transition-colors ${
                     active ? 'text-[#F2F0EB]' : 'text-[#898989] hover:text-[#F2F0EB]'
                   }`}
                 >

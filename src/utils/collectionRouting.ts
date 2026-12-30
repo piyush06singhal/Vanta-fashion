@@ -33,6 +33,8 @@ export const CATEGORY_SLUG_MAP: Record<string, ProductCategory> = {
   'essential-tees': 'tees',
   tees: 'tees',
   trousers: 'trousers',
+  footwear: 'footwear',
+  accessories: 'accessories',
 };
 
 export const CATEGORY_TO_SLUG: Record<ProductCategory, string> = {
@@ -40,6 +42,8 @@ export const CATEGORY_TO_SLUG: Record<ProductCategory, string> = {
   hoodies: 'hoodies',
   tees: 'essential-tees',
   trousers: 'trousers',
+  footwear: 'footwear',
+  accessories: 'accessories',
 };
 
 export const COLOR_FAMILY_OPTIONS: { value: ColorFamilyFilter; label: string; hex: string }[] = [
@@ -169,11 +173,25 @@ export function filterAndSortProducts(
   }
 }
 
-export type AccountSection = 'overview' | 'profile' | 'style' | 'orders' | 'order-detail' | 'addresses' | 'wishlist';
+export type AccountSection =
+  | 'overview'
+  | 'profile'
+  | 'style'
+  | 'orders'
+  | 'order-detail'
+  | 'addresses'
+  | 'wishlist'
+  | 'reviews'
+  | 'rewards'
+  | 'gift-cards'
+  | 'referrals'
+  | 'notifications'
+  | 'preferences';
 export type StylistTab = 'stylist' | 'builder' | 'profile';
 export type AuthMode = 'login' | 'register' | 'forgot-password';
 export type AdminSection =
   | 'overview'
+  | 'engagement'
   | 'products'
   | 'collections'
   | 'campaigns'
@@ -181,6 +199,12 @@ export type AdminSection =
   | 'orders'
   | 'customers'
   | 'promotions'
+  | 'reviews'
+  | 'loyalty'
+  | 'gift-cards'
+  | 'referrals'
+  | 'abandoned-carts'
+  | 'notifications'
   | 'analytics'
   | 'media'
   | 'settings'
@@ -211,6 +235,8 @@ export interface ParsedRoute {
   accountSection?: AccountSection;
   authMode?: AuthMode;
   adminSection?: AdminSection;
+  recoverToken?: string;
+  referralCode?: string;
 }
 
 export function buildProductHash(productId: string, colorId?: string): string {
@@ -274,6 +300,7 @@ export function parseHashRoute(hash: string): ParsedRoute {
     const sub = path === 'admin' ? 'overview' : path.slice('admin/'.length);
     const validAdminSections: AdminSection[] = [
       'overview',
+      'engagement',
       'products',
       'collections',
       'campaigns',
@@ -281,6 +308,12 @@ export function parseHashRoute(hash: string): ParsedRoute {
       'orders',
       'customers',
       'promotions',
+      'reviews',
+      'loyalty',
+      'gift-cards',
+      'referrals',
+      'abandoned-carts',
+      'notifications',
       'analytics',
       'media',
       'settings',
@@ -353,10 +386,46 @@ export function parseHashRoute(hash: string): ParsedRoute {
   if (path === 'account/wishlist') {
     return { view: 'account', accountSection: 'wishlist', filters: { ...DEFAULT_COLLECTION_FILTERS } };
   }
+  if (path === 'account/reviews') {
+    return { view: 'account', accountSection: 'reviews', filters: { ...DEFAULT_COLLECTION_FILTERS } };
+  }
+  if (path === 'account/rewards') {
+    return { view: 'account', accountSection: 'rewards', filters: { ...DEFAULT_COLLECTION_FILTERS } };
+  }
+  if (path === 'account/gift-cards') {
+    return { view: 'account', accountSection: 'gift-cards', filters: { ...DEFAULT_COLLECTION_FILTERS } };
+  }
+  if (path === 'account/referrals') {
+    return { view: 'account', accountSection: 'referrals', filters: { ...DEFAULT_COLLECTION_FILTERS } };
+  }
+  if (path === 'account/notifications') {
+    return { view: 'account', accountSection: 'notifications', filters: { ...DEFAULT_COLLECTION_FILTERS } };
+  }
+  if (path === 'account/preferences') {
+    return { view: 'account', accountSection: 'preferences', filters: { ...DEFAULT_COLLECTION_FILTERS } };
+  }
+
+  const safeDecode = (val: string): string => {
+    try {
+      return decodeURIComponent(val);
+    } catch {
+      return val;
+    }
+  };
+
+  if (path.startsWith('ref/')) {
+    const rawCode = rawPath.slice('ref/'.length).replace(/\/+$/, '');
+    return {
+      view: 'home',
+      referralCode: safeDecode(rawCode).trim().toUpperCase() || undefined,
+      filters: { ...DEFAULT_COLLECTION_FILTERS },
+    };
+  }
 
   if (path === 'bag') {
     return {
       view: 'bag',
+      recoverToken: params.get('recover') ?? undefined,
       filters: { ...DEFAULT_COLLECTION_FILTERS },
     };
   }
@@ -378,7 +447,7 @@ export function parseHashRoute(hash: string): ParsedRoute {
 
   if (path.startsWith('order/')) {
     const rawRef = rawPath.slice('order/'.length).replace(/\/+$/, '');
-    const orderRef = decodeURIComponent(rawRef);
+    const orderRef = safeDecode(rawRef);
     return {
       view: 'order-confirmation',
       filters: { ...DEFAULT_COLLECTION_FILTERS },
@@ -395,7 +464,7 @@ export function parseHashRoute(hash: string): ParsedRoute {
 
   if (path.startsWith('campaign/')) {
     const rawSlug = rawPath.slice('campaign/'.length).replace(/\/+$/, '');
-    const campaignSlug = decodeURIComponent(rawSlug).toLowerCase();
+    const campaignSlug = safeDecode(rawSlug).toLowerCase();
     if (campaignSlug) {
       return {
         view: 'campaign',
@@ -407,7 +476,7 @@ export function parseHashRoute(hash: string): ParsedRoute {
 
   if (path.startsWith('product/')) {
     const rawId = rawPath.slice('product/'.length).replace(/\/+$/, '');
-    const productId = decodeURIComponent(rawId);
+    const productId = safeDecode(rawId);
     const colorId = params.get('color') ?? undefined;
     if (productId) {
       return {

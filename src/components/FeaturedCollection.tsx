@@ -21,6 +21,8 @@ const CATEGORY_TABS: { value: 'all' | ProductCategory; label: string }[] = [
   { value: 'hoodies', label: 'Hoodies' },
   { value: 'tees', label: 'Essential Tees' },
   { value: 'trousers', label: 'Trousers' },
+  { value: 'footwear', label: 'Footwear' },
+  { value: 'accessories', label: 'Accessories' },
 ];
 
 export function FeaturedCollection({
@@ -75,19 +77,7 @@ export function FeaturedCollection({
     }
   };
 
-  const getAspectClass = (idx: number, total: number): string => {
-    if (total < 4) return 'aspect-[3/4]';
-    switch (idx) {
-      case 0:
-        return 'aspect-[3/4]';
-      case 1:
-        return 'aspect-[3/4]';
-      case 2:
-        return 'aspect-[3/4]';
-      default:
-        return 'aspect-[3/4]';
-    }
-  };
+  const getAspectClass = (): string => 'aspect-[3/4]';
 
   return (
     <section
@@ -124,13 +114,13 @@ export function FeaturedCollection({
             </h2>
           </div>
 
-          <div className="flex flex-col items-start gap-5 lg:items-end">
+          <div className="flex min-w-0 flex-col items-start gap-5 lg:items-end">
             <p className="max-w-sm text-sm leading-relaxed text-[#595651] lg:text-right">
               Engineered proportions across heavyweight fleece, bonded shells, and tailored wide-leg silhouettes.
             </p>
-            {/* Minimal underline category filters */}
+            {/* Minimal underline category filters — single-line horizontal rail on mobile */}
             <div
-              className="flex flex-wrap items-center gap-x-5 gap-y-2"
+              className="no-scrollbar flex w-full flex-nowrap items-center gap-x-5 gap-y-2 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0"
               role="tablist"
               aria-label="Filter featured pieces by category"
             >
@@ -207,10 +197,7 @@ export function FeaturedCollection({
                     <button
                       type="button"
                       onClick={() => onOpenProduct(product, activeColor.id)}
-                      className={`block w-full text-left ${getAspectClass(
-                        idx,
-                        filtered.length
-                      )}`}
+                      className={`block w-full text-left ${getAspectClass()}`}
                       aria-label={`Explore ${product.name}`}
                     >
                       {/* Primary front image */}
@@ -263,7 +250,7 @@ export function FeaturedCollection({
                           : `Save ${product.name} to wishlist`
                       }
                       aria-pressed={isSaved}
-                      className={`absolute right-3.5 top-3.5 flex h-10 w-10 items-center justify-center transition-all duration-200 active:scale-95 ${
+                      className={`absolute right-3.5 top-3.5 flex h-11 w-11 items-center justify-center transition-all duration-200 active:scale-95 ${
                         isSaved
                           ? 'bg-[#111111] text-[#F2F0EB]'
                           : 'bg-[#F2F0EB]/88 text-[#111111] opacity-100 hover:bg-[#111111] hover:text-[#F2F0EB] lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100'
@@ -324,7 +311,7 @@ export function FeaturedCollection({
                               }
                               aria-label={`Select ${color.name} colour for ${product.name}`}
                               aria-pressed={isSelected}
-                              className={`flex h-7 w-7 items-center justify-center border transition-colors ${
+                              className={`flex h-8 w-8 items-center justify-center border transition-colors ${
                                 isSelected
                                   ? 'border-[#111111]'
                                   : 'border-transparent hover:border-[#111111]/40'

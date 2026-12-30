@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { SlidersHorizontal, X } from 'lucide-react';
 import {
   GarmentSize,
@@ -47,6 +47,15 @@ export function AdminInventory({
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selected) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !saving) setSelected(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selected, saving]);
 
   const rows = useMemo<VariantRow[]>(() => {
     const out: VariantRow[] = [];
@@ -279,6 +288,9 @@ export function AdminInventory({
       {/* Adjustment Modal */}
       {selected && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Adjust stock for ${selected.sku}`}
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#080808]/70 p-4 backdrop-blur-sm"
           onClick={() => !saving && setSelected(null)}
         >

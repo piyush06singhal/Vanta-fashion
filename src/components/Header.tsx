@@ -138,7 +138,7 @@ export function Header({
             >
               Collections
               <span
-                className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ${
+                className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                   isCollectionsActive ? 'w-full' : 'w-0 group-hover:w-full'
                 }`}
               />
@@ -154,7 +154,7 @@ export function Header({
             >
               Men
               <span
-                className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ${
+                className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                   isMenActive ? 'w-full' : 'w-0 group-hover:w-full'
                 }`}
               />
@@ -170,7 +170,7 @@ export function Header({
             >
               Women
               <span
-                className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ${
+                className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                   isWomenActive ? 'w-full' : 'w-0 group-hover:w-full'
                 }`}
               />
@@ -189,7 +189,7 @@ export function Header({
             >
               Lookbook
               <span
-                className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ${
+                className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                   isLookbookActive ? 'w-full' : 'w-0 group-hover:w-full'
                 }`}
               />
@@ -208,7 +208,7 @@ export function Header({
             >
               Stylist
               <span
-                className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ${
+                className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                   isStylistActive ? 'w-full' : 'w-0 group-hover:w-full'
                 }`}
               />
@@ -216,7 +216,7 @@ export function Header({
           </nav>
 
           {/* Right: Utility Controls */}
-          <div className="flex items-center gap-5 md:gap-6 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-5 md:gap-6 shrink-0">
             <button
               type="button"
               onClick={onOpenSearch}
@@ -230,7 +230,7 @@ export function Header({
             <button
               type="button"
               onClick={onOpenSearch}
-              className="flex h-10 w-10 items-center justify-center text-[#F2F0EB] md:hidden"
+              className="flex h-11 w-11 items-center justify-center text-[#F2F0EB] transition-opacity hover:opacity-75 md:hidden"
               aria-label="Search"
             >
               <Search className="h-4 w-4 stroke-[1.6]" />
@@ -253,11 +253,11 @@ export function Header({
             <button
               type="button"
               onClick={onOpenBag}
-              className="flex items-center gap-2 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[#F2F0EB] whitespace-nowrap shrink-0 transition-opacity hover:opacity-75"
+              className="flex min-h-[44px] items-center gap-2 px-1 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[#F2F0EB] whitespace-nowrap shrink-0 transition-opacity hover:opacity-75 md:min-h-0 md:px-0"
               aria-label={`Shopping bag with ${bagCount} items`}
             >
               <ShoppingBag className="h-4 w-4 stroke-[1.6] md:h-3.5 md:w-3.5" />
-              <span className="hidden sm:inline">Shopping Bag</span>
+              <span className="hidden sm:inline">Bag</span>
               <span className="tabular-nums font-mono-tabular text-[11px] text-[#F2F0EB]/90">
                 [{bagCount}]
               </span>
@@ -266,7 +266,7 @@ export function Header({
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="flex h-10 w-10 items-center justify-center text-[#F2F0EB] lg:hidden"
+              className="flex h-11 w-11 items-center justify-center text-[#F2F0EB] transition-opacity hover:opacity-75 lg:hidden"
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5 stroke-[1.6]" />

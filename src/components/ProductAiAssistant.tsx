@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowUpRight,
@@ -39,6 +39,12 @@ export function ProductAiAssistant({
   const [error, setError] = useState<string | null>(null);
   const [response, setResponse] = useState<AiProductAssistResponse | null>(null);
 
+  useEffect(() => {
+    setQuestion('');
+    setError(null);
+    setResponse(null);
+  }, [product.id]);
+
   const runAssist = async (promptOverride?: string) => {
     const q = (promptOverride ?? question).trim();
     setLoading(true);
@@ -78,8 +84,8 @@ export function ProductAiAssistant({
             How to Style {product.name}
           </h2>
           <p className="mt-2 max-w-2xl text-sm text-[#B6B0A7]">
-            Grounded strictly in verified garment fabric, GSM weight, silhouette notes, and
-            live Archive 04 pieces.
+            Grounded strictly in verified fabric, GSM weight, per-SKU measurements (cm), fit
+            notes, and live Archive 04 pieces.
           </p>
         </div>
 

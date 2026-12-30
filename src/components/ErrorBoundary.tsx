@@ -15,8 +15,23 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return { hasError: true };
   }
 
-  public componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('VANTA ErrorBoundary caught:', error.message, info.componentStack);
+  public componentDidCatch(error: Error, _info: ErrorInfo) {
+    console.error('[VANTA ErrorBoundary]', error.name, error.message);
+    try {
+      const hashView = (window.location.hash || '#home').split('?')[0].slice(0, 60);
+      void fetch('/api/observability/error', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source: 'error-boundary',
+          name: (error.name || 'Error').slice(0, 80),
+          message: (error.message || '').slice(0, 200),
+          view: hashView,
+        }),
+      }).catch(() => undefined);
+    } catch {
+      // Never throw inside ErrorBoundary reporting
+    }
   }
 
   private handleReload = () => {

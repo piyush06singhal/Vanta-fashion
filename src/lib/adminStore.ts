@@ -1,5 +1,4 @@
 import {
-  Timestamp,
   collection,
   collectionGroup,
   deleteDoc,
@@ -37,8 +36,8 @@ import {
   StoreSettings,
   UserProfile,
 } from '../types';
-import { clip } from './customerStore';
 import { OperationType, auth, db, handleFirestoreError } from './firebase';
+import { clip, formatStoreTimestamp, makeStoreId } from './storeHelpers';
 
 export const ALLOWED_IMAGE_URL_REGEX =
   /^(?:\/src\/assets\/images\/[a-zA-Z0-9_\-.]+|https:\/\/.+)$/;
@@ -64,30 +63,8 @@ export function sanitizePromoCode(input: string): string {
     .slice(0, 32);
 }
 
-function makeLogId(prefix: string): string {
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-}
-
-function formatTs(val: unknown): { label: string; ms?: number } {
-  if (val instanceof Timestamp) {
-    const d = val.toDate();
-    return {
-      label: d.toLocaleString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-      ms: d.getTime(),
-    };
-  }
-  if (typeof val === 'string') {
-    const ms = Date.parse(val);
-    return { label: val, ms: Number.isNaN(ms) ? undefined : ms };
-  }
-  return { label: '' };
-}
+const makeLogId = makeStoreId;
+const formatTs = (val: unknown) => formatStoreTimestamp(val, { includeTime: true });
 
 export function buildVariantKey(colorId: string, size: GarmentSize): string {
   return `${colorId}__${size}`;
@@ -249,6 +226,11 @@ function mapProductDoc(id: string, data: Record<string, unknown>): Product {
     details: Array.isArray(data.details) ? (data.details as string[]) : [],
     care: Array.isArray(data.care) ? (data.care as string[]) : [],
     sizes: Array.isArray(data.sizes) ? (data.sizes as GarmentSize[]) : ['M'],
+    sizeChart: Array.isArray(data.sizeChart)
+      ? (data.sizeChart as Product['sizeChart'])
+      : undefined,
+    measurementNote:
+      typeof data.measurementNote === 'string' ? data.measurementNote : undefined,
     colors: Array.isArray(data.colors) ? (data.colors as Product['colors']) : [],
     primaryImage: String(data.primaryImage ?? ''),
     hoverImage: String(data.hoverImage ?? data.primaryImage ?? ''),
@@ -266,6 +248,22 @@ function mapProductDoc(id: string, data: Record<string, unknown>): Product {
     isFeatured: Boolean(data.isFeatured),
     isNewArrival: Boolean(data.isNewArrival),
     views: Array.isArray(data.views) ? (data.views as Product['views']) : [],
+    colorImages:
+      data.colorImages && typeof data.colorImages === 'object'
+        ? Object.fromEntries(
+            Object.entries(data.colorImages as Record<string, unknown>).filter(
+              (entry): entry is [string, string] =>
+                typeof entry[0] === 'string' &&
+                typeof entry[1] === 'string' &&
+                isValidImageUrl(entry[1])
+            )
+          )
+        : undefined,
+    turntableFrames: Array.isArray(data.turntableFrames)
+      ? data.turntableFrames.filter(
+          (frame): frame is string => typeof frame === 'string' && isValidImageUrl(frame)
+        )
+      : undefined,
     status:
       data.status === 'draft' || data.status === 'archived'
         ? data.status
@@ -326,6 +324,20 @@ export async function saveProductAdmin(product: Product): Promise<Product> {
     throw new Error('Price must be greater than ₹0.');
   }
 
+  const sanitizedColorImages =
+    product.colorImages && typeof product.colorImages === 'object'
+      ? Object.fromEntries(
+          Object.entries(product.colorImages).filter(
+            ([k, v]) => typeof k === 'string' && typeof v === 'string' && isValidImageUrl(v)
+          )
+        )
+      : undefined;
+  const sanitizedTurntableFrames = Array.isArray(product.turntableFrames)
+    ? product.turntableFrames
+        .filter((frame): frame is string => typeof frame === 'string' && isValidImageUrl(frame))
+        .slice(0, 24)
+    : undefined;
+
   const variantStock = product.variantStock ?? buildDefaultVariantStock(product, 0);
   const inventoryTotal = deriveTotalStock(variantStock);
   const payload = {
@@ -346,7 +358,13 @@ export async function saveProductAdmin(product: Product): Promise<Product> {
     description: clip(product.description, 800),
     details: product.details.slice(0, 20).map((d) => clip(d, 200)).filter(Boolean),
     care: product.care.slice(0, 12).map((c) => clip(c, 120)).filter(Boolean),
-    sizes: product.sizes.slice(0, 8),
+    sizes: product.sizes.slice(0, 10),
+    ...(Array.isArray(product.sizeChart) && product.sizeChart.length > 0
+      ? { sizeChart: product.sizeChart.slice(0, 12) }
+      : {}),
+    ...(product.measurementNote
+      ? { measurementNote: clip(product.measurementNote, 300) }
+      : {}),
     colors: product.colors.slice(0, 10),
     primaryImage: product.primaryImage.trim().slice(0, 500),
     hoverImage: product.hoverImage.trim().slice(0, 500),
@@ -368,6 +386,12 @@ export async function saveProductAdmin(product: Product): Promise<Product> {
           },
         ]
     ).slice(0, 10),
+    ...(sanitizedColorImages && Object.keys(sanitizedColorImages).length > 0
+      ? { colorImages: sanitizedColorImages }
+      : {}),
+    ...(sanitizedTurntableFrames && sanitizedTurntableFrames.length > 0
+      ? { turntableFrames: sanitizedTurntableFrames }
+      : {}),
     status: product.status ?? 'published',
     variantStock,
     inventoryTotal,
@@ -827,6 +851,29 @@ export async function updateOrderStatusAdmin(params: {
         params.trackingNumber ? ` (tracking: ${params.trackingNumber})` : ''
       }`,
     });
+    // Emit honest in-app notification for order status or manual tracking entry
+    try {
+      const notifId = makeLogId('ntf');
+      const hasTracking = Boolean(params.trackingNumber?.trim());
+      await setDoc(doc(db, 'users', params.userId, 'notifications', notifId), {
+        id: notifId,
+        userId: params.userId,
+        category: hasTracking ? 'shipping' : 'order',
+        title: hasTracking ? `Shipping Update · ${params.orderRef}` : `Order ${params.status}`,
+        message: hasTracking
+          ? `Order ${params.orderRef} is marked ${params.status}. Manual tracking: ${
+              params.trackingCarrier ? `${params.trackingCarrier} — ` : ''
+            }${params.trackingNumber}.`
+          : `Order ${params.orderRef} status updated to ${params.status}.`,
+        linkHash: `#account/orders/${params.orderRef}`,
+        channel: 'in-app',
+        emailDeliveryStatus: 'not-applicable',
+        read: false,
+        createdAt: serverTimestamp(),
+      });
+    } catch {
+      // Non-blocking notification write
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -847,6 +894,12 @@ export async function fetchAllCustomersAdmin(maxCount = 200): Promise<UserProfil
         phone: typeof data.phone === 'string' ? data.phone : '',
         defaultAddressId:
           typeof data.defaultAddressId === 'string' ? data.defaultAddressId : undefined,
+        marketingConsent: Boolean(data.marketingConsent),
+        notificationPreferences:
+          data.notificationPreferences && typeof data.notificationPreferences === 'object'
+            ? (data.notificationPreferences as UserProfile['notificationPreferences'])
+            : undefined,
+        referralCode: typeof data.referralCode === 'string' ? data.referralCode : undefined,
         createdAt: createdTs.label,
         updatedAt: updatedTs.label,
       };
@@ -869,7 +922,19 @@ function mapPromoDoc(code: string, data: Record<string, unknown>): PromotionReco
       typeof data.maxDiscountInr === 'number' ? data.maxDiscountInr : undefined,
     maxUses: typeof data.maxUses === 'number' ? data.maxUses : undefined,
     usedCount: Number(data.usedCount ?? 0),
+    startsAt: typeof data.startsAt === 'string' ? data.startsAt : undefined,
     expiresAt: typeof data.expiresAt === 'string' ? data.expiresAt : undefined,
+    productIds: Array.isArray(data.productIds) ? (data.productIds as string[]) : undefined,
+    collectionIds: Array.isArray(data.collectionIds) ? (data.collectionIds as string[]) : undefined,
+    customerEligibility: (['all', 'new', 'returning'].includes(String(data.customerEligibility))
+      ? data.customerEligibility
+      : 'all') as PromotionRecord['customerEligibility'],
+    stackable: Boolean(data.stackable),
+    campaignStatus: (['draft', 'scheduled', 'active', 'paused', 'expired'].includes(
+      String(data.campaignStatus)
+    )
+      ? data.campaignStatus
+      : undefined) as PromotionRecord['campaignStatus'],
     active: Boolean(data.active),
     updatedAt: ts.label,
   };
@@ -920,7 +985,17 @@ export async function savePromotionAdmin(promo: PromotionRecord): Promise<Promot
       ? { maxUses: Math.round(promo.maxUses) }
       : {}),
     usedCount: Math.max(0, Math.round(promo.usedCount || 0)),
+    ...(promo.startsAt ? { startsAt: clip(promo.startsAt, 40) } : {}),
     ...(promo.expiresAt ? { expiresAt: clip(promo.expiresAt, 40) } : {}),
+    ...(Array.isArray(promo.productIds) && promo.productIds.length > 0
+      ? { productIds: Array.from(new Set(promo.productIds)).slice(0, 100) }
+      : {}),
+    ...(Array.isArray(promo.collectionIds) && promo.collectionIds.length > 0
+      ? { collectionIds: Array.from(new Set(promo.collectionIds)).slice(0, 50) }
+      : {}),
+    ...(promo.customerEligibility ? { customerEligibility: promo.customerEligibility } : {}),
+    ...(typeof promo.stackable === 'boolean' ? { stackable: promo.stackable } : {}),
+    ...(promo.campaignStatus ? { campaignStatus: promo.campaignStatus } : {}),
     active: Boolean(promo.active),
     updatedAt: serverTimestamp(),
   };

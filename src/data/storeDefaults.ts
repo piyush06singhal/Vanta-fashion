@@ -22,7 +22,7 @@ export const DEFAULT_COLLECTIONS: StoreCollection[] = [
     name: 'Archive 04',
     season: 'AW26',
     description:
-      'Architectural outerwear, 520 GSM loopback fleece, and structured wide-leg trousers engineered for calm motion.',
+      'Architectural outerwear, 520 GSM loopback fleece, wide-leg trousers, calfskin footwear, and modular accessories engineered for calm motion.',
     heroImage: CAMPAIGN_ASSETS.lookbookWide,
     productIds: PRODUCTS.map((p) => p.id),
     sortOrder: 0,
@@ -52,6 +52,20 @@ export const DEFAULT_COLLECTIONS: StoreCollection[] = [
       (p) => p.category === 'hoodies' || p.category === 'tees' || p.category === 'trousers'
     ).map((p) => p.id),
     sortOrder: 2,
+    published: true,
+  },
+  {
+    id: 'footwear-accessories',
+    slug: 'footwear-accessories',
+    name: 'Footwear & Objects',
+    season: 'Archive 04 · Capsule',
+    description:
+      'Goodyear-welted matte calfskin boots, tonal low runners, ballistic nylon carry, and extra-fine merino knitwear.',
+    heroImage: CAMPAIGN_ASSETS.monolithBoot,
+    productIds: PRODUCTS.filter(
+      (p) => p.category === 'footwear' || p.category === 'accessories'
+    ).map((p) => p.id),
+    sortOrder: 3,
     published: true,
   },
 ];

@@ -157,66 +157,188 @@ export interface BagSummary {
   deliveryOption: DeliveryOption;
 }
 
+export interface PromoValidationContext {
+  enrichedItems?: EnrichedBagEntry[];
+  isNewCustomer?: boolean;
+  hasOtherDiscount?: boolean;
+}
+
+export function getEffectivePromotionStatus(
+  promo: import('../types').PromotionRecord,
+  nowMs = Date.now()
+): import('../types').PromotionCampaignStatus {
+  if (promo.campaignStatus === 'draft' || promo.campaignStatus === 'paused') {
+    return promo.campaignStatus;
+  }
+  if (!promo.active) {
+    return 'paused';
+  }
+  if (promo.expiresAt) {
+    const expiryMs = Date.parse(promo.expiresAt);
+    if (!Number.isNaN(expiryMs) && expiryMs + 86_399_000 < nowMs) {
+      return 'expired';
+    }
+  }
+  if (promo.startsAt) {
+    const startMs = Date.parse(promo.startsAt);
+    if (!Number.isNaN(startMs) && startMs > nowMs) {
+      return 'scheduled';
+    }
+  }
+  return 'active';
+}
+
+export function getMatchingPromotionsForProduct(
+  product: Product,
+  promotions: import('../types').PromotionRecord[]
+): import('../types').PromotionRecord[] {
+  return promotions.filter((promo) => {
+    if (getEffectivePromotionStatus(promo) !== 'active') return false;
+    if (typeof promo.maxUses === 'number' && promo.usedCount >= promo.maxUses) return false;
+    const hasProdScope = Array.isArray(promo.productIds) && promo.productIds.length > 0;
+    const hasColScope = Array.isArray(promo.collectionIds) && promo.collectionIds.length > 0;
+    if (!hasProdScope && !hasColScope) return false;
+    const matchProd = hasProdScope && promo.productIds!.includes(product.id);
+    const matchCol =
+      hasColScope &&
+      Array.isArray(product.collectionIds) &&
+      product.collectionIds.some((cid) => promo.collectionIds!.includes(cid));
+    return matchProd || matchCol;
+  });
+}
+
 export function validatePromotionRecord(
   promo: import('../types').PromotionRecord | null,
-  subtotalInr: number
+  subtotalInr: number,
+  context?: PromoValidationContext
 ): {
   valid: boolean;
   message: string;
   discountInr: number;
+  eligibleSubtotalInr: number;
 } {
   if (!promo) {
     return {
       valid: false,
       message: 'Code not recognized. Check spelling or active promotions.',
       discountInr: 0,
+      eligibleSubtotalInr: 0,
     };
   }
-  if (!promo.active) {
+  const effectiveStatus = getEffectivePromotionStatus(promo);
+  if (effectiveStatus === 'draft') {
     return {
       valid: false,
-      message: `Code ${promo.code} is currently inactive.`,
+      message: `Code ${promo.code} is not yet published.`,
       discountInr: 0,
+      eligibleSubtotalInr: 0,
     };
   }
-  if (promo.expiresAt) {
-    const expiryMs = Date.parse(promo.expiresAt);
-    if (!Number.isNaN(expiryMs) && expiryMs < Date.now()) {
-      return {
-        valid: false,
-        message: `Code ${promo.code} has expired.`,
-        discountInr: 0,
-      };
-    }
+  if (effectiveStatus === 'paused' || !promo.active) {
+    return {
+      valid: false,
+      message: `Code ${promo.code} is currently paused or inactive.`,
+      discountInr: 0,
+      eligibleSubtotalInr: 0,
+    };
+  }
+  if (effectiveStatus === 'scheduled') {
+    return {
+      valid: false,
+      message: `Code ${promo.code} is scheduled to start on ${promo.startsAt}.`,
+      discountInr: 0,
+      eligibleSubtotalInr: 0,
+    };
+  }
+  if (effectiveStatus === 'expired') {
+    return {
+      valid: false,
+      message: `Code ${promo.code} has expired.`,
+      discountInr: 0,
+      eligibleSubtotalInr: 0,
+    };
+  }
+  if (context?.hasOtherDiscount && promo.stackable === false) {
+    return {
+      valid: false,
+      message: `Code ${promo.code} cannot be combined with another active discount.`,
+      discountInr: 0,
+      eligibleSubtotalInr: 0,
+    };
   }
   if (typeof promo.maxUses === 'number' && promo.usedCount >= promo.maxUses) {
     return {
       valid: false,
       message: `Code ${promo.code} has reached its usage limit.`,
       discountInr: 0,
+      eligibleSubtotalInr: 0,
     };
   }
-  if (subtotalInr < promo.minOrderInr) {
+  if (promo.customerEligibility === 'new' && context?.isNewCustomer === false) {
     return {
       valid: false,
-      message: `Minimum order value for ${promo.code} is ₹${promo.minOrderInr.toLocaleString('en-IN')}.`,
+      message: `Code ${promo.code} is restricted to first-time customers.`,
       discountInr: 0,
+      eligibleSubtotalInr: 0,
+    };
+  }
+  if (promo.customerEligibility === 'returning' && context?.isNewCustomer === true) {
+    return {
+      valid: false,
+      message: `Code ${promo.code} is restricted to returning customers.`,
+      discountInr: 0,
+      eligibleSubtotalInr: 0,
+    };
+  }
+
+  // Scope eligible subtotal if productIds or collectionIds are specified
+  const hasProdScope = Array.isArray(promo.productIds) && promo.productIds.length > 0;
+  const hasColScope = Array.isArray(promo.collectionIds) && promo.collectionIds.length > 0;
+  let eligibleSubtotalInr = subtotalInr;
+
+  if ((hasProdScope || hasColScope) && context?.enrichedItems) {
+    eligibleSubtotalInr = context.enrichedItems.reduce((sum, entry) => {
+      const matchProd = hasProdScope && promo.productIds!.includes(entry.product.id);
+      const matchCol =
+        hasColScope &&
+        Array.isArray(entry.product.collectionIds) &&
+        entry.product.collectionIds.some((cid) => promo.collectionIds!.includes(cid));
+      return matchProd || matchCol ? sum + entry.lineTotalInr : sum;
+    }, 0);
+
+    if (eligibleSubtotalInr <= 0) {
+      return {
+        valid: false,
+        message: `Code ${promo.code} does not apply to the items currently in your bag.`,
+        discountInr: 0,
+        eligibleSubtotalInr: 0,
+      };
+    }
+  }
+
+  if (eligibleSubtotalInr < promo.minOrderInr) {
+    return {
+      valid: false,
+      message: `Minimum eligible order value for ${promo.code} is ₹${promo.minOrderInr.toLocaleString('en-IN')}.`,
+      discountInr: 0,
+      eligibleSubtotalInr,
     };
   }
 
   let discountInr =
     promo.discountType === 'percent'
-      ? Math.round((subtotalInr * promo.discountValue) / 100)
+      ? Math.round((eligibleSubtotalInr * promo.discountValue) / 100)
       : Math.round(promo.discountValue);
   if (typeof promo.maxDiscountInr === 'number' && promo.maxDiscountInr > 0) {
     discountInr = Math.min(discountInr, promo.maxDiscountInr);
   }
-  discountInr = Math.min(discountInr, subtotalInr);
+  discountInr = Math.min(discountInr, eligibleSubtotalInr);
 
   return {
     valid: true,
     message: `${promo.label} applied (−₹${discountInr.toLocaleString('en-IN')}).`,
     discountInr,
+    eligibleSubtotalInr,
   };
 }
 
@@ -227,6 +349,7 @@ export function computeBagSummary(
   discountRate = 0,
   options?: {
     appliedPromo?: import('../types').PromotionRecord | null;
+    isNewCustomer?: boolean;
     freeShippingThresholdInr?: number;
     standardShippingInr?: number;
     expressShippingInr?: number;
@@ -258,8 +381,12 @@ export function computeBagSummary(
 
   let discountInr = discountRate > 0 ? Math.round(subtotalInr * discountRate) : 0;
   if (options?.appliedPromo) {
-    const check = validatePromotionRecord(options.appliedPromo, subtotalInr);
-    discountInr = check.valid ? check.discountInr : 0;
+    const check = validatePromotionRecord(options.appliedPromo, subtotalInr, {
+      enrichedItems,
+      isNewCustomer: options.isNewCustomer,
+      hasOtherDiscount: discountInr > 0,
+    });
+    discountInr = check.valid ? check.discountInr : discountInr;
   }
 
   const grandTotalInr = Math.max(0, subtotalInr - discountInr + shippingInr);

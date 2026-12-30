@@ -19,6 +19,7 @@ import {
   UserProfile,
 } from '../types';
 import { formatInr } from '../data/catalog';
+import { lookupGiftCardByCode } from '../lib/growthStore';
 import {
   CheckoutFieldErrors,
   DELIVERY_OPTIONS,
@@ -40,6 +41,7 @@ interface CheckoutPageProps {
   savedAddresses?: CustomerAddress[];
   settings?: StoreSettings;
   appliedPromo?: PromotionRecord | null;
+  isNewCustomer?: boolean;
   onChangeDraft: (next: CheckoutDraft) => void;
   onBackToBag: () => void;
   onContinueShopping: () => void;
@@ -65,6 +67,7 @@ export function CheckoutPage({
   savedAddresses = [],
   settings,
   appliedPromo = null,
+  isNewCustomer = true,
   onChangeDraft,
   onBackToBag,
   onContinueShopping,
@@ -74,6 +77,9 @@ export function CheckoutPage({
   const [formErrorMessage, setFormErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
+  const [giftCodeInput, setGiftCodeInput] = useState('');
+  const [giftFeedback, setGiftFeedback] = useState<string | null>(null);
+  const [checkingGift, setCheckingGift] = useState(false);
   const submittingRef = useRef(false);
   const prefilledRef = useRef(false);
 
@@ -116,10 +122,35 @@ export function CheckoutPage({
 
   const summary = computeBagSummary(items, products, draft.deliveryMethod, 0, {
     appliedPromo,
+    isNewCustomer,
     freeShippingThresholdInr: settings?.freeShippingThresholdInr ?? FREE_SHIPPING_THRESHOLD,
     standardShippingInr: settings?.standardShippingInr,
     expressShippingInr: settings?.expressShippingInr,
   });
+
+  const handleVerifyGiftCard = async () => {
+    const code = giftCodeInput.trim().toUpperCase();
+    if (!code) {
+      setGiftFeedback('Enter a gift card code to verify its balance.');
+      return;
+    }
+    setCheckingGift(true);
+    setGiftFeedback(null);
+    try {
+      const card = await lookupGiftCardByCode(code);
+      if (!card) {
+        setGiftFeedback('Gift card code not found.');
+      } else if (card.status !== 'active' || card.currentBalanceInr <= 0) {
+        setGiftFeedback(`Card ${card.code} is ${card.status} (balance ${formatInr(card.currentBalanceInr)}).`);
+      } else {
+        setGiftFeedback(
+          `Verified ${card.code}: available balance ${formatInr(card.currentBalanceInr)}. Atomic payment-time deduction is disabled until a live payment gateway is connected.`
+        );
+      }
+    } finally {
+      setCheckingGift(false);
+    }
+  };
   const selectedPayment =
     PAYMENT_OPTIONS.find((p) => p.id === draft.paymentMethod) ?? PAYMENT_OPTIONS[0];
 
@@ -664,7 +695,9 @@ export function CheckoutPage({
                     {DELIVERY_OPTIONS.map((option) => {
                       const active = draft.deliveryMethod === option.id;
                       const isFree =
-                        option.freeOverThreshold && summary.subtotalInr >= FREE_SHIPPING_THRESHOLD;
+                        option.freeOverThreshold &&
+                        summary.subtotalInr >=
+                          (settings?.freeShippingThresholdInr ?? FREE_SHIPPING_THRESHOLD);
                       return (
                         <label
                           key={option.id}
@@ -799,7 +832,7 @@ export function CheckoutPage({
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="inline-flex h-12 min-w-[260px] items-center justify-center gap-2.5 bg-[#111111] px-8 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A] disabled:cursor-wait disabled:opacity-60"
+                      className="inline-flex h-12 w-full items-center justify-center gap-2.5 bg-[#111111] px-8 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A] disabled:cursor-wait disabled:opacity-60 sm:w-auto sm:min-w-[260px]"
                     >
                       <span>
                         {isSubmitting ? 'Recording Preview…' : 'Place Preview Order'}
@@ -884,6 +917,14 @@ export function CheckoutPage({
                           : formatInr(summary.shippingInr)}
                       </dd>
                     </div>
+                    {summary.discountInr > 0 && appliedPromo && (
+                      <div className="flex justify-between text-[#1F5A34]">
+                        <dt>Promo ({appliedPromo.code})</dt>
+                        <dd className="font-mono-tabular">
+                          −{formatInr(summary.discountInr)}
+                        </dd>
+                      </div>
+                    )}
                     <div className="flex justify-between border-t border-[#111111]/14 pt-4 text-base font-semibold text-[#111111]">
                       <dt>Estimated Total</dt>
                       <dd className="font-mono-tabular">
@@ -891,6 +932,38 @@ export function CheckoutPage({
                       </dd>
                     </div>
                   </dl>
+
+                  {/* Gift Card Balance Check (Honest Gateway Gating) */}
+                  <div className="mt-5 border-t border-[#111111]/14 pt-4">
+                    <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                      Gift Card Balance Check
+                    </label>
+                    <div className="mt-2 flex gap-2">
+                      <input
+                        type="text"
+                        value={giftCodeInput}
+                        onChange={(e) => {
+                          setGiftCodeInput(e.target.value.toUpperCase());
+                          if (giftFeedback) setGiftFeedback(null);
+                        }}
+                        placeholder="VGC-XXXX-XXXX"
+                        className="min-w-0 flex-1 border-b border-[#111111]/30 bg-transparent py-1.5 font-mono-tabular text-xs uppercase outline-none focus:border-[#111111]"
+                      />
+                      <button
+                        type="button"
+                        disabled={checkingGift}
+                        onClick={() => void handleVerifyGiftCard()}
+                        className="border border-[#111111]/30 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] hover:bg-[#111111] hover:text-[#F2F0EB] disabled:opacity-50"
+                      >
+                        {checkingGift ? '…' : 'Check'}
+                      </button>
+                    </div>
+                    {giftFeedback && (
+                      <p className="mt-2 text-[11px] leading-relaxed text-[#3B3935]">
+                        {giftFeedback}
+                      </p>
+                    )}
+                  </div>
 
                   <p className="mt-4 text-[10px] uppercase tracking-[0.14em] text-[#595651]">
                     India / INR · Estimated delivery: {summary.deliveryOption.estimate}

@@ -7,6 +7,7 @@ import {
   limit,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -23,14 +24,9 @@ import {
   WishlistEntry,
 } from '../types';
 import { OperationType, db, handleFirestoreError } from './firebase';
+import { EMAIL_REGEX, VALID_ID_REGEX, clip } from './storeHelpers';
 
-// Blueprint-synchronized validation constants
-export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-export const VALID_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
-
-export function clip(val: string | undefined, max: number): string {
-  return (val ?? '').trim().slice(0, max);
-}
+export { EMAIL_REGEX, VALID_ID_REGEX, clip };
 
 export function generateAddressId(): string {
   const rand = Math.random().toString(36).slice(2, 8);
@@ -41,7 +37,14 @@ export function sanitizePhone(phone: string): string {
   return phone.trim().slice(0, 24);
 }
 
-const VALID_CATEGORIES: ProductCategory[] = ['outerwear', 'hoodies', 'tees', 'trousers'];
+const VALID_CATEGORIES: ProductCategory[] = [
+  'outerwear',
+  'hoodies',
+  'tees',
+  'trousers',
+  'footwear',
+  'accessories',
+];
 
 export function sanitizeStylePreferences(raw: unknown): StylePreferences | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
@@ -57,7 +60,7 @@ export function sanitizeStylePreferences(raw: unknown): StylePreferences | undef
         ).slice(0, max)
       : [];
 
-  const preferredCategories = cleanList(obj.preferredCategories, 4).filter((c): c is ProductCategory =>
+  const preferredCategories = cleanList(obj.preferredCategories, 6).filter((c): c is ProductCategory =>
     VALID_CATEGORIES.includes(c as ProductCategory)
   );
   const budgetRaw = Number(obj.budgetMaxInr);
@@ -93,6 +96,12 @@ export async function fetchCustomerProfile(uid: string): Promise<UserProfile | n
       defaultAddressId:
         typeof data.defaultAddressId === 'string' ? data.defaultAddressId : '',
       stylePreferences: sanitizeStylePreferences(data.stylePreferences),
+      notificationPreferences:
+        data.notificationPreferences && typeof data.notificationPreferences === 'object'
+          ? (data.notificationPreferences as UserProfile['notificationPreferences'])
+          : undefined,
+      marketingConsent: Boolean(data.marketingConsent),
+      referralCode: typeof data.referralCode === 'string' ? data.referralCode : undefined,
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
@@ -518,34 +527,55 @@ export async function createCustomerOrder(
     ...(item.filterClass ? { filterClass: item.filterClass } : {}),
   }));
 
+  const subtotalInr = Math.max(0, Math.round(Number(order.subtotalInr ?? order.totalInr)));
+  const shippingInr = Math.max(0, Math.round(Number(order.shippingInr ?? 0)));
+  const discountInr = Math.min(subtotalInr, Math.max(0, Math.round(Number(order.discountInr ?? 0))));
+  const computedTotalInr = Math.max(0, subtotalInr - discountInr + shippingInr);
+
   try {
-    await setDoc(doc(db, 'users', uid, 'orders', orderId), {
-      orderRef: orderId,
-      userId: uid,
-      createdDateDisplay: clip(order.createdAt, 40),
-      itemsCount: Math.max(1, Math.min(200, Math.round(order.itemsCount))),
-      subtotalInr: Number(order.subtotalInr ?? order.totalInr),
-      shippingInr: Number(order.shippingInr ?? 0),
-      discountInr: Number(order.discountInr ?? 0),
-      ...(order.promoCode ? { promoCode: clip(order.promoCode.toUpperCase(), 32) } : {}),
-      totalInr: Number(order.totalInr),
-      status: 'placed',
-      deliveryMethod: order.deliveryMethod ?? 'standard',
-      deliveryLabel: clip(order.deliveryLabel ?? 'Standard Courier', 80),
-      deliveryEstimate: clip(order.deliveryEstimate ?? '4–6 business days', 80),
-      paymentMethod: order.paymentMethod ?? 'upi',
-      paymentLabel: clip(order.paymentLabel ?? 'UPI (Preview Selection)', 80),
-      paymentStatusLabel: 'Demonstration / Unpaid — No Real Payment Processed',
-      customerName: clip(order.customerName ?? 'VANTA Client', 100),
-      email: clip(order.email ?? '', 160),
-      phone: sanitizePhone(order.phone ?? ''),
-      shippingAddress: shippingAddr,
-      items: sanitizedItems,
-      ...(order.notes ? { notes: clip(order.notes, 300) } : {}),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+    const orderRefDoc = doc(db, 'users', uid, 'orders', orderId);
+    await runTransaction(db, async (tx) => {
+      const existingSnap = await tx.get(orderRefDoc);
+      if (existingSnap.exists()) {
+        // Idempotency guard: prevent silently overwriting an already-recorded order
+        return;
+      }
+      tx.set(orderRefDoc, {
+        orderRef: orderId,
+        userId: uid,
+        createdDateDisplay: clip(order.createdAt, 40),
+        itemsCount: Math.max(1, Math.min(200, Math.round(order.itemsCount))),
+        subtotalInr,
+        shippingInr,
+        discountInr,
+        ...(order.promoCode ? { promoCode: clip(order.promoCode.toUpperCase(), 32) } : {}),
+        totalInr: computedTotalInr,
+        status: 'placed',
+        deliveryMethod: order.deliveryMethod ?? 'standard',
+        deliveryLabel: clip(order.deliveryLabel ?? 'Standard Courier', 80),
+        deliveryEstimate: clip(order.deliveryEstimate ?? '4–6 business days', 80),
+        paymentMethod: order.paymentMethod ?? 'upi',
+        paymentLabel: clip(order.paymentLabel ?? 'UPI (Preview Selection)', 80),
+        paymentStatusLabel: 'Demonstration / Unpaid — No Real Payment Processed',
+        customerName: clip(order.customerName ?? 'VANTA Client', 100),
+        email: clip(order.email ?? '', 160),
+        phone: sanitizePhone(order.phone ?? ''),
+        shippingAddress: shippingAddr,
+        items: sanitizedItems,
+        ...(order.notes ? { notes: clip(order.notes, 300) } : {}),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
     });
-    return { ...order, userId: uid, orderStatus: 'placed' };
+    return {
+      ...order,
+      userId: uid,
+      orderStatus: 'placed',
+      subtotalInr,
+      shippingInr,
+      discountInr,
+      totalInr: computedTotalInr,
+    };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }

@@ -50,6 +50,7 @@ export function OutfitBuilder({
     const initial: Partial<Record<OutfitSlotKey, SelectedSlotEntry>> = {};
     const firstOuter = publishedProducts.find((p) => p.category === 'outerwear');
     const firstBottom = publishedProducts.find((p) => p.category === 'trousers');
+    const firstFootwear = publishedProducts.find((p) => p.category === 'footwear');
     if (firstOuter) {
       const v = getFirstAvailableVariant(firstOuter);
       initial.outerwear = { productId: firstOuter.id, colorId: v.colorId, size: v.size };
@@ -57,6 +58,10 @@ export function OutfitBuilder({
     if (firstBottom) {
       const v = getFirstAvailableVariant(firstBottom);
       initial.bottom = { productId: firstBottom.id, colorId: v.colorId, size: v.size };
+    }
+    if (firstFootwear) {
+      const v = getFirstAvailableVariant(firstFootwear);
+      initial.footwear = { productId: firstFootwear.id, colorId: v.colorId, size: v.size };
     }
     return initial;
   });
@@ -189,8 +194,8 @@ export function OutfitBuilder({
             Outfit Builder
           </h2>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#B6B0A7]">
-            Pair silhouettes across outerwear, tops, and trousers. Verify colourways, sizes,
-            and live availability before adding your look to the bag.
+            Pair silhouettes across outerwear, tops, trousers, footwear, and accessories. Verify
+            colourways, sizes, and live availability before adding your look to the bag.
           </p>
         </div>
 
@@ -209,9 +214,9 @@ export function OutfitBuilder({
         </button>
       </div>
 
-      {/* Main Layout: 3 slots + summary */}
+      {/* Main Layout: 5 slots + summary */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 lg:col-span-8">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3 lg:col-span-8">
           {OUTFIT_SLOTS.map((slotDef) => {
             const entry = selectedEntries.find((e) => e.slot.key === slotDef.key);
             return (
@@ -365,7 +370,7 @@ export function OutfitBuilder({
               </div>
               <div className="mt-2 flex items-baseline justify-between border-b border-[#F2F0EB]/14 pb-4">
                 <span className="text-sm text-[#B6B0A7]">
-                  {selectedEntries.length} garment{selectedEntries.length === 1 ? '' : 's'} selected
+                  {selectedEntries.length} piece{selectedEntries.length === 1 ? '' : 's'} selected
                 </span>
                 <span className="font-mono-tabular text-2xl font-medium text-[#F2F0EB]">
                   {formatInr(combinedTotalInr)}
@@ -376,8 +381,8 @@ export function OutfitBuilder({
             <div className="space-y-3">
               {selectedEntries.length === 0 ? (
                 <p className="text-xs leading-relaxed text-[#898989]">
-                  Add outerwear, a top, or trousers from the Archive 04 catalogue to preview
-                  your complete look.
+                  Add outerwear, a top, trousers, footwear, or an accessory from Archive 04 to
+                  preview your complete look.
                 </p>
               ) : (
                 selectedEntries.map((entry) => (
@@ -401,8 +406,8 @@ export function OutfitBuilder({
             </div>
 
             <div className="border-t border-[#F2F0EB]/10 pt-4 text-[11px] leading-relaxed text-[#898989]">
-              Footwear and accessories are not part of the current Archive 04 catalogue, so
-              slots cover outerwear, tops, and trousers only.
+              Build a full head-to-toe Archive 04 uniform across all five slots — outerwear,
+              tops, trousers, footwear, and accessories.
             </div>
           </div>
 
@@ -448,7 +453,7 @@ export function OutfitBuilder({
           <div className="mb-5 flex items-center justify-between border-b border-[#F2F0EB]/12 pb-4">
             <div>
               <div className="text-[10px] uppercase tracking-[0.18em] text-[#898989]">
-                Choose Garment
+                Choose Archive 04 Piece
               </div>
               <div className="mt-1 font-display text-xl uppercase text-[#F2F0EB]">
                 {OUTFIT_SLOTS.find((s) => s.key === pickerSlot)?.label}

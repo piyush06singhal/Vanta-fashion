@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Archive, Edit3, Plus, Trash2, X } from 'lucide-react';
 import { CAMPAIGN_ASSETS, formatInr } from '../../data/catalog';
 import {
@@ -23,7 +23,21 @@ interface AdminProductsProps {
   onChanged: (msg: string) => Promise<void>;
 }
 
-const ALL_SIZES: GarmentSize[] = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+const ALL_SIZES: GarmentSize[] = [
+  'XS',
+  'S',
+  'M',
+  'L',
+  'XL',
+  'XXL',
+  'UK 6',
+  'UK 7',
+  'UK 8',
+  'UK 9',
+  'UK 10',
+  'UK 11',
+  'OS',
+];
 const ALL_SEGMENTS: ('men' | 'women' | 'unisex')[] = ['men', 'women', 'unisex'];
 const ASSET_LIST = Object.entries(CAMPAIGN_ASSETS);
 
@@ -86,6 +100,15 @@ export function AdminProducts({
 
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    if (!editing) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !saving) setEditing(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editing, saving]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -189,15 +212,18 @@ export function AdminProducts({
           editing.views.length > 0
             ? [
                 {
-                  label: 'Front',
+                  ...editing.views[0],
+                  label: editing.views[0]?.label || 'Front',
                   src: editing.primaryImage,
                   objectPosition: editing.primaryObjectPosition ?? '50% 18%',
                 },
                 {
-                  label: 'Back / Detail',
+                  ...(editing.views[1] ?? {}),
+                  label: editing.views[1]?.label || 'Back / Detail',
                   src: editing.hoverImage,
                   objectPosition: editing.hoverObjectPosition ?? '50% 18%',
                 },
+                ...editing.views.slice(2),
               ]
             : [{ label: 'Front', src: editing.primaryImage, objectPosition: '50% 18%' }],
       });
@@ -279,6 +305,8 @@ export function AdminProducts({
             <option value="hoodies">Hoodies</option>
             <option value="tees">Essential Tees</option>
             <option value="trousers">Trousers</option>
+            <option value="footwear">Footwear</option>
+            <option value="accessories">Accessories</option>
           </select>
           <select
             value={statusFilter}
@@ -376,7 +404,15 @@ export function AdminProducts({
                       </button>
                       <button
                         type="button"
-                        onClick={() => void saveProductAdmin({ ...product, status: 'archived' }).then(() => onChanged(`Archived ${product.name}.`))}
+                        onClick={() =>
+                          void saveProductAdmin({ ...product, status: 'archived' })
+                            .then(() => onChanged(`Archived ${product.name}.`))
+                            .catch((err) =>
+                              setFormError(
+                                err instanceof Error ? err.message : 'Unable to archive product.'
+                              )
+                            )
+                        }
                         className="border border-[#111111]/20 p-1.5 text-[#595651] hover:bg-[#111111] hover:text-[#F2F0EB]"
                         title="Archive product"
                       >
@@ -409,6 +445,9 @@ export function AdminProducts({
       {/* Add / Edit Slide-Over Drawer */}
       {editing && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={isNew ? 'Create product' : `Edit ${editing.name}`}
           className="fixed inset-0 z-50 flex justify-end bg-[#080808]/65 backdrop-blur-sm"
           onClick={() => !saving && setEditing(null)}
         >
@@ -513,6 +552,8 @@ export function AdminProducts({
                     <option value="hoodies">Hoodies</option>
                     <option value="tees">Essential Tees</option>
                     <option value="trousers">Trousers</option>
+                    <option value="footwear">Footwear</option>
+                    <option value="accessories">Accessories</option>
                   </select>
                 </div>
                 <div>
@@ -727,7 +768,7 @@ export function AdminProducts({
                             : [...editing.sizes, s];
                           setEditing({ ...editing, sizes: next });
                         }}
-                        className={`h-8 w-12 border font-mono-tabular text-[11px] ${
+                        className={`h-8 min-w-12 border px-2 font-mono-tabular text-[11px] ${
                           active
                             ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
                             : 'border-[#111111]/20 text-[#595651]'
@@ -831,6 +872,32 @@ export function AdminProducts({
                     </div>
                   ))}
                 </div>
+              </div>
+
+              {/* Measurement Note & Per-SKU Size Chart */}
+              <div className="space-y-3 border-t border-[#111111]/10 pt-5">
+                <div>
+                  <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                    Measurement Note (optional)
+                  </label>
+                  <input
+                    value={editing.measurementNote ?? ''}
+                    onChange={(e) =>
+                      setEditing({
+                        ...editing,
+                        measurementNote: e.target.value || undefined,
+                      })
+                    }
+                    placeholder="e.g. Flat-garment measurements in cm (tolerance ±1.5 cm)."
+                    className="mt-1 h-9 w-full border border-[#111111]/20 bg-transparent px-3 outline-none"
+                  />
+                </div>
+                {editing.sizeChart && editing.sizeChart.length > 0 && (
+                  <p className="font-mono-tabular text-[10px] text-[#595651]">
+                    Preserving {editing.sizeChart.length} per-SKU cm measurement{' '}
+                    {editing.sizeChart.length === 1 ? 'row' : 'rows'} on save.
+                  </p>
+                )}
               </div>
 
               {/* Details & Care */}

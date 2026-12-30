@@ -16,16 +16,42 @@
   --font-mono: "IBM Plex Mono", monospace;
 }
 
+:root {
+  --vanta-bg: #080808;
+  --vanta-surface: #111111;
+  --vanta-surface-elevated: #1A1A1A;
+  --vanta-bone: #F2F0EB;
+  --vanta-bone-soft: #EAE6DE;
+  --vanta-bone-plate: #DDD9D0;
+  --vanta-stone: #B6B0A7;
+  --vanta-concrete: #898989;
+  --vanta-ink: #111111;
+  --vanta-ink-muted: #595651;
+  --vanta-hairline-dark: rgba(242, 240, 235, 0.14);
+  --vanta-hairline-light: rgba(17, 17, 17, 0.14);
+  --vanta-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --vanta-duration-fast: 200ms;
+  --vanta-duration-base: 320ms;
+}
+
 @layer base {
   html {
-    background-color: #080808;
-    color: #F2F0EB;
+    background-color: var(--vanta-bg);
+    color: var(--vanta-bone);
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   body {
     overflow-x: clip;
+  }
+
+  ::selection {
+    background-color: var(--vanta-bone);
+    color: var(--vanta-bg);
   }
 
   button,

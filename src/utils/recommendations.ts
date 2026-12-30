@@ -1,7 +1,7 @@
 import { GarmentSize, Product, ProductCategory, StylePreferences } from '../types';
 import { getColorFamily, getFitTags, getGsmTier } from './collectionRouting';
 
-export type OutfitSlotKey = 'outerwear' | 'top' | 'bottom';
+export type OutfitSlotKey = 'outerwear' | 'top' | 'bottom' | 'footwear' | 'accessories';
 
 export const OUTFIT_SLOTS: { key: OutfitSlotKey; label: string; subtitle: string; categories: ProductCategory[] }[] = [
   {
@@ -21,6 +21,18 @@ export const OUTFIT_SLOTS: { key: OutfitSlotKey; label: string; subtitle: string
     label: 'Bottoms',
     subtitle: 'Wide-leg and structured trousers',
     categories: ['trousers'],
+  },
+  {
+    key: 'footwear',
+    label: 'Footwear',
+    subtitle: 'Leather boots and low runners',
+    categories: ['footwear'],
+  },
+  {
+    key: 'accessories',
+    label: 'Accessories',
+    subtitle: 'Bags and merino headwear',
+    categories: ['accessories'],
   },
 ];
 
@@ -60,6 +72,8 @@ export const CATEGORY_PREFERENCE_OPTIONS: { value: ProductCategory; label: strin
   { value: 'hoodies', label: 'Hoodies' },
   { value: 'tees', label: 'Essential Tees' },
   { value: 'trousers', label: 'Trousers' },
+  { value: 'footwear', label: 'Footwear' },
+  { value: 'accessories', label: 'Accessories' },
 ];
 
 export const BUDGET_PRESETS: { value: number | null; label: string }[] = [
@@ -84,6 +98,8 @@ export function hasAnyStylePreference(prefs?: StylePreferences | null): boolean 
 export function getOutfitSlotForProduct(product: Product): OutfitSlotKey {
   if (product.category === 'outerwear') return 'outerwear';
   if (product.category === 'trousers') return 'bottom';
+  if (product.category === 'footwear') return 'footwear';
+  if (product.category === 'accessories') return 'accessories';
   return 'top';
 }
 
@@ -358,9 +374,20 @@ export function getDeterministicComplements(
       }
       if (candidate.isFeatured) score += 5;
 
+      const roleLabel =
+        slot === 'outerwear'
+          ? 'Outerwear'
+          : slot === 'bottom'
+          ? 'Bottoms'
+          : slot === 'footwear'
+          ? 'Footwear'
+          : slot === 'accessories'
+          ? 'Accessories'
+          : 'Top / Layer';
+
       return {
         productId: candidate.id,
-        role: slot === 'outerwear' ? 'Outerwear' : slot === 'bottom' ? 'Bottoms' : 'Top / Layer',
+        role: roleLabel,
         reason:
           reasons.length > 0
             ? `${reasons.join(' and ')}.`

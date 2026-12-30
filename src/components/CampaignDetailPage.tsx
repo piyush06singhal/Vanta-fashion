@@ -92,19 +92,8 @@ export function CampaignDetailPage({
     }
   };
 
-  const getPlateAspect = (layout: CampaignPlate['layout']) => {
-    switch (layout) {
-      case 'full':
-        return 'aspect-[16/10] lg:aspect-[16/9]';
-      case 'left-wide':
-        return 'aspect-[3/4]';
-      case 'right-tall':
-        return 'aspect-[3/4]';
-      case 'paired-left':
-      case 'paired-right':
-        return 'aspect-[3/4]';
-    }
-  };
+  const getPlateAspect = (layout: CampaignPlate['layout']) =>
+    layout === 'full' ? 'aspect-[16/10] lg:aspect-[16/9]' : 'aspect-[3/4]';
 
   return (
     <div className="min-h-screen bg-[#F2F0EB] text-[#111111]">
@@ -268,7 +257,7 @@ export function CampaignDetailPage({
                       onClick={() => onToggleWishlist(product.id)}
                       aria-label={isSaved ? 'Remove from wishlist' : 'Save piece'}
                       aria-pressed={isSaved}
-                      className={`absolute right-3 top-3 flex h-9 w-9 items-center justify-center transition-colors ${
+                      className={`absolute right-3 top-3 flex h-10 w-10 items-center justify-center transition-colors ${
                         isSaved
                           ? 'bg-[#F2F0EB] text-[#080808]'
                           : 'bg-[#080808]/70 text-[#F2F0EB] hover:bg-[#F2F0EB] hover:text-[#080808]'
@@ -390,7 +379,7 @@ export function CampaignDetailPage({
                   type="button"
                   onClick={() => setActivePlateDrawer(null)}
                   aria-label="Close plate products"
-                  className="flex h-10 w-10 items-center justify-center text-[#F2F0EB] hover:opacity-65"
+                  className="flex h-11 w-11 items-center justify-center text-[#F2F0EB] hover:opacity-65"
                 >
                   <X className="h-5 w-5" />
                 </button>

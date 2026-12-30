@@ -23,12 +23,40 @@ import {
   seedBaselineStoreToFirestore,
 } from '../../lib/adminStore';
 import {
+  DEFAULT_LOYALTY_RULES,
+  DEFAULT_REFERRAL_RULES,
+  fetchAllAbandonedCartsAdmin,
+  fetchAllGiftCardsAdmin,
+  fetchAllLoyaltyAccountsAdmin,
+  fetchAllReferralCodesAdmin,
+  fetchAllReferralsAdmin,
+  fetchAllReviewsAdmin,
+  fetchCartRecoveryCampaignsAdmin,
+  fetchGiftCardTransactionsAdmin,
+  fetchLoyaltyRewards,
+  fetchLoyaltyRules,
+  fetchLoyaltyTransactions,
+  fetchReferralRules,
+} from '../../lib/growthStore';
+import {
+  AbandonedCartRecord,
   ActivityLogEntry,
   AdminUserRecord,
+  CartRecoveryCampaign,
+  GiftCardRecord,
+  GiftCardTransaction,
   InventoryLogEntry,
+  LoyaltyAccount,
+  LoyaltyReward,
+  LoyaltyRuleConfig,
+  LoyaltyTransaction,
   PreviewOrder,
   Product,
+  ProductReview,
   PromotionRecord,
+  ReferralCodeRecord,
+  ReferralRecord,
+  ReferralRuleConfig,
   StoreCollection,
   StoreSettings,
   UserProfile,
@@ -48,6 +76,13 @@ import { AdminAnalytics } from './AdminAnalytics';
 import { AdminMedia } from './AdminMedia';
 import { AdminSettings } from './AdminSettings';
 import { AdminActivityLog } from './AdminActivityLog';
+import { AdminReviews } from './AdminReviews';
+import { AdminLoyalty } from './AdminLoyalty';
+import { AdminGiftCards } from './AdminGiftCards';
+import { AdminReferrals } from './AdminReferrals';
+import { AdminAbandonedCarts } from './AdminAbandonedCarts';
+import { AdminNotifications } from './AdminNotifications';
+import { AdminEngagement } from './AdminEngagement';
 
 interface AdminConsoleProps {
   section: AdminSection;
@@ -85,6 +120,20 @@ export function AdminConsole({
   const [adminUsers, setAdminUsers] = useState<AdminUserRecord[]>([]);
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
   const [isLiveCatalog, setIsLiveCatalog] = useState(false);
+
+  // Phase 5 growth states
+  const [reviews, setReviews] = useState<ProductReview[]>([]);
+  const [loyaltyRules, setLoyaltyRules] = useState<LoyaltyRuleConfig>(DEFAULT_LOYALTY_RULES);
+  const [loyaltyRewards, setLoyaltyRewards] = useState<LoyaltyReward[]>([]);
+  const [loyaltyAccounts, setLoyaltyAccounts] = useState<LoyaltyAccount[]>([]);
+  const [loyaltyTransactions, setLoyaltyTransactions] = useState<LoyaltyTransaction[]>([]);
+  const [giftCards, setGiftCards] = useState<GiftCardRecord[]>([]);
+  const [giftCardTxs, setGiftCardTxs] = useState<GiftCardTransaction[]>([]);
+  const [referralRules, setReferralRules] = useState<ReferralRuleConfig>(DEFAULT_REFERRAL_RULES);
+  const [referralCodes, setReferralCodes] = useState<ReferralCodeRecord[]>([]);
+  const [referrals, setReferrals] = useState<ReferralRecord[]>([]);
+  const [abandonedCarts, setAbandonedCarts] = useState<AbandonedCartRecord[]>([]);
+  const [recoveryCampaigns, setRecoveryCampaigns] = useState<CartRecoveryCampaign[]>([]);
 
   const [refreshing, setRefreshing] = useState(false);
   const [seeding, setSeeding] = useState(false);
@@ -124,6 +173,18 @@ export function AdminConsole({
         liveActLogs,
         liveAdmins,
         liveSettings,
+        liveReviews,
+        liveLoyaltyRules,
+        liveLoyaltyRewards,
+        liveLoyaltyAccounts,
+        liveLoyaltyTxs,
+        liveGiftCards,
+        liveGiftCardTxs,
+        liveReferralRules,
+        liveReferralCodes,
+        liveReferrals,
+        liveAbandonedCarts,
+        liveRecoveryCampaigns,
       ] = await Promise.all([
         fetchAllProductsAdmin().catch(() => [] as Product[]),
         fetchAllCollectionsAdmin().catch(() => [] as StoreCollection[]),
@@ -135,6 +196,18 @@ export function AdminConsole({
         fetchActivityLogs().catch(() => [] as ActivityLogEntry[]),
         fetchAdminUsers().catch(() => [] as AdminUserRecord[]),
         fetchStoreSettings(),
+        fetchAllReviewsAdmin().catch(() => [] as ProductReview[]),
+        fetchLoyaltyRules(),
+        fetchLoyaltyRewards(false),
+        fetchAllLoyaltyAccountsAdmin(),
+        fetchLoyaltyTransactions(),
+        fetchAllGiftCardsAdmin(),
+        fetchGiftCardTransactionsAdmin(),
+        fetchReferralRules(),
+        fetchAllReferralCodesAdmin(),
+        fetchAllReferralsAdmin(),
+        fetchAllAbandonedCartsAdmin(),
+        fetchCartRecoveryCampaignsAdmin(),
       ]);
 
       if (liveProducts.length > 0) {
@@ -157,6 +230,18 @@ export function AdminConsole({
       setActivityLogs(liveActLogs);
       setAdminUsers(liveAdmins);
       setSettings(liveSettings ?? DEFAULT_STORE_SETTINGS);
+      setReviews(liveReviews);
+      setLoyaltyRules(liveLoyaltyRules);
+      setLoyaltyRewards(liveLoyaltyRewards);
+      setLoyaltyAccounts(liveLoyaltyAccounts);
+      setLoyaltyTransactions(liveLoyaltyTxs);
+      setGiftCards(liveGiftCards);
+      setGiftCardTxs(liveGiftCardTxs);
+      setReferralRules(liveReferralRules);
+      setReferralCodes(liveReferralCodes);
+      setReferrals(liveReferrals);
+      setAbandonedCarts(liveAbandonedCarts);
+      setRecoveryCampaigns(liveRecoveryCampaigns);
     } catch (err) {
       setLoadError(
         err instanceof Error ? err.message : 'Unable to load admin operations data.'
@@ -320,11 +405,74 @@ export function AdminConsole({
       {section === 'customers' && (
         <AdminCustomers customers={customers} orders={orders} />
       )}
+      {section === 'engagement' && (
+        <AdminEngagement
+          customers={customers}
+          orders={orders}
+          reviews={reviews}
+          loyaltyAccounts={loyaltyAccounts}
+          giftCards={giftCards}
+          referrals={referrals}
+          abandonedCarts={abandonedCarts}
+          promotions={promotions}
+        />
+      )}
       {section === 'promotions' && (
-        <AdminPromotions promotions={promotions} onChanged={handleDataChanged} />
+        <AdminPromotions
+          promotions={promotions}
+          products={products}
+          collections={collections}
+          onChanged={handleDataChanged}
+        />
+      )}
+      {section === 'reviews' && (
+        <AdminReviews reviews={reviews} onChanged={handleDataChanged} />
+      )}
+      {section === 'loyalty' && (
+        <AdminLoyalty
+          rules={loyaltyRules}
+          rewards={loyaltyRewards}
+          accounts={loyaltyAccounts}
+          transactions={loyaltyTransactions}
+          customers={customers}
+          onChanged={handleDataChanged}
+        />
+      )}
+      {section === 'gift-cards' && (
+        <AdminGiftCards
+          cards={giftCards}
+          transactions={giftCardTxs}
+          onChanged={handleDataChanged}
+        />
+      )}
+      {section === 'referrals' && (
+        <AdminReferrals
+          rules={referralRules}
+          codes={referralCodes}
+          referrals={referrals}
+          onChanged={handleDataChanged}
+        />
+      )}
+      {section === 'abandoned-carts' && (
+        <AdminAbandonedCarts
+          carts={abandonedCarts}
+          campaigns={recoveryCampaigns}
+          onChanged={handleDataChanged}
+        />
+      )}
+      {section === 'notifications' && (
+        <AdminNotifications customers={customers} onChanged={handleDataChanged} />
       )}
       {section === 'analytics' && (
-        <AdminAnalytics orders={orders} products={products} />
+        <AdminAnalytics
+          orders={orders}
+          products={products}
+          reviews={reviews}
+          loyaltyAccounts={loyaltyAccounts}
+          referrals={referrals}
+          abandonedCarts={abandonedCarts}
+          promotions={promotions}
+        />
       )}
       {section === 'media' && <AdminMedia />}
       {section === 'settings' && (

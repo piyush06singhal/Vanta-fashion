@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { LOOKBOOK_PLATES } from './data/catalog';
@@ -33,11 +33,11 @@ import {
   parseHashRoute,
 } from './utils/collectionRouting';
 import { DEFAULT_CHECKOUT_DRAFT } from './utils/commerce';
-import { EMPTY_STYLE_PREFERENCES } from './utils/recommendations';
+import { EMPTY_STYLE_PREFERENCES, getVariantStockCount } from './utils/recommendations';
 import { updateDocumentMeta } from './utils/seo';
 import { useAuth } from './contexts/AuthContext';
 import { useStore } from './contexts/StoreContext';
-import { AdminConsole } from './components/admin/AdminConsole';
+import { createNotificationRecord, syncAuthenticatedCart } from './lib/growthStore';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { FeaturedCollection } from './components/FeaturedCollection';
@@ -46,21 +46,57 @@ import { LookbookSection } from './components/LookbookSection';
 import { NewArrivalsSection } from './components/NewArrivalsSection';
 import { NewsletterSection } from './components/NewsletterSection';
 import { Footer } from './components/Footer';
-import { CollectionPage } from './components/CollectionPage';
-import { ProductPage } from './components/ProductPage';
-import { CampaignPage } from './components/CampaignPage';
-import { CampaignDetailPage } from './components/CampaignDetailPage';
-import { StylistPage } from './components/StylistPage';
-import { BagPage } from './components/BagPage';
-import { CheckoutPage } from './components/CheckoutPage';
-import { OrderConfirmationPage } from './components/OrderConfirmationPage';
-import { AccountPage } from './components/AccountPage';
-import { AuthPage } from './components/AuthPage';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { ShoppingBagDrawer } from './components/ShoppingBagDrawer';
 import { SearchOverlay } from './components/SearchOverlay';
 import { AccountDrawer } from './components/AccountDrawer';
 import { LookbookModal } from './components/LookbookModal';
+
+const AdminConsole = lazy(() =>
+  import('./components/admin/AdminConsole').then((m) => ({ default: m.AdminConsole }))
+);
+const CollectionPage = lazy(() =>
+  import('./components/CollectionPage').then((m) => ({ default: m.CollectionPage }))
+);
+const ProductPage = lazy(() =>
+  import('./components/ProductPage').then((m) => ({ default: m.ProductPage }))
+);
+const CampaignPage = lazy(() =>
+  import('./components/CampaignPage').then((m) => ({ default: m.CampaignPage }))
+);
+const CampaignDetailPage = lazy(() =>
+  import('./components/CampaignDetailPage').then((m) => ({ default: m.CampaignDetailPage }))
+);
+const StylistPage = lazy(() =>
+  import('./components/StylistPage').then((m) => ({ default: m.StylistPage }))
+);
+const BagPage = lazy(() =>
+  import('./components/BagPage').then((m) => ({ default: m.BagPage }))
+);
+const CheckoutPage = lazy(() =>
+  import('./components/CheckoutPage').then((m) => ({ default: m.CheckoutPage }))
+);
+const OrderConfirmationPage = lazy(() =>
+  import('./components/OrderConfirmationPage').then((m) => ({ default: m.OrderConfirmationPage }))
+);
+const AccountPage = lazy(() =>
+  import('./components/AccountPage').then((m) => ({ default: m.AccountPage }))
+);
+const AuthPage = lazy(() =>
+  import('./components/AuthPage').then((m) => ({ default: m.AuthPage }))
+);
+
+function RouteLoadingFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex min-h-[70vh] items-center justify-center bg-[#080808] px-6 text-center text-[11px] uppercase tracking-[0.22em] text-[#B6B0A7]"
+    >
+      Loading VANTA…
+    </div>
+  );
+}
 
 const STORAGE_KEYS = {
   bag: 'vanta_bag_v1',
@@ -157,6 +193,7 @@ export default function App() {
     initialRoute.stylistPrompt
   );
   const [appliedPromo, setAppliedPromo] = useState<PromotionRecord | null>(null);
+  const [bagRecoveryNotice, setBagRecoveryNotice] = useState<string | null>(null);
   const [pendingAccountTarget, setPendingAccountTarget] = useState<AccountSection | null>(
     initialRoute.view === 'account' ? (initialRoute.accountSection ?? 'overview') : null
   );
@@ -219,14 +256,90 @@ export default function App() {
       ? 'Saved securely to your VANTA cloud account profile.'
       : 'Stored locally in this browser. Sign in with a verified email to sync across devices.';
 
-  // Persist guest local state
+  // Persist guest local state & reset promo code when bag empties
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEYS.bag, JSON.stringify(bag));
     } catch {
       // ignore storage quota errors
     }
+    if (bag.length === 0) {
+      setAppliedPromo(null);
+    }
   }, [bag]);
+
+  // Capture referral code safely (never auto-awards on link open)
+  useEffect(() => {
+    if (initialRoute.referralCode) {
+      try {
+        window.localStorage.setItem('vanta_pending_ref_v1', initialRoute.referralCode);
+      } catch {
+        // ignore
+      }
+      showToast(`Referral code ${initialRoute.referralCode} saved. Apply it in Account → My Referrals.`);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Verify signed abandoned-cart recovery token when opening #bag?recover=...
+  useEffect(() => {
+    const token = initialRoute.recoverToken;
+    if (!token) return;
+    void (async () => {
+      try {
+        const resp = await fetch('/api/cart/recover-verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token }),
+        });
+        const data = (await resp.json()) as { valid?: boolean; items?: BagItem[]; error?: string };
+        if (data.valid && Array.isArray(data.items) && data.items.length > 0) {
+          const validItems = data.items.filter(
+            (it) =>
+              it &&
+              typeof it.quantity === 'number' &&
+              it.quantity > 0 &&
+              PRODUCTS.some((p) => p.id === it.productId)
+          );
+          if (validItems.length > 0) {
+            setBag(validItems);
+            setBagRecoveryNotice('Your saved bag was restored from the recovery link.');
+            window.history.replaceState(null, '', '#bag');
+          } else {
+            setBagRecoveryNotice('Recovered items are no longer available in the catalog.');
+          }
+        } else {
+          setBagRecoveryNotice(data.error || 'This cart recovery link is invalid or expired.');
+        }
+      } catch {
+        setBagRecoveryNotice('Unable to verify recovery link right now.');
+      }
+    })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Debounced sync of authenticated verified customer's active cart for abandoned-cart tracking
+  useEffect(() => {
+    if (!user || !isVerified || bag.length === 0) return;
+    const timer = window.setTimeout(() => {
+      const subtotalInr = bag.reduce((sum, item) => {
+        const p = PRODUCTS.find((pr) => pr.id === item.productId);
+        return sum + (p ? p.priceInr * item.quantity : 0);
+      }, 0);
+      void syncAuthenticatedCart({
+        userId: user.uid,
+        customerEmail: profile?.email ?? user.email ?? undefined,
+        customerName: profile?.fullName ?? user.displayName ?? undefined,
+        items: bag,
+        subtotalInr,
+        marketingConsent: Boolean(
+          profile?.notificationPreferences?.abandonedCartEmails ?? profile?.marketingConsent
+        ),
+        converted: false,
+      });
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [bag, user, isVerified, profile, PRODUCTS]);
 
   useEffect(() => {
     try {
@@ -387,6 +500,15 @@ export default function App() {
       document.body.style.overflow = prevOverflow;
     };
   }, [anyOverlayOpen]);
+
+  useEffect(() => {
+    if (!infoNotice) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setInfoNotice(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [infoNotice]);
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -642,7 +764,25 @@ export default function App() {
       return;
     }
 
+    const availableStock = getVariantStockCount(product, colorId, size);
+    if (availableStock !== null && availableStock <= 0) {
+      showToast('Selected variant is out of stock');
+      return;
+    }
+
     const key = `${product.id}__${colorId}__${size}`;
+    const existingItem = bag.find((item) => item.key === key);
+    if (
+      availableStock !== null &&
+      existingItem &&
+      existingItem.quantity >= availableStock
+    ) {
+      showToast(`Only ${availableStock} unit${availableStock === 1 ? '' : 's'} available for ${product.name} (${size})`);
+      setSelectedQuickView(null);
+      setBagOpen(true);
+      return;
+    }
+
     setBag((prev) => {
       const existing = prev.find((item) => item.key === key);
       if (existing) {
@@ -666,6 +806,18 @@ export default function App() {
   };
 
   const handleUpdateQty = (key: string, delta: number) => {
+    const target = bag.find((item) => item.key === key);
+    if (target && delta > 0) {
+      const product = PRODUCTS.find((p) => p.id === target.productId);
+      if (product) {
+        const availableStock = getVariantStockCount(product, target.colorId, target.size);
+        if (availableStock !== null && target.quantity + delta > availableStock) {
+          showToast(`Maximum available stock (${availableStock}) reached`);
+          return;
+        }
+      }
+    }
+
     setBag((prev) =>
       prev
         .map((item) =>
@@ -702,6 +854,25 @@ export default function App() {
   const handleCompleteCheckoutOrder = async (order: PreviewOrder): Promise<void> => {
     if (user && isVerified) {
       const saved = await persistOrder(order);
+      void syncAuthenticatedCart({
+        userId: user.uid,
+        customerEmail: profile?.email ?? user.email ?? undefined,
+        customerName: profile?.fullName ?? user.displayName ?? undefined,
+        items: [],
+        subtotalInr: 0,
+        marketingConsent: Boolean(profile?.marketingConsent),
+        converted: true,
+        convertedOrderRef: saved.orderRef,
+      });
+      void createNotificationRecord({
+        userId: user.uid,
+        category: 'order',
+        title: `Order Received · ${saved.orderRef}`,
+        message: `Preview order ${saved.orderRef} (${saved.itemsCount} item${saved.itemsCount === 1 ? '' : 's'}) recorded. Payment status: unpaid demonstration.`,
+        linkHash: `#account/orders/${saved.orderRef}`,
+        channel: 'in-app',
+        emailDeliveryStatus: 'not-applicable',
+      }).catch(() => undefined);
       setBag([]);
       setAppliedPromo(null);
       showToast(`Order ${saved.orderRef} saved to your account`);
@@ -758,6 +929,10 @@ export default function App() {
         updateDocumentMeta({
           title: `${segmentLabel} — VANTA`,
           description: `Explore VANTA ${segmentLabel.toLowerCase()} — minimalist heavyweight streetwear, oversized silhouettes, and limited seasonal garments.`,
+          breadcrumbs: [
+            { name: 'Home', url: '' },
+            { name: segmentLabel, url: buildCollectionHash(collectionFilters) },
+          ],
         });
         break;
       }
@@ -767,11 +942,17 @@ export default function App() {
             title: `${activeProduct.name} — VANTA`,
             description: activeProduct.description,
             product: activeProduct,
+            breadcrumbs: [
+              { name: 'Home', url: '' },
+              { name: 'Collections', url: '#collection' },
+              { name: activeProduct.name, url: buildProductHash(activeProduct.id) },
+            ],
           });
         } else {
           updateDocumentMeta({
             title: 'Garment Not Found — VANTA',
             description: 'The requested VANTA garment could not be found in the current archive.',
+            noIndex: true,
           });
         }
         break;
@@ -780,6 +961,10 @@ export default function App() {
         updateDocumentMeta({
           title: 'Campaigns & Lookbook — VANTA',
           description: 'Explore seasonal VANTA visual campaigns, lookbook plates, and editorial garment studies.',
+          breadcrumbs: [
+            { name: 'Home', url: '' },
+            { name: 'Campaigns', url: '#campaigns' },
+          ],
         });
         break;
       }
@@ -788,11 +973,18 @@ export default function App() {
           updateDocumentMeta({
             title: `${activeCampaign.title} — VANTA Campaign`,
             description: activeCampaign.summary,
+            image: activeCampaign.heroImage,
+            breadcrumbs: [
+              { name: 'Home', url: '' },
+              { name: 'Campaigns', url: '#campaigns' },
+              { name: activeCampaign.title, url: buildCampaignHash(activeCampaign.slug) },
+            ],
           });
         } else {
           updateDocumentMeta({
             title: 'Campaign Not Found — VANTA',
             description: 'The requested VANTA campaign could not be found in the archive.',
+            noIndex: true,
           });
         }
         break;
@@ -801,6 +993,7 @@ export default function App() {
         updateDocumentMeta({
           title: 'Shopping Bag — VANTA',
           description: 'Review your selected VANTA garments before checkout.',
+          noIndex: true,
         });
         break;
       }
@@ -808,6 +1001,7 @@ export default function App() {
         updateDocumentMeta({
           title: 'Checkout — VANTA',
           description: 'Complete shipping details and record your VANTA order.',
+          noIndex: true,
         });
         break;
       }
@@ -815,6 +1009,7 @@ export default function App() {
         updateDocumentMeta({
           title: activeOrderRef ? `Order ${activeOrderRef} — VANTA` : 'Order Summary — VANTA',
           description: 'Review your VANTA demonstration order confirmation and dispatch summary.',
+          noIndex: true,
         });
         break;
       }
@@ -834,10 +1029,17 @@ export default function App() {
           'order-detail': 'Order Detail',
           addresses: 'Addresses',
           wishlist: 'Saved Pieces',
+          reviews: 'My Reviews',
+          rewards: 'My Rewards',
+          'gift-cards': 'My Gift Cards',
+          referrals: 'My Referrals',
+          notifications: 'Notifications',
+          preferences: 'Preferences',
         };
         updateDocumentMeta({
           title: `${labels[activeAccountSection]} — VANTA`,
           description: 'Manage your VANTA profile, style preferences, saved addresses, wishlist, and order history.',
+          noIndex: true,
         });
         break;
       }
@@ -850,6 +1052,7 @@ export default function App() {
         updateDocumentMeta({
           title: `${authLabels[activeAuthMode]} — VANTA`,
           description: 'Access your private VANTA client account, saved pieces, and order history.',
+          noIndex: true,
         });
         break;
       }
@@ -857,6 +1060,7 @@ export default function App() {
         updateDocumentMeta({
           title: 'Admin Console — VANTA Operations',
           description: 'Restricted VANTA store operations console.',
+          noIndex: true,
         });
         break;
       }
@@ -881,12 +1085,14 @@ export default function App() {
   if (currentView === 'admin') {
     return (
       <MotionConfig reducedMotion="user">
-        <AdminConsole
-          section={activeAdminSection}
-          onChangeSection={navigateToAdminSection}
-          onReturnStorefront={handleReturnHome}
-          onToast={showToast}
-        />
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <AdminConsole
+            section={activeAdminSection}
+            onChangeSection={navigateToAdminSection}
+            onReturnStorefront={handleReturnHome}
+            onToast={showToast}
+          />
+        </Suspense>
         <AnimatePresence>
           {toastMessage && (
             <motion.div
@@ -909,6 +1115,12 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-[#080808] text-[#F2F0EB]">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:bg-[#F2F0EB] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:uppercase focus:tracking-[0.16em] focus:text-[#080808]"
+        >
+          Skip to main content
+        </a>
         <Header
           currentView={currentView}
           bagCount={bagCount}
@@ -924,7 +1136,8 @@ export default function App() {
           onResetHome={handleReturnHome}
         />
 
-        <main>
+        <main id="main-content" tabIndex={-1}>
+          <Suspense fallback={<RouteLoadingFallback />}>
           {currentView === 'auth' ? (
             <AuthPage
               mode={activeAuthMode}
@@ -992,6 +1205,8 @@ export default function App() {
               wishlistIds={wishlistIds}
               settings={storeSettings}
               appliedPromo={appliedPromo}
+              isNewCustomer={orders.filter((o) => o.orderStatus !== 'cancelled').length === 0}
+              recoveryNotice={bagRecoveryNotice}
               onApplyPromo={setAppliedPromo}
               onUpdateQty={handleUpdateQty}
               onRemoveItem={handleRemoveBagItem}
@@ -1009,6 +1224,7 @@ export default function App() {
               savedAddresses={user ? addresses : []}
               settings={storeSettings}
               appliedPromo={appliedPromo}
+              isNewCustomer={orders.filter((o) => o.orderStatus !== 'cancelled').length === 0}
               onChangeDraft={setCheckoutDraft}
               onBackToBag={navigateToBag}
               onContinueShopping={() => openCollectionBySegment('all', 'all')}
@@ -1081,6 +1297,7 @@ export default function App() {
               allProducts={PRODUCTS}
               initialColorId={activeProductRoute?.colorId}
               isSaved={wishlistIds.includes(activeProduct.id)}
+              settings={storeSettings}
               stylePreferences={stylePreferences}
               dismissedRecIds={dismissedRecIds}
               onDismissRecommendation={handleDismissRecommendation}
@@ -1185,6 +1402,7 @@ export default function App() {
               />
             </>
           )}
+          </Suspense>
         </main>
 
         <Footer
@@ -1212,6 +1430,7 @@ export default function App() {
           open={bagOpen}
           items={bag}
           products={PRODUCTS}
+          settings={storeSettings}
           onClose={() => setBagOpen(false)}
           onUpdateQty={handleUpdateQty}
           onRemoveItem={handleRemoveBagItem}
