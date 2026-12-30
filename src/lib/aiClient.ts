@@ -111,7 +111,7 @@ function setCached(key: string, data: unknown): void {
   responseCache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, data });
 }
 
-export function buildCatalogSnapshot(products: Product[]): CatalogSnapshot[] {
+export function buildCatalogSnapshot(products: Product[], includeMeasurements = true): CatalogSnapshot[] {
   return products
     .filter((p) => (p.status ?? 'published') === 'published')
     .map((product) => {
@@ -129,14 +129,14 @@ export function buildCatalogSnapshot(products: Product[]): CatalogSnapshot[] {
         fabric: product.fabric,
         fit: product.fit,
         origin: product.origin,
-        description: product.description,
-        details: product.details.slice(0, 8),
-        care: product.care.slice(0, 6),
+        description: includeMeasurements ? product.description : product.description.slice(0, 220),
+        details: includeMeasurements ? product.details.slice(0, 8) : [],
+        care: includeMeasurements ? product.care.slice(0, 6) : [],
         sizes: product.sizes,
-        ...(product.sizeChart && product.sizeChart.length > 0
+        ...(includeMeasurements && product.sizeChart && product.sizeChart.length > 0
           ? { sizeChart: product.sizeChart.slice(0, 12) }
           : {}),
-        ...(product.measurementNote ? { measurementNote: product.measurementNote } : {}),
+        ...(includeMeasurements && product.measurementNote ? { measurementNote: product.measurementNote } : {}),
         colors: product.colors.map((c) => ({ id: c.id, name: c.name })),
         inStock: summary.inStock,
         lowStock: summary.lowStock,
@@ -166,8 +166,9 @@ function sanitizePrefsForRequest(prefs?: StylePreferences | null) {
 async function postJson<T>(
   endpoint: string,
   payload: Record<string, unknown>,
-  timeoutMs = 28000,
-  useCache = true
+  timeoutMs = 30000,
+  useCache = true,
+  callerSignal?: AbortSignal
 ): Promise<T> {
   const cacheKey = `${endpoint}:${JSON.stringify(payload)}`;
   if (useCache) {
@@ -175,8 +176,18 @@ async function postJson<T>(
     if (hit) return hit;
   }
 
+  if (callerSignal?.aborted) {
+    throw new AiClientError('AI request cancelled.', 0, 'AI_ABORTED');
+  }
+
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  let timedOut = false;
+  const onCallerAbort = () => controller.abort();
+  callerSignal?.addEventListener('abort', onCallerAbort, { once: true });
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
 
   try {
     const res = await fetch(endpoint, {
@@ -204,6 +215,9 @@ async function postJson<T>(
   } catch (err: unknown) {
     if (err instanceof AiClientError) throw err;
     if ((err as { name?: string })?.name === 'AbortError') {
+      if (callerSignal?.aborted && !timedOut) {
+        throw new AiClientError('AI request cancelled.', 0, 'AI_ABORTED');
+      }
       throw new AiClientError('AI request timed out. Please try again.', 504, 'AI_TIMEOUT');
     }
     throw new AiClientError(
@@ -213,16 +227,17 @@ async function postJson<T>(
     );
   } finally {
     window.clearTimeout(timer);
+    callerSignal?.removeEventListener('abort', onCallerAbort);
   }
 }
 
 export async function fetchAiStatus(): Promise<AiStatusResponse> {
   try {
     const res = await fetch('/api/ai/status');
-    if (!res.ok) return { configured: false, provider: 'gemini', model: 'gemini-helium' };
+    if (!res.ok) return { configured: false, provider: 'gemini', model: 'gemini-3.5-flash-lite' };
     return (await res.json()) as AiStatusResponse;
   } catch {
-    return { configured: false, provider: 'gemini', model: 'gemini-helium' };
+    return { configured: false, provider: 'gemini', model: 'gemini-3.5-flash-lite' };
   }
 }
 
@@ -261,17 +276,25 @@ export async function requestAiSearch({
   query,
   products,
   preferences,
+  signal,
 }: {
   query: string;
   products: Product[];
   preferences?: StylePreferences | null;
+  signal?: AbortSignal;
 }): Promise<AiSearchResponse> {
   const validIds = new Set(products.map((p) => p.id));
-  const data = await postJson<AiSearchResponse>('/api/ai/search', {
-    query: query.trim(),
-    catalog: buildCatalogSnapshot(products),
-    preferences: sanitizePrefsForRequest(preferences),
-  });
+  const data = await postJson<AiSearchResponse>(
+    '/api/ai/search',
+    {
+      query: query.trim(),
+      catalog: buildCatalogSnapshot(products, false),
+      preferences: sanitizePrefsForRequest(preferences),
+    },
+    30000,
+    true,
+    signal
+  );
 
   return {
     ...data,
@@ -292,7 +315,7 @@ export async function requestAiOutfitSuggestions({
   const selectedSet = new Set(selectedProductIds);
   const data = await postJson<AiOutfitSuggestResponse>('/api/ai/outfit-suggest', {
     selectedProductIds: selectedProductIds.filter((id) => validIds.has(id)),
-    catalog: buildCatalogSnapshot(products),
+    catalog: buildCatalogSnapshot(products, false),
     preferences: sanitizePrefsForRequest(preferences),
   });
 

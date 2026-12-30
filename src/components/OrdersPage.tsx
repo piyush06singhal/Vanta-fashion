@@ -63,21 +63,30 @@ export function OrdersPage({
 
       {/* Status Filter Strip */}
       {orders.length > 0 && (
-        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+        <div className="flex flex-wrap gap-2">
           {FILTER_OPTIONS.map((opt) => {
             const active = filter === opt.value;
+            const count =
+              opt.value === 'all'
+                ? orders.length
+                : orders.filter((o) => (o.orderStatus ?? 'placed') === opt.value).length;
             return (
               <button
                 key={opt.value}
                 type="button"
                 onClick={() => setFilter(opt.value)}
-                className={`shrink-0 border px-3.5 py-2 text-[10px] font-medium uppercase tracking-[0.16em] transition-colors ${
+                className={`inline-flex h-10 items-center gap-2 border px-4 text-[11px] font-medium uppercase tracking-[0.14em] whitespace-nowrap shrink-0 transition-colors ${
                   active
                     ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
-                    : 'border-[#111111]/20 text-[#595651] hover:border-[#111111] hover:text-[#111111]'
+                    : 'border-[#111111]/22 text-[#4B4742] hover:border-[#111111] hover:text-[#111111]'
                 }`}
               >
-                {opt.label}
+                <span>{opt.label}</span>
+                {count > 0 && (
+                  <span className="font-mono-tabular text-[10px] opacity-75">
+                    ({count})
+                  </span>
+                )}
               </button>
             );
           })}

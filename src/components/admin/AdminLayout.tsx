@@ -1,4 +1,5 @@
 import { ReactNode, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   BarChart3,
   Bell,
@@ -154,7 +155,7 @@ export function AdminLayout({
       <nav className="flex-1 overflow-y-auto px-3 py-4">
         {NAV_GROUPS.map((group) => (
           <div key={group.label} className="mb-5">
-            <p className="px-3 pb-1.5 font-mono-tabular text-[9px] uppercase tracking-[0.24em] text-[#898989]">
+            <p className="px-3 pb-1.5 font-mono-tabular text-[10px] uppercase tracking-[0.22em] text-[#A39D94]">
               {group.label}
             </p>
             <div className="space-y-0.5">
@@ -205,9 +206,9 @@ export function AdminLayout({
         ))}
       </nav>
 
-      <div className="border-t border-[#F2F0EB]/12 px-4 py-4">
+      <div className="border-t border-[#F2F0EB]/15 px-4 py-4">
         <p className="truncate text-[11px] font-medium text-[#F2F0EB]">{adminEmail}</p>
-        <p className="mt-0.5 font-mono-tabular text-[9px] uppercase tracking-[0.2em] text-[#B6B0A7]">
+        <p className="mt-0.5 font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#C4BEB4]">
           Role: {adminRole}
         </p>
         <div className="mt-3 flex flex-col gap-2">
@@ -240,16 +241,29 @@ export function AdminLayout({
       </aside>
 
       {/* Mobile Drawer */}
-      {mobileNavOpen && (
-        <div
-          className="fixed inset-0 z-50 flex bg-[#080808]/60 lg:hidden"
-          onClick={() => setMobileNavOpen(false)}
-        >
-          <div className="h-full w-64" onClick={(e) => e.stopPropagation()}>
-            {renderNav(() => setMobileNavOpen(false))}
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {mobileNavOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-50 flex bg-[#080808]/65 backdrop-blur-sm lg:hidden"
+            onClick={() => setMobileNavOpen(false)}
+          >
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              className="h-full w-64 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {renderNav(() => setMobileNavOpen(false))}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
@@ -264,7 +278,7 @@ export function AdminLayout({
               <Menu className="h-4 w-4" />
             </button>
             <div>
-              <p className="font-mono-tabular text-[9px] uppercase tracking-[0.22em] text-[#595651]">
+              <p className="font-mono-tabular text-[10px] uppercase tracking-[0.2em] text-[#4B4742]">
                 VANTA Operations
               </p>
               <h1 className="font-display text-2xl font-bold uppercase leading-none text-[#111111]">

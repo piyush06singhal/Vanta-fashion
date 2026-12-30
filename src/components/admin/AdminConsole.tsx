@@ -21,6 +21,7 @@ import {
   fetchInventoryLogs,
   fetchStoreSettings,
   seedBaselineStoreToFirestore,
+  seedMissingBaselineStoreToFirestore,
 } from '../../lib/adminStore';
 import {
   DEFAULT_LOYALTY_RULES,
@@ -279,6 +280,28 @@ export function AdminConsole({
     }
   };
 
+  const handleSyncMissingBaseline = async () => {
+    setSeeding(true);
+    try {
+      const res = await seedMissingBaselineStoreToFirestore();
+      if (res.productsAdded === 0 && res.collectionsUpdated === 0 && res.campaignsUpdated === 0) {
+        onToast('All Archive 04 garments are already synced in Firestore.');
+      } else {
+        await handleDataChanged(
+          `Synced ${res.productsAdded} new garments, ${res.collectionsUpdated} collections, and ${res.campaignsUpdated} campaigns.`
+        );
+      }
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to sync new archive pieces.');
+    } finally {
+      setSeeding(false);
+    }
+  };
+
+  const missingBaselineCount = isLiveCatalog
+    ? PRODUCTS.filter((p) => !products.some((lp) => lp.id === p.id)).length
+    : 0;
+
   if (!authReady || (user && !roleState.checked)) {
     return (
       <AdminAuthGate
@@ -364,8 +387,10 @@ export function AdminConsole({
           inventoryLogs={inventoryLogs}
           settings={settings}
           isLiveCatalog={isLiveCatalog}
+          missingBaselineCount={missingBaselineCount}
           seeding={seeding}
           onSeedBaseline={() => void handleSeedBaseline()}
+          onSyncMissingBaseline={() => void handleSyncMissingBaseline()}
           onNavigate={onChangeSection}
         />
       )}

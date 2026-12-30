@@ -79,7 +79,7 @@ export function StylePreferencesSection({
 
   const headingText = isLight ? 'text-[#111111]' : 'text-[#F2F0EB]';
   const bodyText = isLight ? 'text-[#3B3935]' : 'text-[#B6B0A7]';
-  const mutedText = isLight ? 'text-[#595651]' : 'text-[#898989]';
+  const mutedText = isLight ? 'text-[#4B4742]' : 'text-[#B8B2A8]';
   const borderLine = isLight ? 'border-[#111111]/15' : 'border-[#F2F0EB]/14';
   const activeBtn = isLight
     ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
@@ -147,7 +147,7 @@ export function StylePreferencesSection({
         <div className={`text-[11px] uppercase tracking-[0.2em] ${bodyText}`}>
           02 / Preferred Palette
         </div>
-        <div className="flex flex-wrap gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
           {PREFERRED_COLOR_OPTIONS.map((color) => {
             const active = draft.preferredColors.includes(color.value);
             return (
@@ -160,15 +160,15 @@ export function StylePreferencesSection({
                     preferredColors: toggleItem(prev.preferredColors, color.value),
                   }))
                 }
-                className={`flex items-center gap-2.5 border px-4 py-2.5 text-xs uppercase tracking-[0.14em] transition-colors ${
+                className={`flex items-center gap-2.5 border px-3.5 py-3 text-xs uppercase tracking-[0.14em] whitespace-nowrap transition-colors ${
                   active ? activeChip : idleChip
                 }`}
               >
                 <span
-                  className={`h-3 w-3 shrink-0 border ${isLight ? 'border-[#111111]/30' : 'border-[#F2F0EB]/35'}`}
+                  className={`h-3.5 w-3.5 shrink-0 border ${isLight ? 'border-[#111111]/30' : 'border-[#F2F0EB]/35'}`}
                   style={{ backgroundColor: color.hex }}
                 />
-                <span>{color.label}</span>
+                <span className="truncate">{color.label}</span>
               </button>
             );
           })}
@@ -243,7 +243,7 @@ export function StylePreferencesSection({
         <div className={`text-[11px] uppercase tracking-[0.2em] ${bodyText}`}>
           05 / Per-Garment Budget Preference
         </div>
-        <div className="flex flex-wrap gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {BUDGET_PRESETS.map((preset) => {
             const active = draft.budgetMaxInr === preset.value;
             return (
@@ -253,7 +253,7 @@ export function StylePreferencesSection({
                 onClick={() =>
                   setDraft((prev) => ({ ...prev, budgetMaxInr: preset.value }))
                 }
-                className={`border px-4 py-2.5 text-xs uppercase tracking-[0.14em] transition-colors ${
+                className={`border px-4 py-3 text-center text-xs uppercase tracking-[0.14em] whitespace-nowrap transition-colors ${
                   active ? activeBtn : idleChip
                 }`}
               >
@@ -270,7 +270,7 @@ export function StylePreferencesSection({
           className={`border px-4 py-3 text-xs ${
             isLight
               ? 'border-[#7A2E2A]/40 bg-[#F8EAE8] text-[#6A2E2A]'
-              : 'border-[#E14A4A]/50 bg-[#E14A4A]/10 text-[#F2F0EB]'
+              : 'border-[#F28B82]/50 bg-[#F28B82]/10 text-[#F2F0EB]'
           }`}
         >
           {errorMsg}
@@ -294,7 +294,7 @@ export function StylePreferencesSection({
           onClick={() => void handleReset()}
           disabled={saving}
           className={`inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] transition-colors disabled:opacity-50 ${
-            isLight ? 'text-[#595651] hover:text-[#111111]' : 'text-[#898989] hover:text-[#F2F0EB]'
+            isLight ? 'text-[#4B4742] hover:text-[#111111]' : 'text-[#B8B2A8] hover:text-[#F2F0EB]'
           }`}
         >
           <RotateCcw className="h-3.5 w-3.5" />

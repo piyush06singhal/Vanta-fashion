@@ -76,7 +76,7 @@ export function ProductAiAssistant({
     <section className="border-t border-[#F2F0EB]/14 py-12 md:py-16">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
-          <div className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.22em] text-[#898989]">
+          <div className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.22em] text-[#B8B2A8]">
             <Sparkles className="h-3.5 w-3.5" />
             <span>Garment Styling Assistant</span>
           </div>
@@ -137,7 +137,7 @@ export function ProductAiAssistant({
             onChange={(e) => setQuestion(e.target.value)}
             maxLength={300}
             placeholder={`Ask about fit, layering, or pairings for ${product.name}...`}
-            className="flex-1 border border-[#F2F0EB]/20 bg-transparent px-4 py-3 text-sm text-[#F2F0EB] placeholder-[#898989] outline-none transition-colors focus:border-[#F2F0EB]/60"
+            className="flex-1 border border-[#F2F0EB]/25 bg-[#131312] px-4 py-3 text-sm text-[#F2F0EB] placeholder-[#A39D94] outline-none transition-colors focus:border-[#F2F0EB]/70"
           />
           <button
             type="submit"
@@ -169,10 +169,10 @@ export function ProductAiAssistant({
 
       {/* Structured AI Output */}
       {response && (
-        <div className="mt-8 grid grid-cols-1 gap-8 border border-[#F2F0EB]/14 bg-[#0D0D0D] p-6 lg:grid-cols-12">
+        <div className="mt-8 grid grid-cols-1 gap-8 border border-[#F2F0EB]/18 bg-[#131312] p-6 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-7">
             <div>
-              <div className="text-[10px] uppercase tracking-[0.2em] text-[#898989]">
+              <div className="text-[10px] uppercase tracking-[0.2em] text-[#B8B2A8]">
                 Editorial Direction
               </div>
               <p className="mt-2 text-sm leading-relaxed text-[#F2F0EB]">
@@ -182,16 +182,16 @@ export function ProductAiAssistant({
 
             {response.stylingTips.length > 0 && (
               <div>
-                <div className="text-[10px] uppercase tracking-[0.2em] text-[#898989]">
+                <div className="text-[10px] uppercase tracking-[0.2em] text-[#B8B2A8]">
                   Styling Notes
                 </div>
-                <ul className="mt-2.5 space-y-2 border-t border-[#F2F0EB]/10 pt-3">
+                <ul className="mt-2.5 space-y-2 border-t border-[#F2F0EB]/12 pt-3">
                   {response.stylingTips.map((tip, i) => (
                     <li
                       key={`${i}-${tip.slice(0, 12)}`}
-                      className="flex items-start gap-3 text-xs leading-relaxed text-[#B6B0A7]"
+                      className="flex items-start gap-3 text-xs leading-relaxed text-[#C4BEB4]"
                     >
-                      <span className="font-mono-tabular text-[10px] text-[#898989]">
+                      <span className="font-mono-tabular text-[10px] text-[#B8B2A8]">
                         0{i + 1}
                       </span>
                       <span>{tip}</span>
@@ -201,15 +201,15 @@ export function ProductAiAssistant({
               </div>
             )}
 
-            <div className="border-t border-[#F2F0EB]/10 pt-4">
-              <div className="text-[10px] uppercase tracking-[0.2em] text-[#898989]">
+            <div className="border-t border-[#F2F0EB]/12 pt-4">
+              <div className="text-[10px] uppercase tracking-[0.2em] text-[#B8B2A8]">
                 Fit & Sizing Guidance
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-[#B6B0A7]">
+              <p className="mt-2 text-xs leading-relaxed text-[#C4BEB4]">
                 {response.fitGuidance}
               </p>
               {response.limitationNote && (
-                <p className="mt-2 text-[11px] leading-relaxed text-[#898989]">
+                <p className="mt-2 text-[11px] leading-relaxed text-[#B8B2A8]">
                   Note: {response.limitationNote}
                 </p>
               )}
@@ -217,11 +217,11 @@ export function ProductAiAssistant({
           </div>
 
           <div className="space-y-4 lg:col-span-5">
-            <div className="text-[10px] uppercase tracking-[0.2em] text-[#898989]">
+            <div className="text-[10px] uppercase tracking-[0.2em] text-[#B8B2A8]">
               Recommended Archive Pairings
             </div>
             {pairedProducts.length === 0 ? (
-              <p className="text-xs text-[#898989]">
+              <p className="text-xs text-[#B8B2A8]">
                 No specific cross-category pairings were returned for this prompt.
               </p>
             ) : (
@@ -231,7 +231,7 @@ export function ProductAiAssistant({
                     key={pair.id}
                     type="button"
                     onClick={() => onSelectProduct(pair)}
-                    className="group flex w-full items-center gap-4 border border-[#F2F0EB]/12 p-2.5 text-left transition-colors hover:border-[#F2F0EB]/45"
+                    className="group flex w-full items-center gap-4 border border-[#F2F0EB]/16 bg-[#0D0D0D] p-2.5 text-left transition-colors hover:border-[#F2F0EB]/55"
                   >
                     <div className="h-20 w-16 shrink-0 overflow-hidden bg-[#1A1A1A]">
                       <EditorialImage
@@ -245,14 +245,14 @@ export function ProductAiAssistant({
                       <div className="truncate text-sm font-medium text-[#F2F0EB]">
                         {pair.name}
                       </div>
-                      <div className="mt-0.5 text-[10px] uppercase tracking-[0.14em] text-[#898989]">
+                      <div className="mt-0.5 text-[10px] uppercase tracking-[0.14em] text-[#B8B2A8]">
                         {pair.category} · {pair.gsm}
                       </div>
-                      <div className="font-mono-tabular mt-1 text-xs text-[#B6B0A7]">
+                      <div className="font-mono-tabular mt-1 text-xs text-[#C4BEB4]">
                         {formatInr(pair.priceInr)}
                       </div>
                     </div>
-                    <ArrowUpRight className="mr-1 h-4 w-4 shrink-0 text-[#898989] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#F2F0EB]" />
+                    <ArrowUpRight className="mr-1 h-4 w-4 shrink-0 text-[#B8B2A8] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#F2F0EB]" />
                   </button>
                 ))}
               </div>

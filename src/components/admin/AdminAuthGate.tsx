@@ -137,16 +137,16 @@ export function AdminAuthGate({
             </button>
 
             <div className="my-5 flex items-center gap-3">
-              <span className="h-px flex-1 bg-[#F2F0EB]/12" />
-              <span className="font-mono-tabular text-[10px] uppercase tracking-[0.2em] text-[#898989]">
+              <span className="h-px flex-1 bg-[#F2F0EB]/16" />
+              <span className="font-mono-tabular text-[10px] uppercase tracking-[0.2em] text-[#B8B2A8]">
                 or email
               </span>
-              <span className="h-px flex-1 bg-[#F2F0EB]/12" />
+              <span className="h-px flex-1 bg-[#F2F0EB]/16" />
             </div>
 
             <form onSubmit={(e) => void handleEmailSubmit(e)} className="space-y-4">
               <div>
-                <label className="block text-[10px] uppercase tracking-[0.2em] text-[#B6B0A7]">
+                <label className="block text-[10px] uppercase tracking-[0.2em] text-[#C4BEB4]">
                   Admin Email
                 </label>
                 <input
@@ -154,12 +154,12 @@ export function AdminAuthGate({
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="mt-1.5 h-10 w-full border border-[#F2F0EB]/20 bg-transparent px-3 text-sm text-[#F2F0EB] placeholder-[#898989] outline-none focus:border-[#F2F0EB]"
+                  className="mt-1.5 h-11 w-full border border-[#F2F0EB]/25 bg-[#131312] px-3.5 text-sm text-[#F2F0EB] placeholder-[#A39D94] outline-none focus:border-[#F2F0EB]"
                   placeholder="admin@vanta-archive.in"
                 />
               </div>
               <div>
-                <label className="block text-[10px] uppercase tracking-[0.2em] text-[#B6B0A7]">
+                <label className="block text-[10px] uppercase tracking-[0.2em] text-[#C4BEB4]">
                   Password
                 </label>
                 <input
@@ -167,7 +167,7 @@ export function AdminAuthGate({
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="mt-1.5 h-10 w-full border border-[#F2F0EB]/20 bg-transparent px-3 text-sm text-[#F2F0EB] placeholder-[#898989] outline-none focus:border-[#F2F0EB]"
+                  className="mt-1.5 h-11 w-full border border-[#F2F0EB]/25 bg-[#131312] px-3.5 text-sm text-[#F2F0EB] placeholder-[#A39D94] outline-none focus:border-[#F2F0EB]"
                   placeholder="••••••••"
                 />
               </div>

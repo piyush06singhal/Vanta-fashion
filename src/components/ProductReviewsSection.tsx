@@ -368,15 +368,15 @@ export function ProductReviewsSection({ product }: ProductReviewsSectionProps) {
                           />
                         ))}
                       </span>
-                      <span className="border border-[#111111]/20 px-2 py-0.5 font-mono-tabular text-[9px] uppercase">
+                      <span className="border border-[#111111]/25 px-2.5 py-0.5 font-mono-tabular text-[10px] font-medium uppercase text-[#111111]">
                         {rev.status}
                       </span>
-                      <span className="font-mono-tabular text-[10px] text-[#595651]">
+                      <span className="font-mono-tabular text-[10px] text-[#4B4742]">
                         Order {rev.orderRef}
                       </span>
                     </div>
                     <h4 className="mt-2 text-sm font-semibold text-[#111111]">{rev.title}</h4>
-                    <p className="mt-1 text-xs leading-relaxed text-[#3B3935]">{rev.body}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#2F2D29]">{rev.body}</p>
                   </div>
                   <div className="flex gap-2">
                     <button
@@ -388,18 +388,18 @@ export function ProductReviewsSection({ product }: ProductReviewsSectionProps) {
                         setBody(rev.body);
                         setShowForm(true);
                       }}
-                      className="inline-flex h-8 items-center gap-1 border border-[#111111]/25 px-3 text-[10px] uppercase tracking-[0.14em] hover:bg-[#111111] hover:text-[#F2F0EB]"
+                      className="inline-flex h-9 items-center gap-1.5 border border-[#111111]/28 px-3.5 text-[10px] font-medium uppercase tracking-[0.14em] text-[#111111] hover:bg-[#111111] hover:text-[#F2F0EB]"
                     >
-                      <Edit3 className="h-3 w-3" />
+                      <Edit3 className="h-3.5 w-3.5" />
                       <span>Edit</span>
                     </button>
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => void handleDelete(rev.id)}
-                      className="inline-flex h-8 items-center gap-1 border border-[#7A2E2A]/35 px-3 text-[10px] uppercase tracking-[0.14em] text-[#7A2E2A] hover:bg-[#7A2E2A] hover:text-[#F2F0EB]"
+                      className="inline-flex h-9 items-center gap-1.5 border border-[#7A2E2A]/40 px-3.5 text-[10px] font-medium uppercase tracking-[0.14em] text-[#7A2E2A] hover:bg-[#7A2E2A] hover:text-[#F2F0EB]"
                     >
-                      <Trash2 className="h-3 w-3" />
+                      <Trash2 className="h-3.5 w-3.5" />
                       <span>Delete</span>
                     </button>
                   </div>

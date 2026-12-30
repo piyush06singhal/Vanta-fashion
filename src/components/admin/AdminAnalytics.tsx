@@ -196,14 +196,14 @@ export function AdminAnalytics({
                 const heightPct = Math.max(8, Math.round((amount / maxDayRev) * 100));
                 return (
                   <div key={label} className="flex flex-1 flex-col items-center justify-end gap-2 h-full">
-                    <span className="font-mono-tabular text-[9px] text-[#595651]">
+                    <span className="font-mono-tabular text-[10px] text-[#4B4742]">
                       {formatInr(amount)}
                     </span>
                     <div
                       className="w-full max-w-[44px] bg-[#111111]"
                       style={{ height: `${heightPct}%` }}
                     />
-                    <span className="w-full truncate text-center font-mono-tabular text-[9px] uppercase text-[#595651]">
+                    <span className="w-full truncate text-center font-mono-tabular text-[10px] uppercase text-[#4B4742]">
                       {label}
                     </span>
                   </div>

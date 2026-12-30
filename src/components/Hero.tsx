@@ -83,8 +83,15 @@ export function Hero({ onExplore, onOpenLookbook }: HeroProps) {
           </motion.div>
         </div>
 
-        {/* Crisp Horizontal Editorial Base Row */}
-        <div className="mt-5 flex flex-col gap-6 border-t border-[#F2F0EB]/20 pt-5 md:mt-6 md:flex-row md:items-end md:justify-between md:pt-6">
+        {/* Crisp Horizontal Editorial Base Row with animated rule draw */}
+        <div className="relative mt-5 flex flex-col gap-6 pt-5 md:mt-6 md:flex-row md:items-end md:justify-between md:pt-6">
+          <motion.span
+            aria-hidden="true"
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ delay: 0.14, duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
+            className="absolute inset-x-0 top-0 h-px origin-left bg-[#F2F0EB]/24"
+          />
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
@@ -108,7 +115,7 @@ export function Hero({ onExplore, onOpenLookbook }: HeroProps) {
             <button
               type="button"
               onClick={onExplore}
-              className="group relative inline-flex h-12 items-center gap-3 overflow-hidden border border-[#F2F0EB] bg-[#F2F0EB] px-7 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#080808] whitespace-nowrap shrink-0 transition-colors duration-300 hover:bg-[#080808] hover:text-[#F2F0EB]"
+              className="group relative inline-flex h-12 items-center gap-3 overflow-hidden border border-[#F2F0EB] bg-[#F2F0EB] px-7 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#080808] whitespace-nowrap shrink-0 transition-all duration-300 hover:bg-[#080808] hover:text-[#F2F0EB] active:scale-[0.99]"
             >
               <span>Explore Collection</span>
               <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -117,10 +124,9 @@ export function Hero({ onExplore, onOpenLookbook }: HeroProps) {
             <button
               type="button"
               onClick={onOpenLookbook}
-              className="group relative py-2 text-[11px] font-medium uppercase tracking-[0.2em] text-[#F2F0EB] whitespace-nowrap shrink-0 transition-colors hover:text-[#B6B0A7]"
+              className="vanta-link-underline py-2 text-[11px] font-medium uppercase tracking-[0.2em] text-[#F2F0EB] whitespace-nowrap shrink-0 transition-colors hover:text-[#D0CAC0]"
             >
-              <span>View Lookbook</span>
-              <span className="absolute bottom-1 left-0 h-px w-full origin-left bg-[#F2F0EB]/60 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-x-75 group-hover:bg-[#B6B0A7]" />
+              View Lookbook
             </button>
           </motion.div>
         </div>

@@ -16,8 +16,10 @@ interface AdminDashboardProps {
   inventoryLogs: InventoryLogEntry[];
   settings: StoreSettings;
   isLiveCatalog: boolean;
+  missingBaselineCount?: number;
   seeding: boolean;
   onSeedBaseline: () => void;
+  onSyncMissingBaseline?: () => void;
   onNavigate: (section: AdminSection) => void;
 }
 
@@ -27,8 +29,10 @@ export function AdminDashboard({
   inventoryLogs,
   settings,
   isLiveCatalog,
+  missingBaselineCount = 0,
   seeding,
   onSeedBaseline,
+  onSyncMissingBaseline,
   onNavigate,
 }: AdminDashboardProps) {
   const activeOrders = useMemo(
@@ -149,6 +153,28 @@ export function AdminDashboard({
             className="h-11 shrink-0 bg-[#F2F0EB] px-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#080808] transition-colors hover:bg-[#DDD8CE] disabled:opacity-50"
           >
             {seeding ? 'Seeding…' : 'Seed Baseline Catalog'}
+          </button>
+        </div>
+      )}
+
+      {isLiveCatalog && missingBaselineCount > 0 && onSyncMissingBaseline && (
+        <div className="flex flex-col justify-between gap-4 border border-[#111111]/25 bg-[#161615] p-6 text-[#F2F0EB] md:flex-row md:items-center">
+          <div className="max-w-2xl">
+            <p className="flex items-center gap-2 font-mono-tabular text-[10px] uppercase tracking-[0.22em] text-[#B6B0A7]">
+              <Database className="h-3.5 w-3.5" />
+              <span>New Archive Releases Detected ({missingBaselineCount})</span>
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-[#E4DFD6]">
+              {missingBaselineCount} new Archive 04 {missingBaselineCount === 1 ? 'garment is' : 'garments are'} available in the updated storefront catalogue. Sync missing entries safely to Firestore without overwriting your existing stock or prices.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={seeding}
+            onClick={onSyncMissingBaseline}
+            className="h-11 shrink-0 bg-[#F2F0EB] px-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#080808] transition-colors hover:bg-[#DDD8CE] disabled:opacity-50"
+          >
+            {seeding ? 'Syncing…' : `Sync ${missingBaselineCount} New Pieces`}
           </button>
         </div>
       )}

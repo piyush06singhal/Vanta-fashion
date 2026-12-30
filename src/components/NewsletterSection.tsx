@@ -4,11 +4,16 @@ import { ArrowRight, Check } from 'lucide-react';
 interface NewsletterSectionProps {
   subscribedEmail: string | null;
   onSubscribe: (email: string) => void;
+  onResetSubscription?: () => void;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-export function NewsletterSection({ subscribedEmail, onSubscribe }: NewsletterSectionProps) {
+export function NewsletterSection({
+  subscribedEmail,
+  onSubscribe,
+  onResetSubscription,
+}: NewsletterSectionProps) {
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
 
@@ -32,12 +37,13 @@ export function NewsletterSection({ subscribedEmail, onSubscribe }: NewsletterSe
     <section
       id="newsletter"
       aria-labelledby="newsletter-heading"
-      className="border-t border-[#F2F0EB]/12 bg-[#111111] py-20 text-[#F2F0EB] md:py-28 lg:py-32"
+      className="relative overflow-hidden border-t border-[#F2F0EB]/12 bg-[#141414] py-20 text-[#F2F0EB] md:py-28 lg:py-32"
     >
-      <div className="mx-auto w-full max-w-[1600px] px-5 md:px-10 lg:px-12">
+      <div className="editorial-grain pointer-events-none absolute inset-0 opacity-35" />
+      <div className="relative mx-auto w-full max-w-[1600px] px-5 md:px-10 lg:px-12">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-7">
-            <span className="text-[11px] uppercase tracking-[0.22em] text-[#B6B0A7]">
+            <span className="font-mono-tabular text-[11px] uppercase tracking-[0.22em] text-[#B6B0A7]">
               Private Access · Releases
             </span>
             <h2
@@ -55,19 +61,33 @@ export function NewsletterSection({ subscribedEmail, onSubscribe }: NewsletterSe
             {subscribedEmail ? (
               <div
                 role="status"
-                className="flex items-start gap-4 border-t border-b border-[#F2F0EB]/22 py-6"
+                className="flex items-start justify-between gap-4 border-t border-b border-[#F2F0EB]/22 py-6"
               >
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center bg-[#F2F0EB] text-[#080808]">
-                  <Check className="h-3.5 w-3.5 stroke-[2.2]" />
-                </span>
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#F2F0EB]">
-                    You are on the list.
-                  </p>
-                  <p className="mt-1.5 text-sm text-[#B6B0A7]">
-                    Early access dispatches for Archive 04 and upcoming drops will be sent to{' '}
-                    <span className="text-[#F2F0EB]">{subscribedEmail}</span>.
-                  </p>
+                <div className="flex items-start gap-4">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center bg-[#F2F0EB] text-[#080808]">
+                    <Check className="h-3.5 w-3.5 stroke-[2.2]" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#F2F0EB]">
+                      You are on the list.
+                    </p>
+                    <p className="mt-1.5 text-sm text-[#B6B0A7]">
+                      Early access dispatches for Archive 04 and upcoming drops will be sent to{' '}
+                      <span className="text-[#F2F0EB]">{subscribedEmail}</span>.
+                    </p>
+                    {onResetSubscription && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEmail(subscribedEmail);
+                          onResetSubscription();
+                        }}
+                        className="mt-3 text-[11px] font-medium uppercase tracking-[0.16em] text-[#B6B0A7] underline underline-offset-4 transition-colors hover:text-[#F2F0EB]"
+                      >
+                        Update Email Address
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             ) : (
@@ -92,7 +112,7 @@ export function NewsletterSection({ subscribedEmail, onSubscribe }: NewsletterSe
                       autoComplete="email"
                       aria-invalid={Boolean(error)}
                       aria-describedby={error ? 'newsletter-error' : undefined}
-                      className="w-full bg-transparent text-base text-[#F2F0EB] placeholder-[#898989] outline-none"
+                      className="w-full bg-transparent text-base text-[#F2F0EB] placeholder-[#A39D94] outline-none"
                     />
                   </div>
                   <button
@@ -110,7 +130,7 @@ export function NewsletterSection({ subscribedEmail, onSubscribe }: NewsletterSe
                   </p>
                 )}
 
-                <p className="text-[11px] text-[#898989]">
+                <p className="text-[11px] text-[#B8B2A8]">
                   By subscribing, you receive seasonal release alerts only. Unsubscribe anytime.
                 </p>
               </form>

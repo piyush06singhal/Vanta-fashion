@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useScroll } from 'framer-motion';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Heart, ShoppingBag, X } from 'lucide-react';
 import { CampaignPlate, CampaignRecord } from '../data/campaigns';
 import { Product } from '../types';
@@ -30,6 +30,8 @@ export function CampaignDetailPage({
   onQuickViewProduct,
 }: CampaignDetailPageProps) {
   const [activePlateDrawer, setActivePlateDrawer] = useState<CampaignPlate | null>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: pageRef });
 
   useEffect(() => {
     setActivePlateDrawer(null);
@@ -96,7 +98,18 @@ export function CampaignDetailPage({
     layout === 'full' ? 'aspect-[16/10] lg:aspect-[16/9]' : 'aspect-[3/4]';
 
   return (
-    <div className="min-h-screen bg-[#F2F0EB] text-[#111111]">
+    <div ref={pageRef} className="min-h-screen bg-[#F2F0EB] text-[#111111]">
+      {/* Subtle fixed editorial reading progress rule beneath header */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-16 z-30 h-[2px] bg-[#111111]/10 md:top-[72px]"
+      >
+        <motion.div
+          style={{ scaleX: scrollYProgress }}
+          className="h-full w-full origin-left bg-[#111111]"
+        />
+      </div>
+
       {/* Dark Magazine Hero Header */}
       <section className="relative bg-[#080808] pb-14 pt-24 text-[#F2F0EB] md:pb-20 md:pt-28">
         <div className="mx-auto w-full max-w-[1600px] px-5 md:px-10 lg:px-12">
@@ -132,7 +145,7 @@ export function CampaignDetailPage({
             </div>
             <div className="lg:col-span-4 lg:text-right">
               <p className="text-sm leading-relaxed text-[#B6B0A7]">{campaign.summary}</p>
-              <p className="mt-4 text-[10px] uppercase tracking-[0.2em] text-[#898989]">
+              <p className="mt-4 text-[10px] uppercase tracking-[0.2em] text-[#B8B2A8]">
                 {campaign.location} · {campaign.plates.length} Plates
               </p>
             </div>
@@ -154,7 +167,7 @@ export function CampaignDetailPage({
                 transition={{ duration: 0.7, delay: idx === 0 ? 0 : 0.05, ease: [0.16, 1, 0.3, 1] }}
                 className={`group flex flex-col ${getPlateSpan(plate.layout)}`}
               >
-                <div className={`relative overflow-hidden bg-[#DDD9D0] ${getPlateAspect(plate.layout)}`}>
+                <div className={`relative overflow-hidden border border-[#111111]/10 bg-[#DDD9D0] ${getPlateAspect(plate.layout)}`}>
                   <EditorialImage
                     src={plate.image}
                     alt={`${campaign.title} — ${plate.title}`}
@@ -277,7 +290,7 @@ export function CampaignDetailPage({
                         >
                           {product.name}
                         </button>
-                        <p className="mt-0.5 text-[11px] uppercase tracking-[0.14em] text-[#898989]">
+                        <p className="mt-0.5 text-[11px] uppercase tracking-[0.14em] text-[#B8B2A8]">
                           {product.gsm} · {product.sku}
                         </p>
                       </div>
@@ -364,7 +377,7 @@ export function CampaignDetailPage({
               exit={{ x: '100%' }}
               transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="flex h-full w-full max-w-[440px] flex-col bg-[#111111] text-[#F2F0EB]"
+              className="flex h-full w-full max-w-[440px] flex-col border-l border-[#F2F0EB]/18 bg-[#131312] text-[#F2F0EB]"
             >
               <div className="flex items-start justify-between gap-4 border-b border-[#F2F0EB]/14 px-6 py-5">
                 <div>
@@ -433,7 +446,7 @@ export function CampaignDetailPage({
                               />
                             </button>
                           </div>
-                          <p className="mt-1 text-[11px] uppercase tracking-[0.14em] text-[#898989]">
+                          <p className="mt-1 text-[11px] uppercase tracking-[0.14em] text-[#B8B2A8]">
                             {product.gsm} · {product.sku}
                           </p>
                           <p className="font-mono-tabular mt-2 text-sm text-[#F2F0EB]">

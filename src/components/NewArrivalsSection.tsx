@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowUpRight, Heart } from 'lucide-react';
 import { GarmentSize, Product } from '../types';
@@ -9,8 +10,8 @@ interface NewArrivalsSectionProps {
   products: Product[];
   wishlistIds: string[];
   onToggleWishlist: (productId: string) => void;
-  onOpenProduct: (product: Product) => void;
-  onQuickAdd: (product: Product, size: GarmentSize) => void;
+  onOpenProduct: (product: Product, colorId?: string) => void;
+  onQuickAdd: (product: Product, size: GarmentSize, colorId?: string) => void;
   onViewAll: () => void;
 }
 
@@ -22,8 +23,15 @@ export function NewArrivalsSection({
   onQuickAdd,
   onViewAll,
 }: NewArrivalsSectionProps) {
-  // Prioritize distinct silhouettes across Outerwear, Hoodie, Tee, and Cropped Jacket
-  const newArrivals = products.filter((p) => p.isNewArrival).slice(0, 4);
+  const [selectedColors, setSelectedColors] = useState<Record<string, string>>({});
+  // Prioritize newly released Archive expansion silhouettes while preserving seasonal new arrivals
+  const allNew = products.filter((p) => p.isNewArrival);
+  const newArrivals = [...allNew].sort((a, b) => Number(b.index) - Number(a.index)).slice(0, 8);
+
+  const getActiveColor = (product: Product) => {
+    const chosenId = selectedColors[product.id];
+    return product.colors.find((c) => c.id === chosenId) ?? product.colors[0];
+  };
 
   return (
     <section
@@ -35,7 +43,7 @@ export function NewArrivalsSection({
         {/* Clean Minimal Index Header */}
         <div className="flex flex-col gap-5 border-t border-[#111111] pt-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <span className="text-[11px] uppercase tracking-[0.22em] text-[#595651]">
+            <span className="text-[11px] uppercase tracking-[0.22em] text-[#4B4742]">
               Seasonal Release · Drop 04
             </span>
             <h2
@@ -49,7 +57,7 @@ export function NewArrivalsSection({
           <button
             type="button"
             onClick={onViewAll}
-            className="group inline-flex w-fit items-center gap-2 border-b border-[#111111] pb-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#111111] whitespace-nowrap shrink-0 transition-opacity hover:opacity-65"
+            className="vanta-link-underline group inline-flex w-fit items-center gap-2 pb-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#111111] whitespace-nowrap shrink-0 transition-opacity hover:opacity-75"
           >
             <span>View All</span>
             <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -60,6 +68,7 @@ export function NewArrivalsSection({
         <div className="mt-10 grid grid-cols-1 divide-y divide-[#111111]/15 border-b border-t border-[#111111]/15 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
           {newArrivals.map((product, idx) => {
             const isSaved = wishlistIds.includes(product.id);
+            const activeColor = getActiveColor(product);
             const quickSizes = product.sizes.slice(0, 4);
             const secondaryLabel = product.views[1]?.label ?? 'Detail';
 
@@ -74,16 +83,16 @@ export function NewArrivalsSection({
                   delay: idx * 0.05,
                   ease: [0.16, 1, 0.3, 1],
                 }}
-                className={`group flex flex-col py-8 transition-colors duration-300 hover:bg-[#ECE8E0]/60 sm:px-5 lg:py-9 ${
+                className={`group flex flex-col py-8 transition-colors duration-300 hover:bg-[#EAE6DE]/65 sm:px-5 lg:py-9 ${
                   idx % 2 === 1 ? 'sm:border-l sm:border-[#111111]/15' : 'sm:pl-0'
                 } ${
-                  idx > 0 ? 'lg:border-l lg:border-[#111111]/15 lg:pl-6' : 'lg:pl-0'
-                } ${idx === newArrivals.length - 1 ? 'lg:pr-0' : 'lg:pr-6'} ${
-                  idx >= 2 ? 'sm:border-t sm:border-[#111111]/15 lg:border-t-0' : ''
-                }`}
+                  idx % 4 !== 0 ? 'lg:border-l lg:border-[#111111]/15 lg:pl-6' : 'lg:border-l-0 lg:pl-0'
+                } ${idx % 4 === 3 ? 'lg:pr-0' : 'lg:pr-6'} ${
+                  idx >= 2 ? 'sm:border-t sm:border-[#111111]/15' : ''
+                } ${idx < 4 ? 'lg:border-t-0' : 'lg:border-t lg:border-[#111111]/15'}`}
               >
                 {/* Top SKU index row */}
-                <div className="mb-4 flex items-center justify-between text-[11px] uppercase tracking-[0.16em] text-[#595651]">
+                <div className="mb-4 flex items-center justify-between text-[11px] uppercase tracking-[0.16em] text-[#4B4742]">
                   <span className="font-mono-tabular">{product.sku}</span>
                   <button
                     type="button"
@@ -99,10 +108,10 @@ export function NewArrivalsSection({
                 </div>
 
                 {/* Portrait Plate matching 3:4 aspect ratio + secondary hover reveal */}
-                <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#DDD9D0]">
+                <div className="relative aspect-[3/4] w-full overflow-hidden border border-[#111111]/10 bg-[#DDD9D0]">
                   <button
                     type="button"
-                    onClick={() => onOpenProduct(product)}
+                    onClick={() => onOpenProduct(product, activeColor.id)}
                     className="block h-full w-full text-left"
                     aria-label={`View details for ${product.name}`}
                   >
@@ -110,6 +119,7 @@ export function NewArrivalsSection({
                       src={product.primaryImage}
                       alt={product.name}
                       objectPosition={product.primaryObjectPosition}
+                      filterClass={activeColor.filterClass}
                       className="h-full w-full"
                       imgClassName="group-hover:scale-[1.03]"
                     />
@@ -120,6 +130,7 @@ export function NewArrivalsSection({
                         objectPosition={product.hoverObjectPosition}
                         scale={product.hoverScale ?? 1.04}
                         monochrome={product.hoverMonochrome}
+                        filterClass={activeColor.filterClass}
                         className="h-full w-full"
                       />
                     </div>
@@ -133,7 +144,7 @@ export function NewArrivalsSection({
                     </div>
                     <div className="grid grid-cols-4 gap-1">
                       {quickSizes.map((size) => {
-                        const stockCount = getVariantStockCount(product, product.colors[0].id, size);
+                        const stockCount = getVariantStockCount(product, activeColor.id, size);
                         const outOfStock = stockCount !== null && stockCount <= 0;
                         return (
                           <button
@@ -142,17 +153,17 @@ export function NewArrivalsSection({
                             disabled={outOfStock}
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (!outOfStock) onQuickAdd(product, size);
+                              if (!outOfStock) onQuickAdd(product, size, activeColor.id);
                             }}
                             aria-label={
                               outOfStock
                                 ? `${product.name} size ${size} out of stock`
                                 : `Quick add ${product.name} size ${size}`
                             }
-                            className={`h-8 border text-[11px] font-medium uppercase tracking-[0.1em] transition-colors ${
+                            className={`h-9 border text-[11px] font-medium uppercase tracking-[0.1em] transition-colors ${
                               outOfStock
-                                ? 'cursor-not-allowed border-[#F2F0EB]/10 text-[#898989] line-through'
-                                : 'border-[#F2F0EB]/22 hover:border-[#F2F0EB] hover:bg-[#F2F0EB] hover:text-[#111111]'
+                                ? 'cursor-not-allowed border-[#F2F0EB]/15 bg-[#F2F0EB]/5 text-[#A39D94] line-through'
+                                : 'border-[#F2F0EB]/28 hover:border-[#F2F0EB] hover:bg-[#F2F0EB] hover:text-[#111111]'
                             }`}
                           >
                             {size}
@@ -166,29 +177,48 @@ export function NewArrivalsSection({
                 {/* Product Metadata Hierarchy */}
                 <div className="mt-5 flex flex-1 flex-col justify-between gap-4">
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.18em] text-[#595651]">
+                    <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.18em] text-[#4B4742]">
                       <span>{product.category}</span>
                       <span>{product.gsm}</span>
                     </div>
                     <button
                       type="button"
-                      onClick={() => onOpenProduct(product)}
+                      onClick={() => onOpenProduct(product, activeColor.id)}
                       className="text-left text-[15px] font-semibold leading-snug tracking-[-0.01em] text-[#111111] transition-opacity hover:opacity-65 md:text-base"
                     >
                       {product.name}
                     </button>
-                    {/* Quiet colour swatch dots indicator */}
-                    <div className="flex items-center gap-1.5 pt-1">
-                      {product.colors.map((color) => (
-                        <span
-                          key={color.id}
-                          title={color.name}
-                          className="h-2.5 w-2.5 border border-[#111111]/20"
-                          style={{ backgroundColor: color.hex }}
-                        />
-                      ))}
-                      <span className="ml-1 text-[11px] text-[#595651]">
-                        {product.colors.length} {product.colors.length === 1 ? 'tone' : 'tones'}
+                    {/* Interactive colourway swatches */}
+                    <div className="flex flex-wrap items-center gap-1 pt-1">
+                      {product.colors.map((color) => {
+                        const isSelected = activeColor.id === color.id;
+                        return (
+                          <button
+                            key={color.id}
+                            type="button"
+                            onClick={() =>
+                              setSelectedColors((prev) => ({
+                                ...prev,
+                                [product.id]: color.id,
+                              }))
+                            }
+                            aria-label={`Preview ${color.name} tone for ${product.name}`}
+                            aria-pressed={isSelected}
+                            className={`flex h-8 w-8 items-center justify-center border transition-all duration-200 ${
+                              isSelected
+                                ? 'border-[#111111] ring-1 ring-[#111111]/25'
+                                : 'border-transparent hover:border-[#111111]/45'
+                            }`}
+                          >
+                            <span
+                              className="block h-4 w-4 border border-[#111111]/25"
+                              style={{ backgroundColor: color.hex }}
+                            />
+                          </button>
+                        );
+                      })}
+                      <span className="ml-1 text-[11px] uppercase tracking-[0.12em] text-[#4B4742]">
+                        {activeColor.name}
                       </span>
                     </div>
                   </div>
@@ -196,14 +226,14 @@ export function NewArrivalsSection({
                   {/* Mobile / Tablet touch-accessible Quick Add row */}
                   <div className="grid grid-cols-4 gap-1.5 lg:hidden">
                     {quickSizes.map((size) => {
-                      const stockCount = getVariantStockCount(product, product.colors[0].id, size);
+                      const stockCount = getVariantStockCount(product, activeColor.id, size);
                       const outOfStock = stockCount !== null && stockCount <= 0;
                       return (
                         <button
                           key={size}
                           type="button"
                           disabled={outOfStock}
-                          onClick={() => !outOfStock && onQuickAdd(product, size)}
+                          onClick={() => !outOfStock && onQuickAdd(product, size, activeColor.id)}
                           aria-label={
                             outOfStock
                               ? `${product.name} size ${size} out of stock`
@@ -211,8 +241,8 @@ export function NewArrivalsSection({
                           }
                           className={`h-10 border text-[11px] font-medium uppercase tracking-[0.08em] transition-colors ${
                             outOfStock
-                              ? 'cursor-not-allowed border-[#111111]/12 text-[#898989] line-through'
-                              : 'border-[#111111]/20 text-[#111111] active:bg-[#111111] active:text-[#F2F0EB]'
+                              ? 'cursor-not-allowed border-[#111111]/15 bg-[#EAE6DE]/75 text-[#6B665F] line-through'
+                              : 'border-[#111111]/22 text-[#111111] active:bg-[#111111] active:text-[#F2F0EB]'
                           }`}
                         >
                           {size}
@@ -221,17 +251,17 @@ export function NewArrivalsSection({
                     })}
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-[#111111]/12 pt-3">
+                  <div className="flex items-center justify-between border-t border-[#111111]/14 pt-3">
                     <span className="font-mono-tabular text-sm font-medium text-[#111111]">
                       {formatInr(product.priceInr)}
                     </span>
                     <button
                       type="button"
-                      onClick={() => onOpenProduct(product)}
-                      className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#111111] whitespace-nowrap shrink-0 transition-opacity hover:opacity-60"
+                      onClick={() => onOpenProduct(product, activeColor.id)}
+                      className="vanta-link-underline group/details inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#111111] whitespace-nowrap shrink-0"
                     >
                       <span>Details</span>
-                      <ArrowUpRight className="h-3 w-3" />
+                      <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/details:translate-x-0.5 group-hover/details:-translate-y-0.5" />
                     </button>
                   </div>
                 </div>

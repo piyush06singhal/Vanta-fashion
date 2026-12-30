@@ -150,7 +150,7 @@ export function MyReferralsSection() {
           )}
 
           <form onSubmit={(e) => void handleClaim(e)} className="max-w-md space-y-2.5">
-            <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#595651]">
+            <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#4B4742]">
               Were You Referred by a Client?
             </label>
             <div className="flex gap-2">
@@ -158,7 +158,7 @@ export function MyReferralsSection() {
                 value={claimInput}
                 onChange={(e) => setClaimInput(e.target.value.toUpperCase())}
                 placeholder="VANTA-XXXX-XXXX"
-                className="h-10 flex-1 border-b border-[#111111]/30 bg-transparent font-mono-tabular text-xs uppercase outline-none focus:border-[#111111]"
+                className="h-10 flex-1 border-b border-[#111111]/35 bg-transparent font-mono-tabular text-xs uppercase text-[#111111] placeholder-[#6B665F] outline-none focus:border-[#111111]"
               />
               <button
                 type="submit"
@@ -175,7 +175,7 @@ export function MyReferralsSection() {
               Referral Activity ({referrals.length})
             </h3>
             {referrals.length === 0 ? (
-              <p className="mt-3 text-sm text-[#595651]">No referrals tracked yet.</p>
+              <p className="mt-3 text-sm text-[#4B4742]">No referrals tracked yet.</p>
             ) : (
               <div className="mt-3 divide-y divide-[#111111]/12 border-t border-b border-[#111111]/12 text-xs">
                 {referrals.map((r) => (
@@ -184,7 +184,7 @@ export function MyReferralsSection() {
                       <p className="font-medium text-[#111111]">
                         {r.refereeEmail || 'Referred client'}
                       </p>
-                      <p className="font-mono-tabular text-[10px] uppercase text-[#595651]">
+                      <p className="font-mono-tabular text-[10px] uppercase text-[#4B4742]">
                         {r.createdAt} · Code {r.code}
                       </p>
                     </div>
@@ -194,7 +194,7 @@ export function MyReferralsSection() {
                           +{r.rewardPointsIssued} pts
                         </span>
                       )}
-                      <span className="border border-[#111111]/20 px-2 py-0.5 font-mono-tabular text-[9px] uppercase">
+                      <span className="border border-[#111111]/25 px-2.5 py-0.5 font-mono-tabular text-[10px] font-medium uppercase text-[#111111]">
                         {r.status}
                       </span>
                     </div>

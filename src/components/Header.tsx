@@ -127,92 +127,67 @@ export function Header({
             aria-label="Primary navigation"
             className="hidden items-center gap-7 lg:flex xl:gap-9"
           >
-            <button
-              type="button"
-              onClick={() => handleCollectionLink('all')}
-              className={`group relative py-1 text-[11px] font-medium uppercase tracking-[0.18em] whitespace-nowrap shrink-0 transition-colors ${
-                isCollectionsActive
-                  ? 'text-[#F2F0EB]'
-                  : 'text-[#F2F0EB]/85 hover:text-[#F2F0EB]'
-              }`}
-            >
-              Collections
-              <span
-                className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                  isCollectionsActive ? 'w-full' : 'w-0 group-hover:w-full'
+            {[
+              {
+                id: 'collections',
+                label: 'Collections',
+                active: isCollectionsActive,
+                onClick: () => handleCollectionLink('all'),
+              },
+              {
+                id: 'men',
+                label: 'Men',
+                active: isMenActive,
+                onClick: () => handleCollectionLink('men'),
+              },
+              {
+                id: 'women',
+                label: 'Women',
+                active: isWomenActive,
+                onClick: () => handleCollectionLink('women'),
+              },
+              {
+                id: 'lookbook',
+                label: 'Lookbook',
+                active: isLookbookActive,
+                onClick: () => {
+                  setMobileOpen(false);
+                  onNavigateLookbook();
+                },
+              },
+              {
+                id: 'stylist',
+                label: 'Stylist',
+                active: isStylistActive,
+                onClick: () => {
+                  setMobileOpen(false);
+                  onNavigateStylist();
+                },
+              },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.onClick}
+                aria-current={item.active ? 'page' : undefined}
+                className={`group relative py-1.5 text-[11px] font-medium uppercase tracking-[0.18em] whitespace-nowrap shrink-0 transition-colors ${
+                  item.active
+                    ? 'text-[#F2F0EB]'
+                    : 'text-[#F2F0EB]/78 hover:text-[#F2F0EB]'
                 }`}
-              />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleCollectionLink('men')}
-              className={`group relative py-1 text-[11px] font-medium uppercase tracking-[0.18em] whitespace-nowrap shrink-0 transition-colors ${
-                isMenActive
-                  ? 'text-[#F2F0EB]'
-                  : 'text-[#F2F0EB]/80 hover:text-[#F2F0EB]'
-              }`}
-            >
-              Men
-              <span
-                className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                  isMenActive ? 'w-full' : 'w-0 group-hover:w-full'
-                }`}
-              />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleCollectionLink('women')}
-              className={`group relative py-1 text-[11px] font-medium uppercase tracking-[0.18em] whitespace-nowrap shrink-0 transition-colors ${
-                isWomenActive
-                  ? 'text-[#F2F0EB]'
-                  : 'text-[#F2F0EB]/80 hover:text-[#F2F0EB]'
-              }`}
-            >
-              Women
-              <span
-                className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                  isWomenActive ? 'w-full' : 'w-0 group-hover:w-full'
-                }`}
-              />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileOpen(false);
-                onNavigateLookbook();
-              }}
-              className={`group relative py-1 text-[11px] font-medium uppercase tracking-[0.18em] whitespace-nowrap shrink-0 transition-colors ${
-                isLookbookActive
-                  ? 'text-[#F2F0EB]'
-                  : 'text-[#F2F0EB]/80 hover:text-[#F2F0EB]'
-              }`}
-            >
-              Lookbook
-              <span
-                className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                  isLookbookActive ? 'w-full' : 'w-0 group-hover:w-full'
-                }`}
-              />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileOpen(false);
-                onNavigateStylist();
-              }}
-              className={`group relative py-1 text-[11px] font-medium uppercase tracking-[0.18em] whitespace-nowrap shrink-0 transition-colors ${
-                isStylistActive
-                  ? 'text-[#F2F0EB]'
-                  : 'text-[#F2F0EB]/80 hover:text-[#F2F0EB]'
-              }`}
-            >
-              Stylist
-              <span
-                className={`absolute bottom-0 left-0 h-px bg-[#F2F0EB] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                  isStylistActive ? 'w-full' : 'w-0 group-hover:w-full'
-                }`}
-              />
-            </button>
+              >
+                {item.label}
+                {item.active ? (
+                  <motion.span
+                    layoutId="vanta-header-active-rule"
+                    className="absolute bottom-0 left-0 h-px w-full bg-[#F2F0EB]"
+                    transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                  />
+                ) : (
+                  <span className="absolute bottom-0 left-0 h-px w-0 bg-[#F2F0EB]/70 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:w-full" />
+                )}
+              </button>
+            ))}
           </nav>
 
           {/* Right: Utility Controls */}
@@ -220,6 +195,7 @@ export function Header({
             <button
               type="button"
               onClick={onOpenSearch}
+              title="Search archive ( / )"
               className="hidden items-center gap-2 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[#F2F0EB]/85 whitespace-nowrap shrink-0 transition-colors hover:text-[#F2F0EB] md:flex"
               aria-label="Search collection"
             >
@@ -253,14 +229,20 @@ export function Header({
             <button
               type="button"
               onClick={onOpenBag}
-              className="flex min-h-[44px] items-center gap-2 px-1 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[#F2F0EB] whitespace-nowrap shrink-0 transition-opacity hover:opacity-75 md:min-h-0 md:px-0"
+              className="group flex min-h-[44px] items-center gap-2 px-1 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[#F2F0EB] whitespace-nowrap shrink-0 transition-opacity hover:opacity-80 md:min-h-0 md:px-0"
               aria-label={`Shopping bag with ${bagCount} items`}
             >
-              <ShoppingBag className="h-4 w-4 stroke-[1.6] md:h-3.5 md:w-3.5" />
+              <ShoppingBag className="h-4 w-4 stroke-[1.6] transition-transform duration-200 group-hover:-translate-y-0.5 md:h-3.5 md:w-3.5" />
               <span className="hidden sm:inline">Bag</span>
-              <span className="tabular-nums font-mono-tabular text-[11px] text-[#F2F0EB]/90">
+              <motion.span
+                key={bagCount}
+                initial={{ scale: 1.24, opacity: 0.7 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                className="tabular-nums font-mono-tabular inline-block text-[11px] text-[#F2F0EB]/92"
+              >
                 [{bagCount}]
-              </span>
+              </motion.span>
             </button>
 
             <button

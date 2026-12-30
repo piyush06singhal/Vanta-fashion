@@ -187,7 +187,7 @@ export function OutfitBuilder({
       {/* Header row */}
       <div className="flex flex-col justify-between gap-6 border-b border-[#F2F0EB]/14 pb-6 md:flex-row md:items-end">
         <div>
-          <div className="text-[11px] uppercase tracking-[0.22em] text-[#898989]">
+          <div className="text-[11px] uppercase tracking-[0.22em] text-[#B8B2A8]">
             Modular Look Assembly
           </div>
           <h2 className="mt-2 font-display text-3xl font-semibold uppercase tracking-[0.04em] text-[#F2F0EB] md:text-4xl">
@@ -222,14 +222,14 @@ export function OutfitBuilder({
             return (
               <div
                 key={slotDef.key}
-                className="flex flex-col border border-[#F2F0EB]/14 bg-[#0D0D0D]"
+                className="flex flex-col border border-[#F2F0EB]/18 bg-[#131312]"
               >
-                <div className="flex items-center justify-between border-b border-[#F2F0EB]/10 px-4 py-3">
+                <div className="flex items-center justify-between border-b border-[#F2F0EB]/12 px-4 py-3">
                   <div>
                     <div className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#F2F0EB]">
                       {slotDef.label}
                     </div>
-                    <div className="text-[10px] uppercase tracking-[0.12em] text-[#898989]">
+                    <div className="text-[10px] uppercase tracking-[0.12em] text-[#B8B2A8]">
                       {slotDef.subtitle}
                     </div>
                   </div>
@@ -238,7 +238,7 @@ export function OutfitBuilder({
                       type="button"
                       onClick={() => removeSlot(slotDef.key)}
                       aria-label={`Remove ${slotDef.label}`}
-                      className="p-1.5 text-[#898989] transition-colors hover:text-[#F2F0EB]"
+                      className="flex h-8 w-8 items-center justify-center text-[#B8B2A8] transition-colors hover:text-[#F2F0EB]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -264,15 +264,15 @@ export function OutfitBuilder({
                           className="group inline-flex items-start gap-1 text-left text-sm font-medium text-[#F2F0EB] hover:underline underline-offset-4"
                         >
                           <span>{entry.product.name}</span>
-                          <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#898989]" />
+                          <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B8B2A8]" />
                         </button>
-                        <div className="font-mono-tabular mt-1 text-xs text-[#B6B0A7]">
+                        <div className="font-mono-tabular mt-1 text-xs text-[#C4BEB4]">
                           {formatInr(entry.product.priceInr)} · {entry.product.gsm}
                         </div>
 
                         {/* Colorway selector */}
                         <div className="mt-3">
-                          <div className="text-[10px] uppercase tracking-[0.14em] text-[#898989]">
+                          <div className="text-[10px] uppercase tracking-[0.14em] text-[#B8B2A8]">
                             Colour: {entry.color.name}
                           </div>
                           <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -282,23 +282,28 @@ export function OutfitBuilder({
                                 type="button"
                                 onClick={() => updateVariant(slotDef.key, { colorId: c.id })}
                                 title={c.name}
-                                className={`h-5 w-5 border transition-transform ${
+                                aria-label={`Select ${c.name} colour for ${entry.product.name}`}
+                                className={`flex h-7 w-7 items-center justify-center border transition-colors ${
                                   c.id === entry.color.id
-                                    ? 'border-[#F2F0EB] scale-110'
-                                    : 'border-[#F2F0EB]/25 hover:border-[#F2F0EB]/60'
+                                    ? 'border-[#F2F0EB] ring-1 ring-[#F2F0EB]/40'
+                                    : 'border-[#F2F0EB]/20 hover:border-[#F2F0EB]/60'
                                 }`}
-                                style={{ backgroundColor: c.hex }}
-                              />
+                              >
+                                <span
+                                  className="h-4 w-4 border border-[#F2F0EB]/20"
+                                  style={{ backgroundColor: c.hex }}
+                                />
+                              </button>
                             ))}
                           </div>
                         </div>
 
                         {/* Size selector */}
                         <div className="mt-3">
-                          <div className="text-[10px] uppercase tracking-[0.14em] text-[#898989]">
+                          <div className="text-[10px] uppercase tracking-[0.14em] text-[#B8B2A8]">
                             Size
                           </div>
-                          <div className="mt-1.5 flex flex-wrap gap-1">
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
                             {entry.product.sizes.map((size) => {
                               const qty = getVariantStockCount(entry.product, entry.color.id, size);
                               const oos = qty !== null && qty <= 0;
@@ -308,12 +313,12 @@ export function OutfitBuilder({
                                   key={size}
                                   type="button"
                                   onClick={() => updateVariant(slotDef.key, { size })}
-                                  className={`min-w-[30px] border px-1.5 py-1 text-[10px] font-medium transition-colors ${
+                                  className={`min-w-[38px] h-8 border px-2 text-[11px] font-medium transition-colors ${
                                     active
                                       ? 'border-[#F2F0EB] bg-[#F2F0EB] text-[#080808]'
                                       : oos
-                                      ? 'border-[#F2F0EB]/10 text-[#898989]/60 line-through'
-                                      : 'border-[#F2F0EB]/20 text-[#B6B0A7] hover:border-[#F2F0EB]/60 hover:text-[#F2F0EB]'
+                                      ? 'border-[#F2F0EB]/15 bg-[#F2F0EB]/5 text-[#A39D94] line-through'
+                                      : 'border-[#F2F0EB]/24 text-[#C4BEB4] hover:border-[#F2F0EB]/65 hover:text-[#F2F0EB]'
                                   }`}
                                 >
                                   {size}
@@ -324,7 +329,7 @@ export function OutfitBuilder({
                         </div>
 
                         {!entry.inStock && (
-                          <div className="mt-2.5 text-[10px] uppercase tracking-[0.14em] text-[#E14A4A]">
+                          <div className="mt-2.5 text-[10px] uppercase tracking-[0.14em] text-[#F28B82]">
                             Selected variant out of stock
                           </div>
                         )}
@@ -348,7 +353,7 @@ export function OutfitBuilder({
                   <button
                     type="button"
                     onClick={() => setPickerSlot(slotDef.key)}
-                    className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center text-[#898989] transition-colors hover:bg-[#F2F0EB]/5 hover:text-[#F2F0EB]"
+                    className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center text-[#B8B2A8] transition-colors hover:bg-[#F2F0EB]/6 hover:text-[#F2F0EB]"
                   >
                     <Plus className="h-6 w-6 stroke-[1.3]" />
                     <span className="text-[11px] uppercase tracking-[0.18em]">
@@ -362,14 +367,14 @@ export function OutfitBuilder({
         </div>
 
         {/* Look Summary Column */}
-        <div className="flex flex-col justify-between border border-[#F2F0EB]/14 bg-[#0D0D0D] p-6 lg:col-span-4">
+        <div className="flex flex-col justify-between border border-[#F2F0EB]/18 bg-[#131312] p-6 lg:col-span-4">
           <div className="space-y-6">
             <div>
-              <div className="text-[11px] uppercase tracking-[0.2em] text-[#898989]">
+              <div className="text-[11px] uppercase tracking-[0.2em] text-[#B8B2A8]">
                 Look Summary
               </div>
-              <div className="mt-2 flex items-baseline justify-between border-b border-[#F2F0EB]/14 pb-4">
-                <span className="text-sm text-[#B6B0A7]">
+              <div className="mt-2 flex items-baseline justify-between border-b border-[#F2F0EB]/16 pb-4">
+                <span className="text-sm text-[#C4BEB4]">
                   {selectedEntries.length} piece{selectedEntries.length === 1 ? '' : 's'} selected
                 </span>
                 <span className="font-mono-tabular text-2xl font-medium text-[#F2F0EB]">
@@ -380,7 +385,7 @@ export function OutfitBuilder({
 
             <div className="space-y-3">
               {selectedEntries.length === 0 ? (
-                <p className="text-xs leading-relaxed text-[#898989]">
+                <p className="text-xs leading-relaxed text-[#B8B2A8]">
                   Add outerwear, a top, trousers, footwear, or an accessory from Archive 04 to
                   preview your complete look.
                 </p>
@@ -388,16 +393,16 @@ export function OutfitBuilder({
                 selectedEntries.map((entry) => (
                   <div
                     key={entry.slot.key}
-                    className="flex items-start justify-between gap-3 border-b border-[#F2F0EB]/8 pb-3 text-xs"
+                    className="flex items-start justify-between gap-3 border-b border-[#F2F0EB]/10 pb-3 text-xs"
                   >
                     <div>
                       <div className="text-[#F2F0EB]">{entry.product.name}</div>
-                      <div className="mt-0.5 text-[10px] uppercase tracking-[0.14em] text-[#898989]">
+                      <div className="mt-0.5 text-[10px] uppercase tracking-[0.14em] text-[#B8B2A8]">
                         {entry.color.name} · Size {entry.sel.size}
                         {!entry.inStock ? ' · Out of stock' : ''}
                       </div>
                     </div>
-                    <span className="font-mono-tabular shrink-0 text-[#B6B0A7]">
+                    <span className="font-mono-tabular shrink-0 text-[#C4BEB4]">
                       {formatInr(entry.product.priceInr)}
                     </span>
                   </div>
@@ -405,7 +410,7 @@ export function OutfitBuilder({
               )}
             </div>
 
-            <div className="border-t border-[#F2F0EB]/10 pt-4 text-[11px] leading-relaxed text-[#898989]">
+            <div className="border-t border-[#F2F0EB]/12 pt-4 text-[11px] leading-relaxed text-[#B8B2A8]">
               Build a full head-to-toe Archive 04 uniform across all five slots — outerwear,
               tops, trousers, footwear, and accessories.
             </div>
@@ -413,8 +418,8 @@ export function OutfitBuilder({
 
           <div className="mt-8 space-y-3">
             {hasUnavailableSelection && (
-              <div className="flex items-start gap-2 border border-[#E14A4A]/40 bg-[#E14A4A]/10 p-3 text-[11px] text-[#F2F0EB]">
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E14A4A]" />
+              <div className="flex items-start gap-2 border border-[#F28B82]/45 bg-[#F28B82]/10 p-3 text-[11px] text-[#F2F0EB]">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#F28B82]" />
                 <span>
                   One or more selected variants are out of stock. Choose another size or
                   colourway to include it.
@@ -452,7 +457,7 @@ export function OutfitBuilder({
         <div className="border border-[#F2F0EB]/22 bg-[#0E0E0E] p-6">
           <div className="mb-5 flex items-center justify-between border-b border-[#F2F0EB]/12 pb-4">
             <div>
-              <div className="text-[10px] uppercase tracking-[0.18em] text-[#898989]">
+              <div className="text-[10px] uppercase tracking-[0.18em] text-[#B8B2A8]">
                 Choose Archive 04 Piece
               </div>
               <div className="mt-1 font-display text-xl uppercase text-[#F2F0EB]">
@@ -508,13 +513,13 @@ export function OutfitBuilder({
         <div className="space-y-5 border-t border-[#F2F0EB]/14 pt-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-[11px] uppercase tracking-[0.2em] text-[#898989]">
+              <div className="text-[11px] uppercase tracking-[0.2em] text-[#B8B2A8]">
                 {suggestSource === 'ai'
                   ? 'Gemini Stylist Suggestion'
                   : 'Catalog Pairing Fallback'}
               </div>
               {suggestSummary && (
-                <p className="mt-1.5 max-w-2xl text-sm text-[#B6B0A7]">{suggestSummary}</p>
+                <p className="mt-1.5 max-w-2xl text-sm text-[#C4BEB4]">{suggestSummary}</p>
               )}
             </div>
           </div>
@@ -534,7 +539,7 @@ export function OutfitBuilder({
                 return (
                   <div
                     key={s.productId}
-                    className="flex flex-col border border-[#F2F0EB]/14 bg-[#0D0D0D]"
+                    className="flex flex-col border border-[#F2F0EB]/18 bg-[#131312]"
                   >
                     <div className="aspect-[4/5] w-full overflow-hidden bg-[#1A1A1A]">
                       <EditorialImage
@@ -546,7 +551,7 @@ export function OutfitBuilder({
                     </div>
                     <div className="flex flex-1 flex-col justify-between gap-4 p-4">
                       <div>
-                        <div className="text-[10px] uppercase tracking-[0.16em] text-[#898989]">
+                        <div className="text-[10px] uppercase tracking-[0.16em] text-[#B8B2A8]">
                           {s.role}
                         </div>
                         <div className="mt-1 text-sm font-medium text-[#F2F0EB]">

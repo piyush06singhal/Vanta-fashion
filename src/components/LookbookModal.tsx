@@ -61,7 +61,7 @@ export function LookbookModal({
           <div className="flex items-center justify-between border-b border-[#F2F0EB]/14 px-5 py-4 md:px-10">
             <div className="flex items-center gap-4 text-[11px] uppercase tracking-[0.2em]">
               <span className="font-display text-xl font-bold tracking-[0.12em]">VANTA</span>
-              <span aria-hidden="true" className="text-[#898989]">
+              <span aria-hidden="true" className="text-[#B8B2A8]">
                 /
               </span>
               <span className="hidden text-[#B6B0A7] sm:inline">Form · Function · Freedom</span>
@@ -84,27 +84,58 @@ export function LookbookModal({
 
           {/* Main Plate Viewer */}
           <div className="grid flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-12 lg:overflow-hidden">
-            <div className="relative flex min-h-[48vh] items-center justify-center bg-[#0D0D0D] p-5 md:p-10 lg:col-span-8 lg:min-h-0">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activePlate.id}
-                  initial={{ opacity: 0, scale: 0.985 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.99 }}
-                  transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                  className="h-full max-h-[74vh] w-full overflow-hidden"
-                >
-                  <EditorialImage
-                    src={activePlate.image}
-                    alt={activePlate.title}
-                    objectPosition={activePlate.objectPosition}
-                    monochrome={activePlate.monochrome}
-                    priority
-                    fit="contain"
-                    className="h-full w-full bg-[#0D0D0D]"
-                  />
-                </motion.div>
-              </AnimatePresence>
+            <div className="relative flex min-h-[48vh] flex-col justify-between bg-[#0D0D0D] p-5 md:p-8 lg:col-span-8 lg:min-h-0">
+              <div className="flex flex-1 items-center justify-center overflow-hidden">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activePlate.id}
+                    initial={{ opacity: 0, scale: 0.985 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.99 }}
+                    transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                    className="h-full max-h-[68vh] w-full overflow-hidden"
+                  >
+                    <EditorialImage
+                      src={activePlate.image}
+                      alt={activePlate.title}
+                      objectPosition={activePlate.objectPosition}
+                      monochrome={activePlate.monochrome}
+                      priority
+                      fit="contain"
+                      className="h-full w-full bg-[#0D0D0D]"
+                    />
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+
+              {/* Direct Plate Thumbnail Strip */}
+              <div className="no-scrollbar mt-4 flex items-center justify-center gap-2 overflow-x-auto pt-2">
+                {plates.map((plate, idx) => {
+                  const isActive = idx === index;
+                  return (
+                    <button
+                      key={plate.id}
+                      type="button"
+                      onClick={() => setIndex(idx)}
+                      aria-label={`View ${plate.plateNumber}: ${plate.title}`}
+                      aria-pressed={isActive}
+                      className={`group relative h-12 w-9 shrink-0 overflow-hidden border transition-all duration-200 ${
+                        isActive
+                          ? 'border-[#F2F0EB] opacity-100 ring-1 ring-[#F2F0EB]/40'
+                          : 'border-[#F2F0EB]/20 opacity-45 hover:opacity-85'
+                      }`}
+                    >
+                      <EditorialImage
+                        src={plate.image}
+                        alt={plate.plateNumber}
+                        objectPosition={plate.objectPosition}
+                        monochrome={plate.monochrome}
+                        className="h-full w-full"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Side Plate Editorial Narrative + Featured Garments */}
@@ -121,7 +152,7 @@ export function LookbookModal({
                 </p>
 
                 <div className="mt-8 border-t border-[#F2F0EB]/14 pt-6">
-                  <div className="mb-4 text-[10px] uppercase tracking-[0.22em] text-[#898989]">
+                  <div className="mb-4 text-[10px] uppercase tracking-[0.22em] text-[#B8B2A8]">
                     Worn in This Plate
                   </div>
                   <div className="space-y-4">
@@ -133,7 +164,7 @@ export function LookbookModal({
                           onClose();
                           onOpenProduct(prod);
                         }}
-                        className="group flex w-full items-center gap-4 border border-[#F2F0EB]/14 p-3 text-left transition-colors hover:border-[#F2F0EB]/45"
+                        className="group flex w-full items-center gap-4 border border-[#F2F0EB]/18 bg-[#131312] p-3 text-left transition-colors hover:border-[#F2F0EB]/55"
                       >
                         <div className="h-20 w-16 shrink-0 overflow-hidden bg-[#1A1A1A]">
                           <EditorialImage

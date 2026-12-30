@@ -153,10 +153,10 @@ export function OrderDetailPage({
               return (
                 <li key={step.status} className="space-y-2">
                   <div
-                    className={`flex h-6 w-6 items-center justify-center border text-[10px] ${
+                    className={`flex h-7 w-7 items-center justify-center border text-[10px] font-medium ${
                       reached
                         ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
-                        : 'border-[#111111]/25 text-[#595651]'
+                        : 'border-[#111111]/25 text-[#4B4742]'
                     }`}
                   >
                     {reached ? <Check className="h-3.5 w-3.5" /> : idx + 1}
@@ -166,8 +166,8 @@ export function OrderDetailPage({
                       isCurrent
                         ? 'font-semibold text-[#111111]'
                         : reached
-                          ? 'text-[#3B3935]'
-                          : 'text-[#898989]'
+                          ? 'text-[#2F2D29]'
+                          : 'text-[#6B665F]'
                     }`}
                   >
                     {step.label}

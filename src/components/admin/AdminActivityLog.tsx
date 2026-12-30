@@ -25,18 +25,18 @@ export function AdminActivityLog({ logs }: AdminActivityLogProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 border-b border-[#111111]/12 pb-5 sm:flex-row sm:items-center">
+      <div className="flex flex-wrap items-center gap-2.5 border-b border-[#111111]/14 pb-5">
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search action, actor email, or summary…"
-          className="h-10 flex-1 border border-[#111111]/20 bg-transparent px-3 text-sm outline-none focus:border-[#111111]"
+          className="h-10 min-w-[220px] flex-1 border border-[#111111]/25 bg-transparent px-3.5 text-sm text-[#111111] placeholder-[#6B665F] outline-none focus:border-[#111111]"
         />
         <select
           value={entityFilter}
           onChange={(e) => setEntityFilter(e.target.value)}
-          className="h-10 border border-[#111111]/20 bg-[#F2F0EB] px-3 text-xs uppercase tracking-[0.14em] outline-none"
+          className="h-10 border border-[#111111]/25 bg-[#F2F0EB] px-3 text-xs uppercase tracking-[0.14em] text-[#111111] outline-none"
         >
           <option value="all">All Entities</option>
           <option value="product">Products</option>
@@ -49,6 +49,18 @@ export function AdminActivityLog({ logs }: AdminActivityLogProps) {
           <option value="admin">Admins</option>
           <option value="seed">Seeds</option>
         </select>
+        {(search || entityFilter !== 'all') && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              setEntityFilter('all');
+            }}
+            className="h-10 border border-[#111111]/25 px-3 text-[11px] font-medium uppercase tracking-[0.14em] text-[#4B4742] hover:border-[#111111] hover:text-[#111111]"
+          >
+            Reset
+          </button>
+        )}
       </div>
 
       {filtered.length === 0 ? (

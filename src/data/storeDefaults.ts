@@ -34,7 +34,7 @@ export const DEFAULT_COLLECTIONS: StoreCollection[] = [
     name: 'Architectural Outerwear',
     season: 'AW26 · Capsule',
     description:
-      'Weatherproof bonded twill shells, double-faced wool melton coats, and cropped boiled-wool zip jackets.',
+      'Weatherproof bonded twill shells, ankle-length gabardine trenches, insulated utility gilets, and cropped boiled-wool zip jackets.',
     heroImage: CAMPAIGN_ASSETS.outerwear,
     productIds: PRODUCTS.filter((p) => p.category === 'outerwear').map((p) => p.id),
     sortOrder: 1,
@@ -46,7 +46,7 @@ export const DEFAULT_COLLECTIONS: StoreCollection[] = [
     name: 'Core Uniform Essentials',
     season: 'Permanent Edition',
     description:
-      'Heavyweight everyday silhouettes built from 520 GSM brushed cotton fleece and dry-hand unbleached jersey.',
+      'Heavyweight everyday silhouettes across 520 GSM fleece, 5-gauge merino knitwear, unbleached jersey, and 14.5 oz selvedge denim.',
     heroImage: CAMPAIGN_ASSETS.hoodie,
     productIds: PRODUCTS.filter(
       (p) => p.category === 'hoodies' || p.category === 'tees' || p.category === 'trousers'

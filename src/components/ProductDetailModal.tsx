@@ -151,7 +151,7 @@ export function ProductDetailModal({
                     />
                   </motion.div>
                 </AnimatePresence>
-                <div className="pointer-events-none absolute left-4 top-4 text-[10px] font-medium uppercase tracking-[0.2em] text-[#F2F0EB] drop-shadow-[0_1px_4px_rgba(0,0,0,0.6)]">
+                <div className="pointer-events-none absolute left-4 top-4 border border-[#F2F0EB]/22 bg-[#080808]/88 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.18em] text-[#F2F0EB]">
                   {activeView.label}
                 </div>
               </div>
@@ -272,7 +272,7 @@ export function ProductDetailModal({
                         aria-label={outOfStock ? `Size ${size} — Out of stock` : `Size ${size}`}
                         className={`h-11 border px-2 text-xs font-medium uppercase tracking-[0.08em] transition-colors ${
                           outOfStock
-                            ? 'cursor-not-allowed border-[#111111]/12 bg-transparent text-[#898989] line-through'
+                            ? 'cursor-not-allowed border-[#111111]/15 bg-[#EAE6DE]/75 text-[#6B665F] line-through'
                             : active
                               ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
                               : 'border-[#111111]/20 bg-transparent text-[#111111] hover:border-[#111111]'
@@ -297,7 +297,7 @@ export function ProductDetailModal({
                       <div className="mt-3 overflow-x-auto">
                         <table className="w-full border-collapse text-left text-[11px]">
                           <thead>
-                            <tr className="border-b border-[#111111]/18 text-[9px] uppercase tracking-[0.14em] text-[#595651]">
+                            <tr className="border-b border-[#111111]/18 text-[10px] uppercase tracking-[0.14em] text-[#4B4742]">
                               <th className="py-1.5 pr-3">Size</th>
                               {sizeChartColumns.map((col, idx) => (
                                 <th
@@ -372,10 +372,10 @@ export function ProductDetailModal({
                 <button
                   type="button"
                   onClick={() => onOpenFullPage(product, activeColor.id)}
-                  className="mt-4 inline-flex w-fit items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.18em] text-[#111111] underline underline-offset-4 transition-opacity hover:opacity-65"
+                  className="vanta-link-underline group mt-4 inline-flex w-fit items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.18em] text-[#111111] transition-opacity hover:opacity-75"
                 >
                   <span>Open Full Editorial Page</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" />
+                  <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                 </button>
               )}
 
@@ -426,7 +426,8 @@ export function ProductDetailModal({
                       <button
                         type="button"
                         onClick={() => setOpenSection(isOpen ? null : section.id)}
-                        className="flex w-full items-center justify-between py-4 text-left text-[11px] font-semibold uppercase tracking-[0.18em] text-[#111111]"
+                        aria-expanded={isOpen}
+                        className="flex w-full items-center justify-between py-4 text-left text-[11px] font-semibold uppercase tracking-[0.18em] text-[#111111] transition-opacity hover:opacity-75"
                       >
                         <span>{section.label}</span>
                         <ChevronDown
@@ -435,7 +436,19 @@ export function ProductDetailModal({
                           }`}
                         />
                       </button>
-                      {isOpen && section.content}
+                      <AnimatePresence initial={false}>
+                        {isOpen && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                            className="overflow-hidden"
+                          >
+                            {section.content}
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
                   );
                 })}

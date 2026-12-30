@@ -181,7 +181,7 @@ export function StylistPage({
           transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
           className="border-b border-[#F2F0EB]/16 pb-10"
         >
-          <div className="flex flex-wrap items-center justify-between gap-4 text-[11px] uppercase tracking-[0.22em] text-[#898989]">
+          <div className="flex flex-wrap items-center justify-between gap-4 text-[11px] uppercase tracking-[0.22em] text-[#B8B2A8]">
             <span>VANTA / Styling Desk — Archive 04</span>
             <span>
               {aiConfigured === false
@@ -199,8 +199,8 @@ export function StylistPage({
             to your silhouette and budget, or assemble an outfit piece by piece.
           </p>
 
-          {/* Editorial Underline Tabs */}
-          <div className="no-scrollbar mt-8 flex flex-nowrap gap-6 overflow-x-auto border-t border-[#F2F0EB]/10 pt-5 sm:flex-wrap sm:overflow-visible">
+          {/* Structured Navigation Tabs */}
+          <div className="no-scrollbar mt-8 flex flex-nowrap gap-2.5 overflow-x-auto border-t border-[#F2F0EB]/12 pt-6 sm:flex-wrap sm:overflow-visible">
             {(
               [
                 { id: 'stylist', label: 'AI Stylist' },
@@ -214,14 +214,13 @@ export function StylistPage({
                   key={tab.id}
                   type="button"
                   onClick={() => handleSelectTab(tab.id)}
-                  className={`relative pb-2 text-[11px] font-medium uppercase tracking-[0.2em] whitespace-nowrap shrink-0 transition-colors ${
-                    active ? 'text-[#F2F0EB]' : 'text-[#898989] hover:text-[#F2F0EB]'
+                  className={`h-10 border px-4 text-[11px] font-medium uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-colors ${
+                    active
+                      ? 'border-[#F2F0EB] bg-[#F2F0EB] text-[#080808] font-semibold'
+                      : 'border-[#F2F0EB]/20 bg-[#131312] text-[#D0CAC0] hover:border-[#F2F0EB]/60 hover:text-[#F2F0EB]'
                   }`}
                 >
                   {tab.label}
-                  {active && (
-                    <span className="absolute inset-x-0 bottom-0 h-px bg-[#F2F0EB]" />
-                  )}
                 </button>
               );
             })}
@@ -243,7 +242,7 @@ export function StylistPage({
                 >
                   <label
                     htmlFor="vanta-stylist-prompt"
-                    className="block text-[11px] uppercase tracking-[0.2em] text-[#898989]"
+                    className="block text-[11px] uppercase tracking-[0.2em] text-[#B8B2A8]"
                   >
                     Describe an occasion, mood, garment, or INR budget
                   </label>
@@ -255,7 +254,7 @@ export function StylistPage({
                       onChange={(e) => setPrompt(e.target.value)}
                       maxLength={600}
                       placeholder="e.g., Suggest a monochrome evening outfit under ₹15,000..."
-                      className="flex-1 border border-[#F2F0EB]/25 bg-[#0D0D0D] px-5 py-4 text-sm text-[#F2F0EB] placeholder-[#898989] outline-none transition-colors focus:border-[#F2F0EB]"
+                      className="flex-1 border border-[#F2F0EB]/28 bg-[#131312] px-5 py-4 text-sm text-[#F2F0EB] placeholder-[#A39D94] outline-none transition-colors focus:border-[#F2F0EB]"
                     />
                     <button
                       type="submit"
@@ -272,29 +271,32 @@ export function StylistPage({
                   </div>
                 </form>
 
-                {/* Preset Chips */}
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="text-[10px] uppercase tracking-[0.18em] text-[#898989]">
-                    Prompts:
-                  </span>
-                  {PROMPT_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => {
-                        setPrompt(preset);
-                        void runStylist(preset);
-                      }}
-                      disabled={loading}
-                      className="border border-[#F2F0EB]/16 px-3.5 py-2 text-[10px] uppercase tracking-[0.14em] text-[#B6B0A7] transition-colors hover:border-[#F2F0EB]/55 hover:text-[#F2F0EB] disabled:opacity-50"
-                    >
-                      {preset}
-                    </button>
-                  ))}
+                {/* Structured Preset Prompts Grid */}
+                <div className="space-y-3">
+                  <p className="font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#B8B2A8]">
+                    Suggested Prompts
+                  </p>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                    {PROMPT_PRESETS.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => {
+                          setPrompt(preset);
+                          void runStylist(preset);
+                        }}
+                        disabled={loading}
+                        className="flex items-center justify-between gap-2 border border-[#F2F0EB]/20 bg-[#131312] px-4 py-3 text-left text-xs text-[#D8D3CA] transition-colors hover:border-[#F2F0EB]/65 hover:text-[#F2F0EB] disabled:opacity-50"
+                      >
+                        <span className="line-clamp-1">{preset}</span>
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#B8B2A8]" />
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 {prefsConfigured && (
-                  <p className="text-[11px] uppercase tracking-[0.16em] text-[#898989]">
+                  <p className="text-[11px] uppercase tracking-[0.16em] text-[#B8B2A8]">
                     Incorporating your optional Style Profile
                     {preferences.budgetMaxInr
                       ? ` · Budget ceiling ${formatInr(preferences.budgetMaxInr)}`
@@ -355,7 +357,7 @@ export function StylistPage({
                 <div className="space-y-10 border-t border-[#F2F0EB]/14 pt-10">
                   <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
                     <div>
-                      <div className="text-[10px] uppercase tracking-[0.22em] text-[#898989]">
+                      <div className="text-[10px] uppercase tracking-[0.22em] text-[#B8B2A8]">
                         Gemini Curated · Grounded in Live Archive 04
                       </div>
                       <h2 className="mt-2 font-display text-3xl font-semibold uppercase tracking-[0.03em] text-[#F2F0EB]">
@@ -397,23 +399,23 @@ export function StylistPage({
                         return (
                           <div
                             key={`${idx}-${outfit.title}`}
-                            className="border border-[#F2F0EB]/14 bg-[#0D0D0D] p-6 md:p-8"
+                            className="border border-[#F2F0EB]/18 bg-[#131312] p-6 md:p-8"
                           >
-                            <div className="flex flex-col justify-between gap-4 border-b border-[#F2F0EB]/12 pb-6 md:flex-row md:items-end">
+                            <div className="flex flex-col justify-between gap-4 border-b border-[#F2F0EB]/14 pb-6 md:flex-row md:items-end">
                               <div>
-                                <div className="font-mono-tabular text-[10px] uppercase tracking-[0.2em] text-[#898989]">
+                                <div className="font-mono-tabular text-[10px] uppercase tracking-[0.2em] text-[#B8B2A8]">
                                   Look 0{idx + 1} · {resolvedItems.length} Pieces
                                 </div>
                                 <h3 className="mt-1.5 font-display text-2xl font-semibold uppercase tracking-[0.04em] text-[#F2F0EB]">
                                   {outfit.title}
                                 </h3>
-                                <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#B6B0A7]">
+                                <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#C4BEB4]">
                                   {outfit.rationale}
                                 </p>
                               </div>
                               <div className="flex flex-wrap items-center gap-5">
                                 <div className="text-right">
-                                  <div className="text-[10px] uppercase tracking-[0.16em] text-[#898989]">
+                                  <div className="text-[10px] uppercase tracking-[0.16em] text-[#B8B2A8]">
                                     Look Total
                                   </div>
                                   <div className="font-mono-tabular text-xl text-[#F2F0EB]">
@@ -486,7 +488,7 @@ export function StylistPage({
                                         <div className="font-mono-tabular mt-1 text-xs text-[#B6B0A7]">
                                           {formatInr(product.priceInr)} · {product.gsm}
                                         </div>
-                                        <p className="mt-2.5 text-xs leading-relaxed text-[#898989]">
+                                        <p className="mt-2.5 text-xs leading-relaxed text-[#B8B2A8]">
                                           {reason}
                                         </p>
                                       </div>
@@ -526,7 +528,7 @@ export function StylistPage({
               <section className="space-y-6 border-t border-[#F2F0EB]/14 pt-12">
                 <div className="flex flex-wrap items-end justify-between gap-4">
                   <div>
-                    <div className="text-[11px] uppercase tracking-[0.22em] text-[#898989]">
+                    <div className="text-[11px] uppercase tracking-[0.22em] text-[#B8B2A8]">
                       {prefsConfigured ? 'Matched to Your Style Profile' : 'Archive Selection'}
                     </div>
                     <h2 className="mt-2 font-display text-2xl font-semibold uppercase tracking-[0.04em] text-[#F2F0EB] md:text-3xl">
@@ -537,7 +539,7 @@ export function StylistPage({
                     <button
                       type="button"
                       onClick={onResetDismissedRecs}
-                      className="text-[11px] uppercase tracking-[0.16em] text-[#898989] underline underline-offset-4 hover:text-[#F2F0EB]"
+                      className="text-[11px] uppercase tracking-[0.16em] text-[#B8B2A8] underline underline-offset-4 hover:text-[#F2F0EB]"
                     >
                       Restore {dismissedRecIds.length} dismissed
                     </button>
@@ -545,7 +547,7 @@ export function StylistPage({
                 </div>
 
                 {personalizedRecs.length === 0 ? (
-                  <p className="text-sm text-[#898989]">
+                  <p className="text-sm text-[#B8B2A8]">
                     You have dismissed all current recommendations.{' '}
                     <button
                       type="button"
@@ -593,7 +595,7 @@ export function StylistPage({
                               {formatInr(product.priceInr)}
                             </span>
                           </div>
-                          <p className="mt-1 text-[11px] leading-relaxed text-[#898989]">
+                          <p className="mt-1 text-[11px] leading-relaxed text-[#B8B2A8]">
                             {reason}
                           </p>
                         </div>

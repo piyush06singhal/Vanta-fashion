@@ -35,20 +35,40 @@ interface AccountPageProps {
   onSignedOut: () => void;
 }
 
-const NAV_ITEMS: { id: AccountSection; label: string }[] = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'profile', label: 'Profile' },
-  { id: 'style', label: 'Style Profile' },
-  { id: 'orders', label: 'Orders' },
-  { id: 'addresses', label: 'Addresses' },
-  { id: 'wishlist', label: 'Wishlist' },
-  { id: 'reviews', label: 'My Reviews' },
-  { id: 'rewards', label: 'My Rewards' },
-  { id: 'gift-cards', label: 'My Gift Cards' },
-  { id: 'referrals', label: 'My Referrals' },
-  { id: 'notifications', label: 'Notifications' },
-  { id: 'preferences', label: 'Preferences' },
+const NAV_GROUPS: {
+  title: string;
+  items: { id: AccountSection; label: string }[];
+}[] = [
+  {
+    title: 'Client Space',
+    items: [
+      { id: 'overview', label: 'Overview' },
+      { id: 'profile', label: 'Profile' },
+      { id: 'style', label: 'Style Profile' },
+      { id: 'addresses', label: 'Addresses' },
+    ],
+  },
+  {
+    title: 'Orders & Archive',
+    items: [
+      { id: 'orders', label: 'Orders' },
+      { id: 'wishlist', label: 'Wishlist' },
+      { id: 'reviews', label: 'My Reviews' },
+    ],
+  },
+  {
+    title: 'Rewards & Updates',
+    items: [
+      { id: 'rewards', label: 'My Rewards' },
+      { id: 'gift-cards', label: 'My Gift Cards' },
+      { id: 'referrals', label: 'My Referrals' },
+      { id: 'notifications', label: 'Notifications' },
+      { id: 'preferences', label: 'Preferences' },
+    ],
+  },
 ];
+
+const ALL_NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
 
 export function AccountPage({
   section,
@@ -263,13 +283,14 @@ export function AccountPage({
         )}
 
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-14">
-          {/* Account Navigation Sidebar (Desktop) / Compact Bar (Mobile/Tablet) */}
+          {/* Account Navigation Sidebar (Desktop Grouped List) / Structured Grid (Mobile/Tablet) */}
           <aside className="lg:col-span-3">
+            {/* Mobile & Tablet Clean Grid Nav */}
             <nav
-              aria-label="Account navigation"
-              className="no-scrollbar flex gap-2 overflow-x-auto border-b border-[#111111]/14 pb-4 lg:flex-col lg:gap-1 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-8"
+              aria-label="Account navigation mobile"
+              className="grid grid-cols-2 gap-2 border-b border-[#111111]/14 pb-6 sm:grid-cols-3 lg:hidden"
             >
-              {NAV_ITEMS.map((item) => {
+              {ALL_NAV_ITEMS.map((item) => {
                 const active =
                   section === item.id ||
                   (section === 'order-detail' && item.id === 'orders');
@@ -278,31 +299,74 @@ export function AccountPage({
                     key={item.id}
                     type="button"
                     onClick={() => onNavigateSection(item.id)}
-                    className={`shrink-0 px-3.5 py-2.5 text-left text-[11px] font-medium uppercase tracking-[0.18em] transition-colors lg:px-0 lg:py-3 ${
+                    className={`flex h-10 items-center justify-between gap-2 border px-3 text-left text-[11px] font-medium uppercase tracking-[0.14em] whitespace-nowrap transition-colors ${
                       active
-                        ? 'bg-[#111111] text-[#F2F0EB] lg:bg-transparent lg:text-[#111111] lg:underline lg:underline-offset-8'
-                        : 'text-[#595651] hover:text-[#111111]'
+                        ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
+                        : 'border-[#111111]/18 bg-[#EAE6DE]/40 text-[#2F2D29] hover:border-[#111111]'
                     }`}
                   >
-                    {item.label}
+                    <span className="truncate">{item.label}</span>
                     {item.id === 'wishlist' && wishlistIds.length > 0 && (
-                      <span className="font-mono-tabular ml-2 text-[10px]">
+                      <span className="font-mono-tabular shrink-0 text-[10px]">
                         [{wishlistIds.length}]
                       </span>
                     )}
                     {item.id === 'orders' && orders.length > 0 && (
-                      <span className="font-mono-tabular ml-2 text-[10px]">
+                      <span className="font-mono-tabular shrink-0 text-[10px]">
                         [{orders.length}]
                       </span>
                     )}
                   </button>
                 );
               })}
+            </nav>
+
+            {/* Desktop Grouped Navigation */}
+            <nav
+              aria-label="Account navigation"
+              className="hidden lg:block lg:space-y-6 lg:border-r lg:border-[#111111]/14 lg:pr-8"
+            >
+              {NAV_GROUPS.map((group) => (
+                <div key={group.title} className="space-y-1.5">
+                  <p className="font-mono-tabular pb-1 text-[10px] uppercase tracking-[0.2em] text-[#4B4742]">
+                    {group.title}
+                  </p>
+                  {group.items.map((item) => {
+                    const active =
+                      section === item.id ||
+                      (section === 'order-detail' && item.id === 'orders');
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => onNavigateSection(item.id)}
+                        className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-[11px] font-medium uppercase tracking-[0.16em] transition-colors ${
+                          active
+                            ? 'bg-[#111111] text-[#F2F0EB]'
+                            : 'text-[#4B4742] hover:bg-[#EAE6DE]/70 hover:text-[#111111]'
+                        }`}
+                      >
+                        <span>{item.label}</span>
+                        {item.id === 'wishlist' && wishlistIds.length > 0 && (
+                          <span className="font-mono-tabular text-[10px]">
+                            [{wishlistIds.length}]
+                          </span>
+                        )}
+                        {item.id === 'orders' && orders.length > 0 && (
+                          <span className="font-mono-tabular text-[10px]">
+                            [{orders.length}]
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
 
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="shrink-0 px-3.5 py-2.5 text-left text-[11px] font-medium uppercase tracking-[0.18em] text-[#595651] transition-colors hover:text-[#6A2E2A] lg:mt-6 lg:border-t lg:border-[#111111]/14 lg:px-0 lg:pt-5"
+                className="w-full border-t border-[#111111]/14 pt-5 text-left text-[11px] font-medium uppercase tracking-[0.18em] text-[#4B4742] transition-colors hover:text-[#6A2E2A]"
               >
                 Sign Out
               </button>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ArrowUpRight, ChevronDown, Heart, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, ChevronDown, Heart, SlidersHorizontal, X } from 'lucide-react';
 import { AudienceSegment, GarmentSize, Product, ProductCategory } from '../types';
 import { formatInr } from '../data/catalog';
 import {
@@ -35,9 +35,9 @@ interface CollectionPageProps {
 const CATEGORY_NAV: { value: 'all' | ProductCategory; label: string }[] = [
   { value: 'all', label: 'All Pieces' },
   { value: 'outerwear', label: 'Outerwear' },
-  { value: 'hoodies', label: 'Hoodies' },
+  { value: 'hoodies', label: 'Hoodies & Knitwear' },
   { value: 'tees', label: 'Essential Tees' },
-  { value: 'trousers', label: 'Trousers' },
+  { value: 'trousers', label: 'Trousers & Denim' },
   { value: 'footwear', label: 'Footwear' },
   { value: 'accessories', label: 'Accessories' },
 ];
@@ -241,7 +241,7 @@ export function CollectionPage({
             </div>
 
             <div className="flex flex-col items-start gap-2 lg:items-end">
-              <span className="text-[10px] uppercase tracking-[0.22em] text-[#898989]">
+              <span className="text-[10px] uppercase tracking-[0.22em] text-[#B8B2A8]">
                 Matching Archive Pieces
               </span>
               <span className="font-display text-5xl font-bold leading-none tabular-nums text-[#F2F0EB]">
@@ -253,7 +253,7 @@ export function CollectionPage({
           {/* Primary Category Navigation Strip */}
           <nav
             aria-label="Collection categories"
-            className="no-scrollbar mt-12 flex items-center gap-6 overflow-x-auto border-t border-[#F2F0EB]/14 pt-5 md:gap-8"
+            className="no-scrollbar mt-10 flex items-center gap-2.5 overflow-x-auto border-t border-[#F2F0EB]/14 pt-6 sm:flex-wrap sm:overflow-visible"
           >
             {CATEGORY_NAV.map((item) => {
               const isActive = filters.category === item.value;
@@ -262,18 +262,13 @@ export function CollectionPage({
                   key={item.value}
                   type="button"
                   onClick={() => onChangeFilters({ ...filters, category: item.value })}
-                  className={`relative whitespace-nowrap shrink-0 pb-2 text-[11px] font-medium uppercase tracking-[0.2em] transition-colors ${
-                    isActive ? 'text-[#F2F0EB]' : 'text-[#898989] hover:text-[#F2F0EB]'
+                  className={`h-10 whitespace-nowrap shrink-0 border px-4 text-[11px] font-medium uppercase tracking-[0.16em] transition-colors ${
+                    isActive
+                      ? 'border-[#F2F0EB] bg-[#F2F0EB] text-[#080808] font-semibold'
+                      : 'border-[#F2F0EB]/20 bg-[#131312] text-[#D0CAC0] hover:border-[#F2F0EB]/60 hover:text-[#F2F0EB]'
                   }`}
                 >
                   {item.label}
-                  {isActive && (
-                    <motion.span
-                      layoutId="collection-cat-underline"
-                      className="absolute inset-x-0 bottom-0 h-[1.5px] bg-[#F2F0EB]"
-                      transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-                    />
-                  )}
                 </button>
               );
             })}
@@ -287,374 +282,437 @@ export function CollectionPage({
         className="sticky top-16 z-30 border-b border-[#111111]/15 bg-[#F2F0EB]/96 backdrop-blur-md md:top-[72px]"
       >
         <div className="mx-auto w-full max-w-[1600px] px-5 md:px-10 lg:px-12">
-          <div className="flex h-14 items-center justify-between gap-4">
-            {/* Desktop Horizontal Filter Triggers */}
-            <div className="hidden items-center gap-6 lg:flex xl:gap-8">
-              <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-[#595651]">
-                Filter
-              </span>
+          <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Structured Filter Drawer Trigger (Mobile + Desktop All-Filters View) */}
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenMenu(null);
+                  setMobileDrawerOpen(true);
+                }}
+                className={`inline-flex h-10 items-center gap-2 border px-4 text-[11px] font-semibold uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-colors ${
+                  activeCount > 0
+                    ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
+                    : 'border-[#111111]/28 bg-[#EAE6DE]/60 text-[#111111] hover:border-[#111111]'
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span>All Filters{activeCount > 0 ? ` (${activeCount})` : ''}</span>
+              </button>
 
-              {/* Segment Dropdown */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setOpenMenu(openMenu === 'segment' ? null : 'segment')}
-                  aria-expanded={openMenu === 'segment'}
-                  className={`inline-flex items-center gap-1.5 py-2 text-[11px] font-medium uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-colors ${
-                    filters.segment !== 'all' || openMenu === 'segment'
-                      ? 'text-[#111111]'
-                      : 'text-[#595651] hover:text-[#111111]'
-                  }`}
-                >
-                  <span>
-                    Segment{filters.segment !== 'all' ? ` · ${filters.segment}` : ''}
-                  </span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                      openMenu === 'segment' ? 'rotate-180' : ''
+              {/* Desktop Horizontal Framed Filter Triggers */}
+              <div className="hidden items-center gap-2 lg:flex">
+                {/* Segment Dropdown */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setOpenMenu(openMenu === 'segment' ? null : 'segment')}
+                    aria-expanded={openMenu === 'segment'}
+                    className={`inline-flex h-10 items-center gap-2 border px-3.5 text-[11px] font-medium uppercase tracking-[0.15em] whitespace-nowrap shrink-0 transition-colors ${
+                      filters.segment !== 'all' || openMenu === 'segment'
+                        ? 'border-[#111111] bg-[#EAE6DE] text-[#111111]'
+                        : 'border-[#111111]/20 bg-[#F2F0EB] text-[#2F2D29] hover:border-[#111111] hover:text-[#111111]'
                     }`}
-                  />
-                </button>
-                <AnimatePresence>
-                  {openMenu === 'segment' && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 4 }}
-                      transition={{ duration: 0.16 }}
-                      className="absolute left-0 top-full z-40 mt-2 w-48 border border-[#111111]/18 bg-[#F2F0EB] p-2"
-                    >
-                      {(['all', 'men', 'women', 'unisex'] as AudienceSegment[]).map((seg) => {
-                        const active = filters.segment === seg;
-                        return (
-                          <button
-                            key={seg}
-                            type="button"
-                            onClick={() => {
-                              onChangeFilters({ ...filters, segment: seg });
-                              setOpenMenu(null);
-                            }}
-                            className={`flex w-full items-center justify-between px-3 py-2 text-left text-[11px] uppercase tracking-[0.16em] transition-colors ${
-                              active
-                                ? 'bg-[#111111] text-[#F2F0EB]'
-                                : 'text-[#111111] hover:bg-[#E4E0D8]'
-                            }`}
-                          >
-                            <span>{seg === 'all' ? 'All Segments' : seg}</span>
-                          </button>
-                        );
-                      })}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
+                  >
+                    <span>
+                      Segment{filters.segment !== 'all' ? `: ${filters.segment}` : ''}
+                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                        openMenu === 'segment' ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  <AnimatePresence>
+                    {openMenu === 'segment' && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 4 }}
+                        transition={{ duration: 0.16 }}
+                        className="absolute left-0 top-full z-40 mt-2 w-56 border border-[#111111]/25 bg-[#F2F0EB] p-2.5 shadow-xl"
+                      >
+                        <p className="px-3 pb-2 font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#4B4742]">
+                          Audience Segment
+                        </p>
+                        <div className="space-y-1">
+                          {(['all', 'men', 'women', 'unisex'] as AudienceSegment[]).map((seg) => {
+                            const active = filters.segment === seg;
+                            return (
+                              <button
+                                key={seg}
+                                type="button"
+                                onClick={() => {
+                                  onChangeFilters({ ...filters, segment: seg });
+                                  setOpenMenu(null);
+                                }}
+                                className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-[11px] uppercase tracking-[0.16em] transition-colors ${
+                                  active
+                                    ? 'bg-[#111111] text-[#F2F0EB]'
+                                    : 'text-[#111111] hover:bg-[#E4E0D8]'
+                                }`}
+                              >
+                                <span>{seg === 'all' ? 'All Segments' : seg}</span>
+                                {active && <Check className="h-3.5 w-3.5" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
 
-              {/* Fit Dropdown */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setOpenMenu(openMenu === 'fit' ? null : 'fit')}
-                  aria-expanded={openMenu === 'fit'}
-                  className={`inline-flex items-center gap-1.5 py-2 text-[11px] font-medium uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-colors ${
-                    filters.fits.length > 0 || openMenu === 'fit'
-                      ? 'text-[#111111]'
-                      : 'text-[#595651] hover:text-[#111111]'
-                  }`}
-                >
-                  <span>Fit{filters.fits.length > 0 ? ` (${filters.fits.length})` : ''}</span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                      openMenu === 'fit' ? 'rotate-180' : ''
+                {/* Fit Dropdown */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setOpenMenu(openMenu === 'fit' ? null : 'fit')}
+                    aria-expanded={openMenu === 'fit'}
+                    className={`inline-flex h-10 items-center gap-2 border px-3.5 text-[11px] font-medium uppercase tracking-[0.15em] whitespace-nowrap shrink-0 transition-colors ${
+                      filters.fits.length > 0 || openMenu === 'fit'
+                        ? 'border-[#111111] bg-[#EAE6DE] text-[#111111]'
+                        : 'border-[#111111]/20 bg-[#F2F0EB] text-[#2F2D29] hover:border-[#111111] hover:text-[#111111]'
                     }`}
-                  />
-                </button>
-                <AnimatePresence>
-                  {openMenu === 'fit' && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 4 }}
-                      transition={{ duration: 0.16 }}
-                      className="absolute left-0 top-full z-40 mt-2 w-52 border border-[#111111]/18 bg-[#F2F0EB] p-2"
-                    >
-                      {FIT_OPTIONS.map((opt) => {
-                        const active = filters.fits.includes(opt.value);
-                        return (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() =>
-                              onChangeFilters({
-                                ...filters,
-                                fits: toggleArrayValue<FitFilter>(filters.fits, opt.value),
-                              })
-                            }
-                            className={`flex w-full items-center justify-between px-3 py-2 text-left text-[11px] uppercase tracking-[0.16em] transition-colors ${
-                              active
-                                ? 'bg-[#111111] text-[#F2F0EB]'
-                                : 'text-[#111111] hover:bg-[#E4E0D8]'
-                            }`}
-                          >
-                            <span>{opt.label}</span>
-                            {active && <span>×</span>}
-                          </button>
-                        );
-                      })}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              {/* GSM Dropdown */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setOpenMenu(openMenu === 'gsm' ? null : 'gsm')}
-                  aria-expanded={openMenu === 'gsm'}
-                  className={`inline-flex items-center gap-1.5 py-2 text-[11px] font-medium uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-colors ${
-                    filters.gsms.length > 0 || openMenu === 'gsm'
-                      ? 'text-[#111111]'
-                      : 'text-[#595651] hover:text-[#111111]'
-                  }`}
-                >
-                  <span>GSM{filters.gsms.length > 0 ? ` (${filters.gsms.length})` : ''}</span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                      openMenu === 'gsm' ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-                <AnimatePresence>
-                  {openMenu === 'gsm' && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 4 }}
-                      transition={{ duration: 0.16 }}
-                      className="absolute left-0 top-full z-40 mt-2 w-60 border border-[#111111]/18 bg-[#F2F0EB] p-2"
-                    >
-                      {GSM_OPTIONS.map((opt) => {
-                        const active = filters.gsms.includes(opt.value);
-                        return (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() =>
-                              onChangeFilters({
-                                ...filters,
-                                gsms: toggleArrayValue<GsmFilter>(filters.gsms, opt.value),
-                              })
-                            }
-                            className={`flex w-full items-center justify-between px-3 py-2 text-left text-[11px] uppercase tracking-[0.14em] transition-colors ${
-                              active
-                                ? 'bg-[#111111] text-[#F2F0EB]'
-                                : 'text-[#111111] hover:bg-[#E4E0D8]'
-                            }`}
-                          >
-                            <span>{opt.label}</span>
-                            <span className="font-mono-tabular text-[10px] opacity-70">
-                              {opt.range}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              {/* Colour Dropdown */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setOpenMenu(openMenu === 'color' ? null : 'color')}
-                  aria-expanded={openMenu === 'color'}
-                  className={`inline-flex items-center gap-1.5 py-2 text-[11px] font-medium uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-colors ${
-                    filters.colors.length > 0 || openMenu === 'color'
-                      ? 'text-[#111111]'
-                      : 'text-[#595651] hover:text-[#111111]'
-                  }`}
-                >
-                  <span>
-                    Colour{filters.colors.length > 0 ? ` (${filters.colors.length})` : ''}
-                  </span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                      openMenu === 'color' ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-                <AnimatePresence>
-                  {openMenu === 'color' && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 4 }}
-                      transition={{ duration: 0.16 }}
-                      className="absolute left-0 top-full z-40 mt-2 w-56 border border-[#111111]/18 bg-[#F2F0EB] p-2"
-                    >
-                      {COLOR_FAMILY_OPTIONS.map((opt) => {
-                        const active = filters.colors.includes(opt.value);
-                        return (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() =>
-                              onChangeFilters({
-                                ...filters,
-                                colors: toggleArrayValue<ColorFamilyFilter>(
-                                  filters.colors,
-                                  opt.value
-                                ),
-                              })
-                            }
-                            className={`flex w-full items-center justify-between px-3 py-2 text-left text-[11px] uppercase tracking-[0.16em] transition-colors ${
-                              active
-                                ? 'bg-[#111111] text-[#F2F0EB]'
-                                : 'text-[#111111] hover:bg-[#E4E0D8]'
-                            }`}
-                          >
-                            <span className="flex items-center gap-2.5">
-                              <span
-                                className="h-3 w-3 border border-[#111111]/25"
-                                style={{ backgroundColor: opt.hex }}
-                              />
-                              <span>{opt.label}</span>
-                            </span>
-                            {active && <span>×</span>}
-                          </button>
-                        );
-                      })}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              {/* Price INR Dropdown */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setOpenMenu(openMenu === 'price' ? null : 'price')}
-                  aria-expanded={openMenu === 'price'}
-                  className={`inline-flex items-center gap-1.5 py-2 text-[11px] font-medium uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-colors ${
-                    filters.minPrice !== null ||
-                    filters.maxPrice !== null ||
-                    openMenu === 'price'
-                      ? 'text-[#111111]'
-                      : 'text-[#595651] hover:text-[#111111]'
-                  }`}
-                >
-                  <span>Price (INR)</span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                      openMenu === 'price' ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-                <AnimatePresence>
-                  {openMenu === 'price' && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 4 }}
-                      transition={{ duration: 0.16 }}
-                      className="absolute left-0 top-full z-40 mt-2 w-72 border border-[#111111]/18 bg-[#F2F0EB] p-4"
-                    >
-                      <div className="grid grid-cols-2 gap-3">
-                        <label className="block">
-                          <span className="text-[10px] uppercase tracking-[0.16em] text-[#595651]">
-                            Min (₹)
+                  >
+                    <span>Fit{filters.fits.length > 0 ? ` (${filters.fits.length})` : ''}</span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                        openMenu === 'fit' ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  <AnimatePresence>
+                    {openMenu === 'fit' && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 4 }}
+                        transition={{ duration: 0.16 }}
+                        className="absolute left-0 top-full z-40 mt-2 w-60 border border-[#111111]/25 bg-[#F2F0EB] p-2.5 shadow-xl"
+                      >
+                        <div className="flex items-center justify-between px-3 pb-2">
+                          <span className="font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#4B4742]">
+                            Silhouette Fit
                           </span>
-                          <input
-                            type="number"
-                            min={0}
-                            step={500}
-                            value={filters.minPrice ?? ''}
-                            placeholder={String(catalogBounds.min)}
-                            onChange={(e) => {
-                              const raw = e.target.value;
-                              onChangeFilters({
-                                ...filters,
-                                minPrice: raw === '' ? null : Math.max(0, Number(raw)),
-                              });
-                            }}
-                            className="font-mono-tabular mt-1 w-full border-b border-[#111111]/30 bg-transparent py-1.5 text-sm text-[#111111] outline-none focus:border-[#111111]"
-                          />
-                        </label>
-                        <label className="block">
-                          <span className="text-[10px] uppercase tracking-[0.16em] text-[#595651]">
-                            Max (₹)
+                          {filters.fits.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => onChangeFilters({ ...filters, fits: [] })}
+                              className="text-[10px] uppercase tracking-[0.14em] text-[#111111] underline underline-offset-4"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
+                        <div className="space-y-1">
+                          {FIT_OPTIONS.map((opt) => {
+                            const active = filters.fits.includes(opt.value);
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                onClick={() =>
+                                  onChangeFilters({
+                                    ...filters,
+                                    fits: toggleArrayValue<FitFilter>(filters.fits, opt.value),
+                                  })
+                                }
+                                className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-[11px] uppercase tracking-[0.16em] transition-colors ${
+                                  active
+                                    ? 'bg-[#111111] text-[#F2F0EB]'
+                                    : 'text-[#111111] hover:bg-[#E4E0D8]'
+                                }`}
+                              >
+                                <span>{opt.label}</span>
+                                {active && <Check className="h-3.5 w-3.5" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* GSM Dropdown */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setOpenMenu(openMenu === 'gsm' ? null : 'gsm')}
+                    aria-expanded={openMenu === 'gsm'}
+                    className={`inline-flex h-10 items-center gap-2 border px-3.5 text-[11px] font-medium uppercase tracking-[0.15em] whitespace-nowrap shrink-0 transition-colors ${
+                      filters.gsms.length > 0 || openMenu === 'gsm'
+                        ? 'border-[#111111] bg-[#EAE6DE] text-[#111111]'
+                        : 'border-[#111111]/20 bg-[#F2F0EB] text-[#2F2D29] hover:border-[#111111] hover:text-[#111111]'
+                    }`}
+                  >
+                    <span>Weight{filters.gsms.length > 0 ? ` (${filters.gsms.length})` : ''}</span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                        openMenu === 'gsm' ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  <AnimatePresence>
+                    {openMenu === 'gsm' && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 4 }}
+                        transition={{ duration: 0.16 }}
+                        className="absolute left-0 top-full z-40 mt-2 w-72 border border-[#111111]/25 bg-[#F2F0EB] p-2.5 shadow-xl"
+                      >
+                        <div className="flex items-center justify-between px-3 pb-2">
+                          <span className="font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#4B4742]">
+                            Fabric Weight (GSM)
                           </span>
-                          <input
-                            type="number"
-                            min={0}
-                            step={500}
-                            value={filters.maxPrice ?? ''}
-                            placeholder={String(catalogBounds.max)}
-                            onChange={(e) => {
-                              const raw = e.target.value;
-                              onChangeFilters({
-                                ...filters,
-                                maxPrice: raw === '' ? null : Math.max(0, Number(raw)),
-                              });
-                            }}
-                            className="font-mono-tabular mt-1 w-full border-b border-[#111111]/30 bg-transparent py-1.5 text-sm text-[#111111] outline-none focus:border-[#111111]"
-                          />
-                        </label>
-                      </div>
-                      <div className="mt-4 flex items-center justify-between text-[10px] uppercase tracking-[0.14em] text-[#595651]">
-                        <span>
-                          Range: {formatInr(catalogBounds.min)}–{formatInr(catalogBounds.max)}
-                        </span>
-                        {(filters.minPrice !== null || filters.maxPrice !== null) && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onChangeFilters({ ...filters, minPrice: null, maxPrice: null })
-                            }
-                            className="text-[#111111] underline underline-offset-4"
-                          >
-                            Reset
-                          </button>
-                        )}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                          {filters.gsms.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => onChangeFilters({ ...filters, gsms: [] })}
+                              className="text-[10px] uppercase tracking-[0.14em] text-[#111111] underline underline-offset-4"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
+                        <div className="space-y-1">
+                          {GSM_OPTIONS.map((opt) => {
+                            const active = filters.gsms.includes(opt.value);
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                onClick={() =>
+                                  onChangeFilters({
+                                    ...filters,
+                                    gsms: toggleArrayValue<GsmFilter>(filters.gsms, opt.value),
+                                  })
+                                }
+                                className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-[11px] uppercase tracking-[0.14em] transition-colors ${
+                                  active
+                                    ? 'bg-[#111111] text-[#F2F0EB]'
+                                    : 'text-[#111111] hover:bg-[#E4E0D8]'
+                                }`}
+                              >
+                                <span>{opt.label}</span>
+                                <span className="flex items-center gap-2 font-mono-tabular text-[10px] opacity-80">
+                                  <span>{opt.range}</span>
+                                  {active && <Check className="h-3.5 w-3.5" />}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* Colour Dropdown */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setOpenMenu(openMenu === 'color' ? null : 'color')}
+                    aria-expanded={openMenu === 'color'}
+                    className={`inline-flex h-10 items-center gap-2 border px-3.5 text-[11px] font-medium uppercase tracking-[0.15em] whitespace-nowrap shrink-0 transition-colors ${
+                      filters.colors.length > 0 || openMenu === 'color'
+                        ? 'border-[#111111] bg-[#EAE6DE] text-[#111111]'
+                        : 'border-[#111111]/20 bg-[#F2F0EB] text-[#2F2D29] hover:border-[#111111] hover:text-[#111111]'
+                    }`}
+                  >
+                    <span>
+                      Colour{filters.colors.length > 0 ? ` (${filters.colors.length})` : ''}
+                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                        openMenu === 'color' ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  <AnimatePresence>
+                    {openMenu === 'color' && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 4 }}
+                        transition={{ duration: 0.16 }}
+                        className="absolute left-0 top-full z-40 mt-2 w-64 border border-[#111111]/25 bg-[#F2F0EB] p-2.5 shadow-xl"
+                      >
+                        <div className="flex items-center justify-between px-3 pb-2">
+                          <span className="font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#4B4742]">
+                            Colour Tone
+                          </span>
+                          {filters.colors.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => onChangeFilters({ ...filters, colors: [] })}
+                              className="text-[10px] uppercase tracking-[0.14em] text-[#111111] underline underline-offset-4"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
+                        <div className="space-y-1">
+                          {COLOR_FAMILY_OPTIONS.map((opt) => {
+                            const active = filters.colors.includes(opt.value);
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                onClick={() =>
+                                  onChangeFilters({
+                                    ...filters,
+                                    colors: toggleArrayValue<ColorFamilyFilter>(
+                                      filters.colors,
+                                      opt.value
+                                    ),
+                                  })
+                                }
+                                className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-[11px] uppercase tracking-[0.16em] transition-colors ${
+                                  active
+                                    ? 'bg-[#111111] text-[#F2F0EB]'
+                                    : 'text-[#111111] hover:bg-[#E4E0D8]'
+                                }`}
+                              >
+                                <span className="flex items-center gap-2.5">
+                                  <span
+                                    className="h-3.5 w-3.5 border border-[#111111]/30"
+                                    style={{ backgroundColor: opt.hex }}
+                                  />
+                                  <span>{opt.label}</span>
+                                </span>
+                                {active && <Check className="h-3.5 w-3.5" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* Price INR Dropdown */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setOpenMenu(openMenu === 'price' ? null : 'price')}
+                    aria-expanded={openMenu === 'price'}
+                    className={`inline-flex h-10 items-center gap-2 border px-3.5 text-[11px] font-medium uppercase tracking-[0.15em] whitespace-nowrap shrink-0 transition-colors ${
+                      filters.minPrice !== null ||
+                      filters.maxPrice !== null ||
+                      openMenu === 'price'
+                        ? 'border-[#111111] bg-[#EAE6DE] text-[#111111]'
+                        : 'border-[#111111]/20 bg-[#F2F0EB] text-[#2F2D29] hover:border-[#111111] hover:text-[#111111]'
+                    }`}
+                  >
+                    <span>Price (INR)</span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                        openMenu === 'price' ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  <AnimatePresence>
+                    {openMenu === 'price' && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 4 }}
+                        transition={{ duration: 0.16 }}
+                        className="absolute left-0 top-full z-40 mt-2 w-80 border border-[#111111]/25 bg-[#F2F0EB] p-4 shadow-xl"
+                      >
+                        <p className="mb-3 font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#4B4742]">
+                          Price Range (INR)
+                        </p>
+                        <div className="grid grid-cols-2 gap-3">
+                          <label className="block">
+                            <span className="text-[10px] uppercase tracking-[0.16em] text-[#4B4742]">
+                              Min (₹)
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              step={500}
+                              value={filters.minPrice ?? ''}
+                              placeholder={String(catalogBounds.min)}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                onChangeFilters({
+                                  ...filters,
+                                  minPrice: raw === '' ? null : Math.max(0, Number(raw)),
+                                });
+                              }}
+                              className="font-mono-tabular mt-1 w-full border border-[#111111]/25 bg-transparent px-2.5 py-2 text-sm text-[#111111] placeholder-[#6B665F] outline-none focus:border-[#111111]"
+                            />
+                          </label>
+                          <label className="block">
+                            <span className="text-[10px] uppercase tracking-[0.16em] text-[#4B4742]">
+                              Max (₹)
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              step={500}
+                              value={filters.maxPrice ?? ''}
+                              placeholder={String(catalogBounds.max)}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                onChangeFilters({
+                                  ...filters,
+                                  maxPrice: raw === '' ? null : Math.max(0, Number(raw)),
+                                });
+                              }}
+                              className="font-mono-tabular mt-1 w-full border border-[#111111]/25 bg-transparent px-2.5 py-2 text-sm text-[#111111] placeholder-[#6B665F] outline-none focus:border-[#111111]"
+                            />
+                          </label>
+                        </div>
+                        <div className="mt-4 flex items-center justify-between text-[10px] uppercase tracking-[0.14em] text-[#4B4742]">
+                          <span>
+                            Range: {formatInr(catalogBounds.min)}–{formatInr(catalogBounds.max)}
+                          </span>
+                          {(filters.minPrice !== null || filters.maxPrice !== null) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onChangeFilters({ ...filters, minPrice: null, maxPrice: null })
+                              }
+                              className="text-[#111111] underline underline-offset-4"
+                            >
+                              Reset
+                            </button>
+                          )}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
               </div>
             </div>
 
-            {/* Mobile Filter Drawer Trigger */}
-            <button
-              type="button"
-              onClick={() => setMobileDrawerOpen(true)}
-              className="inline-flex h-10 items-center gap-2 border border-[#111111]/25 px-3.5 text-[11px] font-medium uppercase tracking-[0.16em] text-[#111111] whitespace-nowrap shrink-0 lg:hidden"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span>Filters{activeCount > 0 ? ` (${activeCount})` : ''}</span>
-            </button>
-
             {/* Right Sort Control */}
-            <div className="flex items-center gap-4 shrink-0">
+            <div className="flex items-center gap-3 shrink-0">
               {activeCount > 0 && (
                 <button
                   type="button"
                   onClick={() => onChangeFilters({ ...DEFAULT_COLLECTION_FILTERS })}
-                  className="hidden text-[11px] font-medium uppercase tracking-[0.16em] text-[#595651] underline underline-offset-4 transition-colors hover:text-[#111111] xl:inline"
+                  className="hidden text-[11px] font-medium uppercase tracking-[0.16em] text-[#4B4742] underline underline-offset-4 transition-colors hover:text-[#111111] xl:inline"
                 >
                   Clear All
                 </button>
               )}
 
-              <label className="flex items-center gap-2.5 text-[11px] uppercase tracking-[0.16em]">
-                <span className="hidden text-[#595651] sm:inline">Sort</span>
+              <label className="flex h-10 items-center gap-2 border border-[#111111]/22 bg-[#F2F0EB] px-3 text-[11px] uppercase tracking-[0.14em]">
+                <span className="hidden text-[#4B4742] sm:inline">Sort:</span>
                 <select
                   value={filters.sort}
                   onChange={(e) =>
                     onChangeFilters({ ...filters, sort: e.target.value as SortOption })
                   }
                   aria-label="Sort collection products"
-                  className="border-b border-[#111111]/30 bg-transparent py-1 pr-2 text-[11px] font-medium uppercase tracking-[0.14em] text-[#111111] outline-none focus:border-[#111111]"
+                  className="bg-transparent pr-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#111111] outline-none"
                 >
                   {SORT_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -668,13 +726,16 @@ export function CollectionPage({
 
           {/* Active Filter Bar (only visible when filters are active) */}
           {activeTokens.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 border-t border-[#111111]/10 py-3">
+            <div className="flex flex-wrap items-center gap-2.5 border-t border-[#111111]/12 py-3.5">
+              <span className="font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#4B4742]">
+                Active:
+              </span>
               {activeTokens.map((token) => (
                 <button
                   key={token.id}
                   type="button"
                   onClick={token.remove}
-                  className="inline-flex items-center gap-2 border border-[#111111]/25 bg-[#E7E3DB] px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.16em] text-[#111111] transition-colors hover:border-[#111111] hover:bg-[#111111] hover:text-[#F2F0EB]"
+                  className="inline-flex items-center gap-2 border border-[#111111]/28 bg-[#EAE6DE] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-[#111111] transition-colors hover:border-[#111111] hover:bg-[#111111] hover:text-[#F2F0EB]"
                 >
                   <span>{token.label}</span>
                   <X className="h-3 w-3" />
@@ -683,7 +744,7 @@ export function CollectionPage({
               <button
                 type="button"
                 onClick={() => onChangeFilters({ ...DEFAULT_COLLECTION_FILTERS })}
-                className="ml-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#595651] underline underline-offset-4 transition-colors hover:text-[#111111]"
+                className="ml-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#4B4742] underline underline-offset-4 transition-colors hover:text-[#111111]"
               >
                 Clear All
               </button>
@@ -734,7 +795,7 @@ export function CollectionPage({
                   className={`group flex flex-col ${getEditorialSlotClass(idx, results.length)}`}
                 >
                   {/* Image Container with Hover Back/Detail Crossfade & Quick-Add */}
-                  <div className="relative overflow-hidden bg-[#DDD9D0]">
+                  <div className="relative overflow-hidden border border-[#111111]/10 bg-[#DDD9D0]">
                     <button
                       type="button"
                       onClick={() => onOpenProduct(product, activeColor.id)}
@@ -763,7 +824,7 @@ export function CollectionPage({
                         />
                       </div>
 
-                      <div className="pointer-events-none absolute left-3 top-3 hidden text-[10px] font-medium uppercase tracking-[0.2em] text-[#F2F0EB] opacity-0 drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)] transition-opacity duration-300 group-hover:opacity-100 sm:block">
+                      <div className="pointer-events-none absolute left-3 top-3 hidden border border-[#F2F0EB]/22 bg-[#080808]/88 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.18em] text-[#F2F0EB] opacity-0 backdrop-blur-xs transition-opacity duration-300 group-hover:opacity-100 sm:block">
                         {secondaryLabel}
                       </div>
                     </button>
@@ -777,7 +838,7 @@ export function CollectionPage({
                       }}
                       aria-label={isSaved ? `Remove ${product.name} from saved` : `Save ${product.name}`}
                       aria-pressed={isSaved}
-                      className={`absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center transition-colors active:scale-95 sm:right-3 sm:top-3 sm:h-10 sm:w-10 ${
+                      className={`absolute right-2.5 top-2.5 flex h-10 w-10 items-center justify-center transition-colors active:scale-95 sm:right-3 sm:top-3 ${
                         isSaved
                           ? 'bg-[#111111] text-[#F2F0EB]'
                           : 'bg-[#F2F0EB]/88 text-[#111111] hover:bg-[#111111] hover:text-[#F2F0EB]'
@@ -810,10 +871,10 @@ export function CollectionPage({
                                   ? `${product.name} size ${size} out of stock`
                                   : `Quick add ${product.name} size ${size}`
                               }
-                              className={`h-8 border text-[11px] font-medium uppercase tracking-[0.08em] transition-colors ${
+                              className={`h-9 border text-[11px] font-medium uppercase tracking-[0.08em] transition-colors ${
                                 outOfStock
-                                  ? 'cursor-not-allowed border-[#F2F0EB]/10 text-[#898989] line-through'
-                                  : 'border-[#F2F0EB]/22 hover:border-[#F2F0EB] hover:bg-[#F2F0EB] hover:text-[#111111]'
+                                  ? 'cursor-not-allowed border-[#F2F0EB]/15 bg-[#F2F0EB]/5 text-[#A39D94] line-through'
+                                  : 'border-[#F2F0EB]/28 hover:border-[#F2F0EB] hover:bg-[#F2F0EB] hover:text-[#111111]'
                               }`}
                             >
                               {size}
@@ -827,7 +888,7 @@ export function CollectionPage({
                   {/* Swiss Hairline Product Metadata */}
                   <div className="mt-3.5 flex flex-1 flex-col justify-between gap-3 border-t border-[#111111]/14 pt-3.5 sm:mt-4 sm:pt-4">
                     <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] uppercase tracking-[0.15em] text-[#595651] sm:text-[11px]">
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] uppercase tracking-[0.15em] text-[#4B4742] sm:text-[11px]">
                         <span className="font-mono-tabular">{product.sku}</span>
                         <span>{product.gsm}</span>
                       </div>
@@ -845,7 +906,7 @@ export function CollectionPage({
                         </span>
                       </div>
 
-                      <p className="hidden text-xs text-[#595651] sm:block">{product.fabric}</p>
+                      <p className="hidden text-xs text-[#4B4742] sm:block">{product.fabric}</p>
                     </div>
 
                     {/* Swatches + Explore */}
@@ -865,18 +926,18 @@ export function CollectionPage({
                               }
                               aria-label={`Select ${color.name} colour for ${product.name}`}
                               aria-pressed={isSelected}
-                              className={`flex h-6 w-6 items-center justify-center border transition-colors ${
-                                isSelected ? 'border-[#111111]' : 'border-transparent hover:border-[#111111]/40'
+                              className={`flex h-8 w-8 items-center justify-center border transition-all duration-200 ${
+                                isSelected ? 'border-[#111111] ring-1 ring-[#111111]/30' : 'border-transparent hover:border-[#111111]/45'
                               }`}
                             >
                               <span
-                                className="h-3 w-3 border border-[#111111]/15"
+                                className="h-4 w-4 border border-[#111111]/25"
                                 style={{ backgroundColor: color.hex }}
                               />
                             </button>
                           );
                         })}
-                        <span className="ml-1 hidden truncate text-[10px] uppercase tracking-[0.14em] text-[#595651] md:inline">
+                        <span className="ml-1 hidden truncate text-[11px] uppercase tracking-[0.14em] text-[#4B4742] md:inline">
                           {activeColor.name}
                         </span>
                       </div>
@@ -884,15 +945,15 @@ export function CollectionPage({
                       <button
                         type="button"
                         onClick={() => onOpenProduct(product, activeColor.id)}
-                        className="inline-flex w-fit items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#111111] whitespace-nowrap shrink-0 underline-offset-4 hover:underline sm:text-[11px]"
+                        className="vanta-link-underline group/exp inline-flex w-fit items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#111111] whitespace-nowrap shrink-0"
                       >
                         <span>Explore</span>
-                        <ArrowUpRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                        <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/exp:translate-x-0.5 group-hover/exp:-translate-y-0.5" />
                       </button>
                     </div>
 
                     {/* Touch Quick-Add for Mobile & Tablet */}
-                    <div className="grid grid-cols-4 gap-1 lg:hidden">
+                    <div className="grid grid-cols-4 gap-1.5 lg:hidden">
                       {quickSizes.map((size) => {
                         const stockCount = getVariantStockCount(product, activeColor.id, size);
                         const outOfStock = stockCount !== null && stockCount <= 0;
@@ -907,10 +968,10 @@ export function CollectionPage({
                                 ? `${product.name} size ${size} out of stock`
                                 : `Quick add ${product.name} size ${size}`
                             }
-                            className={`h-8 border text-[10px] font-medium uppercase tracking-[0.06em] ${
+                            className={`h-10 border text-[11px] font-medium uppercase tracking-[0.06em] transition-colors ${
                               outOfStock
-                                ? 'cursor-not-allowed border-[#111111]/12 text-[#898989] line-through'
-                                : 'border-[#111111]/20 text-[#111111] active:bg-[#111111] active:text-[#F2F0EB]'
+                                ? 'cursor-not-allowed border-[#111111]/15 bg-[#EAE6DE]/75 text-[#6B665F] line-through'
+                                : 'border-[#111111]/22 text-[#111111] active:bg-[#111111] active:text-[#F2F0EB]'
                             }`}
                           >
                             {size}
@@ -933,14 +994,14 @@ export function CollectionPage({
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="w-fit text-[#111111] underline underline-offset-4 transition-opacity hover:opacity-65"
+            className="vanta-link-underline w-fit text-[#111111] transition-opacity hover:opacity-75"
           >
             Back to Top
           </button>
         </div>
       </section>
 
-      {/* Mobile Compact Filter Drawer */}
+      {/* Complete All-Filters Drawer (Desktop & Mobile) */}
       <AnimatePresence>
         {mobileDrawerOpen && (
           <motion.div
@@ -949,7 +1010,7 @@ export function CollectionPage({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.22 }}
             onClick={() => setMobileDrawerOpen(false)}
-            className="fixed inset-0 z-50 flex justify-end bg-[#080808]/75 backdrop-blur-sm lg:hidden"
+            className="fixed inset-0 z-50 flex justify-end bg-[#080808]/75 backdrop-blur-sm"
             role="dialog"
             aria-modal="true"
             aria-label="Filter Collection"
@@ -960,7 +1021,7 @@ export function CollectionPage({
               exit={{ x: '100%' }}
               transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="flex h-full w-full max-w-[380px] flex-col bg-[#F2F0EB] text-[#111111]"
+              className="flex h-full w-full max-w-[420px] flex-col bg-[#F2F0EB] text-[#111111] shadow-2xl"
             >
               <div className="flex items-center justify-between border-b border-[#111111]/14 px-5 py-4">
                 <h2 className="font-display text-2xl font-bold uppercase tracking-[0.06em]">

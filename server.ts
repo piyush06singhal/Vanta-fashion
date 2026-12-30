@@ -17,7 +17,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
-const MODEL_NAME = 'gemini-helium';
+const MODEL_NAME = 'gemini-3.5-flash-lite';
 const REQUEST_TIMEOUT_MS = 25000;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 25;
@@ -388,14 +388,18 @@ function getGeminiClient(): GoogleGenAI {
   return cachedClient;
 }
 
+type ThinkingLevel = 'minimal' | 'low' | 'medium' | 'high';
+
 async function callGeminiJsonOnce<T>({
   systemInstruction,
   prompt,
   schema,
+  thinkingLevel = 'low',
 }: {
   systemInstruction: string;
   prompt: string;
   schema: Record<string, unknown>;
+  thinkingLevel?: ThinkingLevel;
 }): Promise<T> {
   const ai = getGeminiClient();
 
@@ -419,7 +423,7 @@ async function callGeminiJsonOnce<T>({
         input: prompt,
         system_instruction: systemInstruction,
         generation_config: {
-          thinking_level: 'low',
+          thinking_level: thinkingLevel,
         },
         response_format: {
           type: 'text',
@@ -491,6 +495,7 @@ async function callGeminiJson<T>(args: {
   systemInstruction: string;
   prompt: string;
   schema: Record<string, unknown>;
+  thinkingLevel?: ThinkingLevel;
 }): Promise<T> {
   try {
     return await callGeminiJsonOnce<T>(args);
@@ -654,6 +659,30 @@ function formatCatalogForPrompt(catalog: CatalogSnapshotItem[]): string {
       subtitle: p.subtitle,
       description: p.description,
       details: p.details.slice(0, 5),
+    }))
+  );
+}
+
+function formatCatalogForCompactPrompt(catalog: CatalogSnapshotItem[]): string {
+  return JSON.stringify(
+    catalog.map((p) => ({
+      id: p.id,
+      sku: p.sku,
+      name: p.name,
+      subtitle: p.subtitle,
+      category: p.category,
+      segment: p.segment,
+      collection: p.collection,
+      priceInr: p.priceInr,
+      gsm: p.gsm,
+      fabric: p.fabric,
+      fit: p.fit,
+      colors: p.colors.map((c) => c.name),
+      sizes: p.sizes,
+      inStock: p.inStock,
+      inStockSizes: p.inStockSizes,
+      lowStock: p.lowStock,
+      description: p.description.slice(0, 180),
     }))
   );
 }
@@ -936,7 +965,7 @@ async function startServer(): Promise<void> {
       const userPrompt = [
         `NATURAL-LANGUAGE SEARCH: "${queryText}"`,
         preferences ? `OPTIONAL STYLE PREFERENCES: ${JSON.stringify(preferences)}` : '',
-        `CATALOG (${catalog.length} garments): ${formatCatalogForPrompt(catalog)}`,
+        `CATALOG (${catalog.length} garments): ${formatCatalogForCompactPrompt(catalog)}`,
         'Return matchedIds ordered from best match to lowest match using exact CATALOG ids only. Match against category, fit, GSM weight, fabric, colorways, segment, priceInr, description, and stock status. Provide up to 3 concise follow-up refinement phrases (e.g., "Under ₹6,000", "Heavyweight fleece"). If nothing truly fits, return an empty matchedIds array and explain why honestly in noMatchReason.',
       ]
         .filter(Boolean)
@@ -951,6 +980,7 @@ async function startServer(): Promise<void> {
         systemInstruction: BASE_SYSTEM_INSTRUCTION,
         prompt: userPrompt,
         schema,
+        thinkingLevel: 'minimal',
       });
 
       const seen = new Set<string>();
@@ -1015,7 +1045,7 @@ async function startServer(): Promise<void> {
       const userPrompt = [
         `CURRENTLY SELECTED PRODUCT IDS: ${JSON.stringify(selectedValid)}`,
         preferences ? `OPTIONAL STYLE PREFERENCES: ${JSON.stringify(preferences)}` : '',
-        `CATALOG: ${formatCatalogForPrompt(catalog)}`,
+        `CATALOG: ${formatCatalogForCompactPrompt(catalog)}`,
         'Suggest 1 to 3 complementary pieces from CATALOG that are NOT already selected, balancing silhouette, fabric weight (GSM), color palette, and missing outfit categories (outerwear, hoodies/tees, trousers, footwear, accessories). Never invent items outside CATALOG.',
       ]
         .filter(Boolean)
@@ -1028,6 +1058,7 @@ async function startServer(): Promise<void> {
         systemInstruction: BASE_SYSTEM_INSTRUCTION,
         prompt: userPrompt,
         schema,
+        thinkingLevel: 'low',
       });
 
       const seen = new Set<string>();

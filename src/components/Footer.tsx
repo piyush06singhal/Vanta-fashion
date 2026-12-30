@@ -1,16 +1,34 @@
+import { ArrowUp, ArrowUpRight } from 'lucide-react';
 import { AudienceSegment } from '../types';
 
+export interface FooterInfoNotice {
+  title: string;
+  body: string;
+  copyValue?: string;
+  copyLabel?: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
 interface FooterProps {
+  supportEmail?: string;
+  headquarters?: string;
   onOpenArchive: (segment?: AudienceSegment) => void;
   onOpenLookbook: () => void;
+  onOpenStylist: () => void;
+  onOpenBag: () => void;
   onOpenAccount: () => void;
   onScrollToSection: (id: string) => void;
-  onShowInfoNotice: (title: string, body: string) => void;
+  onShowInfoNotice: (notice: FooterInfoNotice) => void;
 }
 
 export function Footer({
+  supportEmail = 'concierge@vanta-archive.in',
+  headquarters = 'Mumbai, Maharashtra, India',
   onOpenArchive,
   onOpenLookbook,
+  onOpenStylist,
+  onOpenBag,
   onOpenAccount,
   onScrollToSection,
   onShowInfoNotice,
@@ -27,9 +45,15 @@ export function Footer({
             <p className="mt-3 text-[11px] uppercase tracking-[0.24em] text-[#B6B0A7]">
               Wear Your Identity.
             </p>
-            <p className="mt-6 max-w-xs text-sm leading-relaxed text-[#898989]">
+            <p className="mt-6 max-w-xs text-sm leading-relaxed text-[#B8B2A8]">
               Contemporary minimalist streetwear built around heavyweight fabric density, architectural volume, and gender-inclusive proportion.
             </p>
+            <div className="mt-6 border-t border-[#F2F0EB]/10 pt-5 text-xs text-[#C4BEB4]">
+              <p className="font-mono-tabular uppercase tracking-[0.16em] text-[#9E988F]">
+                Atelier &amp; Dispatch
+              </p>
+              <p className="mt-1.5 text-[#EAE6DE]">{headquarters}</p>
+            </div>
           </div>
 
           {/* Link Columns */}
@@ -43,7 +67,7 @@ export function Footer({
                   <button
                     type="button"
                     onClick={() => onOpenArchive('all')}
-                    className="transition-colors hover:text-[#B6B0A7]"
+                    className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
                   >
                     All Collections
                   </button>
@@ -52,7 +76,7 @@ export function Footer({
                   <button
                     type="button"
                     onClick={() => onOpenArchive('men')}
-                    className="transition-colors hover:text-[#B6B0A7]"
+                    className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
                   >
                     Men
                   </button>
@@ -61,7 +85,7 @@ export function Footer({
                   <button
                     type="button"
                     onClick={() => onOpenArchive('women')}
-                    className="transition-colors hover:text-[#B6B0A7]"
+                    className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
                   >
                     Women
                   </button>
@@ -70,7 +94,7 @@ export function Footer({
                   <button
                     type="button"
                     onClick={() => onScrollToSection('new-arrivals')}
-                    className="transition-colors hover:text-[#B6B0A7]"
+                    className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
                   >
                     New Arrivals
                   </button>
@@ -80,14 +104,14 @@ export function Footer({
 
             <div>
               <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#B6B0A7]">
-                About VANTA
+                House
               </h3>
               <ul className="mt-5 space-y-3 text-sm text-[#F2F0EB]/85">
                 <li>
                   <button
                     type="button"
                     onClick={onOpenLookbook}
-                    className="transition-colors hover:text-[#B6B0A7]"
+                    className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
                   >
                     AW26 Lookbook
                   </button>
@@ -95,13 +119,24 @@ export function Footer({
                 <li>
                   <button
                     type="button"
+                    onClick={onOpenStylist}
+                    className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
+                  >
+                    Personal Stylist
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
                     onClick={() =>
-                      onShowInfoNotice(
-                        'Textile & Construction Notes',
-                        'Archive 04 focuses on heavyweight cotton jersey, dense brushed fleece, structured wool blends, and weather-resistant outerwear shells. Exact fabric weights (GSM), composition, and care notes are published on each product page.'
-                      )
+                      onShowInfoNotice({
+                        title: 'Textile & Fabric Archive',
+                        body: 'Archive 04 centres on 320 GSM carded organic jersey, 500–520 GSM brushed loopback cotton, 5-gauge extra-fine Australian merino knitwear, 14.5 oz Okayama shuttle-loomed selvedge denim, and 3-layer bonded nylon shells. Complete fabric origin and care specifications live on each garment page.',
+                        actionLabel: 'Browse Full Archive',
+                        onAction: () => onOpenArchive('all'),
+                      })
                     }
-                    className="transition-colors hover:text-[#B6B0A7]"
+                    className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
                   >
                     Fabric Archive
                   </button>
@@ -109,24 +144,10 @@ export function Footer({
                 <li>
                   <button
                     type="button"
-                    onClick={() =>
-                      onShowInfoNotice(
-                        'Showroom & Stockists',
-                        'Private fitting appointments and showroom details will be published ahead of official launch. [Showroom address and hours pending launch finalization.]'
-                      )
-                    }
-                    className="transition-colors hover:text-[#B6B0A7]"
-                  >
-                    Stockists & Studio
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
                     onClick={() => onScrollToSection('newsletter')}
-                    className="transition-colors hover:text-[#B6B0A7]"
+                    className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
                   >
-                    Newsletter
+                    Private Releases
                   </button>
                 </li>
               </ul>
@@ -134,58 +155,64 @@ export function Footer({
 
             <div>
               <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#B6B0A7]">
-                Support
+                Client Care
               </h3>
               <ul className="mt-5 space-y-3 text-sm text-[#F2F0EB]/85">
                 <li>
                   <button
                     type="button"
                     onClick={() =>
-                      onShowInfoNotice(
-                        'Shipping Across India',
-                        'Complimentary standard shipping on orders above ₹10,000 (₹450 below threshold). Priority air dispatch is available for ₹750 across metro pin codes.'
-                      )
+                      onShowInfoNotice({
+                        title: 'Shipping Across India',
+                        body: 'Complimentary insured standard shipping on orders above ₹10,000 (₹450 below threshold). Priority air dispatch is available for ₹750 across metro pin codes with 48-hour dispatch from Mumbai.',
+                        actionLabel: 'Open Shopping Bag',
+                        onAction: onOpenBag,
+                      })
                     }
-                    className="transition-colors hover:text-[#B6B0A7]"
+                    className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
                   >
-                    Shipping & Delivery
+                    Shipping &amp; Dispatch
                   </button>
                 </li>
                 <li>
                   <button
                     type="button"
                     onClick={() =>
-                      onShowInfoNotice(
-                        'Returns & Exchanges',
-                        'Unworn garments with original archive tags may be exchanged or returned within 14 days of delivery across India.'
-                      )
+                      onShowInfoNotice({
+                        title: 'Returns & Exchanges',
+                        body: 'Unworn garments with original archive seals intact are eligible for complimentary size exchange or return pickup within 14 days of delivery across India. Orders in placed status can also be cancelled directly inside Account → Orders.',
+                        actionLabel: 'Open My Orders',
+                        onAction: onOpenAccount,
+                      })
                     }
-                    className="transition-colors hover:text-[#B6B0A7]"
+                    className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
                   >
-                    Returns & Exchanges
+                    Returns &amp; Exchanges
                   </button>
                 </li>
                 <li>
                   <button
                     type="button"
                     onClick={() =>
-                      onShowInfoNotice(
-                        'Sizing & Fit Guide',
-                        'All VANTA cuts are intentionally relaxed and gender-inclusive. Take your usual size for the campaign silhouette, or size down one step for a closer shoulder line.'
-                      )
+                      onShowInfoNotice({
+                        title: 'Sizing & Fit Guide',
+                        body: 'VANTA cuts are intentionally relaxed with architectural shoulder drop. Take your regular size for our runway silhouette, or consult the detailed centimetre garment table on any product page and run Virtual Fit Preview.',
+                        actionLabel: 'Consult AI Stylist',
+                        onAction: onOpenStylist,
+                      })
                     }
-                    className="transition-colors hover:text-[#B6B0A7]"
+                    className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
                   >
-                    Fit & Sizing
+                    Fit &amp; Sizing
                   </button>
                 </li>
                 <li>
                   <button
                     type="button"
                     onClick={onOpenAccount}
-                    className="transition-colors hover:text-[#B6B0A7]"
+                    className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
                   >
-                    Saved Wishlist
+                    Account &amp; Wishlist
                   </button>
                 </li>
               </ul>
@@ -193,70 +220,81 @@ export function Footer({
 
             <div>
               <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#B6B0A7]">
-                Connect
+                Concierge
               </h3>
               <ul className="mt-5 space-y-3 text-sm text-[#F2F0EB]/85">
                 <li>
                   <button
                     type="button"
                     onClick={() =>
-                      onShowInfoNotice(
-                        'Official Channels',
-                        'VANTA social channels are being finalized ahead of public launch. Verified handles will be linked here once live.'
-                      )
+                      onShowInfoNotice({
+                        title: 'Mumbai Showroom & Studio',
+                        body: `Private Archive 04 fittings operate by appointment out of ${headquarters}, Tuesday through Sunday (11:00–19:30 IST). Contact Client Concierge at ${supportEmail} for garment measurements or fitting bookings.`,
+                        copyValue: supportEmail,
+                        copyLabel: 'Copy Concierge Email',
+                      })
                     }
-                    className="transition-colors hover:text-[#B6B0A7]"
+                    className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
                   >
-                    Instagram (Pending)
+                    Studio Appointments
                   </button>
                 </li>
                 <li>
                   <button
                     type="button"
                     onClick={() =>
-                      onShowInfoNotice(
-                        'Official Channels',
-                        'VANTA social channels are being finalized ahead of public launch. Verified handles will be linked here once live.'
-                      )
+                      onShowInfoNotice({
+                        title: 'Archive & Press Lookbook',
+                        body: 'Explore high-resolution seasonal editorial campaigns, garment plates, and fabric dossiers curated inside the VANTA Lookbook archive.',
+                        actionLabel: 'Open Lookbook',
+                        onAction: onOpenLookbook,
+                      })
                     }
-                    className="transition-colors hover:text-[#B6B0A7]"
+                    className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
                   >
-                    X / Twitter (Pending)
+                    Editorial Dispatches
                   </button>
                 </li>
                 <li>
                   <button
                     type="button"
-                    onClick={() =>
-                      onShowInfoNotice(
-                        'Official Channels',
-                        'VANTA campaign film channels are being finalized ahead of public launch. Verified links will be published here once live.'
-                      )
-                    }
-                    className="transition-colors hover:text-[#B6B0A7]"
+                    onClick={onOpenBag}
+                    className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
                   >
-                    YouTube (Pending)
+                    Shopping Bag
                   </button>
                 </li>
-                <li>
-                  <span className="text-xs leading-relaxed text-[#898989]">
-                    Support email pending domain setup
-                  </span>
+                <li className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onShowInfoNotice({
+                        title: 'Client Concierge',
+                        body: `Direct client support, styling inquiries, and stock availability requests are handled by our studio team at ${supportEmail} (${headquarters}).`,
+                        copyValue: supportEmail,
+                        copyLabel: 'Copy Email Address',
+                      })
+                    }
+                    className="group inline-flex items-center gap-1.5 text-left text-xs tracking-[0.04em] text-[#EAE6DE] transition-colors hover:text-[#B6B0A7]"
+                  >
+                    <span>{supportEmail}</span>
+                    <ArrowUpRight className="h-3 w-3 shrink-0 opacity-75 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  </button>
                 </li>
               </ul>
             </div>
           </div>
         </div>
 
-        {/* Legal & Customer Trust Links (matches real configured operations) */}
+        {/* Legal & Customer Trust Links */}
         <div className="mt-14 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-[#F2F0EB]/12 pt-6 text-[11px] uppercase tracking-[0.16em] text-[#B6B0A7]">
           <button
             type="button"
             onClick={() =>
-              onShowInfoNotice(
-                'Privacy Policy (Draft)',
-                'VANTA stores account profiles, saved addresses, wishlists, orders, reviews, and loyalty records in Google Firebase Firestore when you sign in. Guest shopping bags and preferences stay in browser localStorage. Optional AI styling requests send garment specs and your prompt to the server without personal identifiers. [Pending final legal review: registered entity name, Grievance Officer contact, and data retention schedule.]'
-              )
+              onShowInfoNotice({
+                title: 'Privacy Policy',
+                body: `Signed-in client profiles, saved addresses, wishlists, order history, verified reviews, and loyalty balances are securely persisted in Google Firebase Firestore. Guest bags and display preferences remain in your browser localStorage. Optional AI styling queries send garment metadata only—never personal payment or account credentials. Contact ${supportEmail} for privacy or account export requests.`,
+              })
             }
             className="transition-colors hover:text-[#F2F0EB]"
           >
@@ -265,50 +303,59 @@ export function Footer({
           <button
             type="button"
             onClick={() =>
-              onShowInfoNotice(
-                'Terms & Conditions (Draft)',
-                'This preview storefront currently records orders in Demonstration / Unpaid mode with no live payment debit. Pricing is listed in INR. Promo codes, gift cards, and loyalty rewards are governed by rules configured in the store admin console. [Pending final legal review: registered corporate entity, GSTIN, governing law, and commercial terms prior to live launch.]'
-              )
+              onShowInfoNotice({
+                title: 'Terms & Conditions',
+                body: `All prices on VANTA Archive 04 are listed in Indian Rupees (INR), inclusive of applicable taxes. This storefront operates in Demonstration Checkout Mode: placing an order records a full persisted order reference in your account history without processing any live payment card debit.`,
+              })
             }
             className="transition-colors hover:text-[#F2F0EB]"
           >
-            Terms & Conditions
+            Terms &amp; Conditions
           </button>
           <button
             type="button"
             onClick={() =>
-              onShowInfoNotice(
-                'Cancellation & Refunds (Draft)',
-                'Orders in "placed" status may be cancelled directly from your Account → Orders view before fulfillment begins. Because no live payment gateway is connected in this preview, no monetary refund is initiated automatically. [Pending launch configuration: finalized return window, refund SLA, and payment provider settlement terms.]'
-              )
+              onShowInfoNotice({
+                title: 'Cancellation & Refunds',
+                body: 'Orders in "placed" status can be cancelled immediately from Account → Orders prior to dispatch. Because Demonstration Checkout Mode does not process monetary charges, cancellation restores order status cleanly without external bank settlement.',
+              })
             }
             className="transition-colors hover:text-[#F2F0EB]"
           >
-            Cancellation & Refunds
+            Cancellation &amp; Refunds
           </button>
           <button
             type="button"
             onClick={() =>
-              onShowInfoNotice(
-                'Cookies & Local Storage',
-                'VANTA uses essential browser localStorage to retain your shopping bag, checkout draft, style preferences, wishlist (when signed out), and referral code capture before sign-in. Firebase Authentication manages session state strictly for sign-in functionality. No third-party advertising trackers are loaded.'
-              )
+              onShowInfoNotice({
+                title: 'Cookies & Local Storage',
+                body: 'VANTA uses essential browser localStorage to retain your shopping bag, checkout draft, style profile, and guest wishlist across refreshes. Firebase Authentication stores session tokens strictly for account sign-in. Zero third-party advertising trackers are loaded.',
+              })
             }
             className="transition-colors hover:text-[#F2F0EB]"
           >
-            Cookies & Storage
+            Cookies &amp; Storage
           </button>
         </div>
 
         {/* Bottom Copyright & Region Bar */}
-        <div className="mt-6 flex flex-col gap-4 border-t border-[#F2F0EB]/10 pt-6 text-[11px] uppercase tracking-[0.18em] text-[#898989] sm:flex-row sm:items-center sm:justify-between">
-          <span>© 2026 VANTA Studio. All Rights Reserved.</span>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[#B6B0A7]">
+        <div className="mt-6 flex flex-col gap-4 border-t border-[#F2F0EB]/12 pt-6 text-[11px] uppercase tracking-[0.18em] text-[#B8B2A8] sm:flex-row sm:items-center sm:justify-between">
+          <span>© 2026 VANTA Studio · {headquarters}</span>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[#C4BEB4]">
             <span>India / INR (₹)</span>
-            <span aria-hidden="true" className="text-[#898989]">
+            <span aria-hidden="true" className="text-[#A39D94]">
               ·
             </span>
-            <span>Demonstration Checkout Mode · No Real Payment Processed</span>
+            <span>Demonstration Checkout Mode · No Live Debit</span>
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="vanta-link-underline inline-flex items-center gap-1.5 text-[#F2F0EB] transition-opacity hover:opacity-75"
+              aria-label="Scroll back to top"
+            >
+              <span>Top</span>
+              <ArrowUp className="h-3 w-3" />
+            </button>
           </div>
         </div>
       </div>

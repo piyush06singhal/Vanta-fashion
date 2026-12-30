@@ -62,7 +62,7 @@ export function TurntableViewer({ frames, productName, filterClass = '' }: Turnt
 
   return (
     <div className="mb-10 border border-[#111111]/15 bg-[#DDD9D0]">
-      <div className="flex items-center justify-between border-b border-[#111111]/12 bg-[#EAE6DE] px-4 py-2.5 text-[10px] uppercase tracking-[0.18em] text-[#595651]">
+      <div className="flex items-center justify-between border-b border-[#111111]/14 bg-[#EAE6DE] px-4 py-3 text-[10px] uppercase tracking-[0.18em] text-[#4B4742]">
         <span className="inline-flex items-center gap-1.5 font-semibold text-[#111111]">
           <RotateCw className="h-3.5 w-3.5" />
           <span>360° Studio Turntable</span>
@@ -99,8 +99,8 @@ export function TurntableViewer({ frames, productName, filterClass = '' }: Turnt
         )}
       </div>
 
-      <div className="flex items-center gap-3 border-t border-[#111111]/12 bg-[#EAE6DE] px-4 py-2.5">
-        <span className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[#595651]">
+      <div className="flex items-center gap-3 border-t border-[#111111]/14 bg-[#EAE6DE] px-4 py-3">
+        <span className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[#4B4742]">
           Drag or slide
         </span>
         <input
@@ -110,7 +110,7 @@ export function TurntableViewer({ frames, productName, filterClass = '' }: Turnt
           value={frameIdx}
           onChange={(e) => setFrameIdx(Number(e.target.value))}
           aria-label={`Rotate ${productName} 360 degree view`}
-          className="h-1 flex-1 accent-[#111111]"
+          className="h-2 flex-1 cursor-pointer accent-[#111111]"
         />
       </div>
     </div>

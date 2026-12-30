@@ -35,9 +35,21 @@ export function SearchOverlay({
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiResult, setAiResult] = useState<AiSearchResponse | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const inFlightControllerRef = useRef<AbortController | null>(null);
+
+  const cancelInFlightAiSearch = () => {
+    if (inFlightControllerRef.current) {
+      inFlightControllerRef.current.abort();
+      inFlightControllerRef.current = null;
+    }
+    setAiLoading(false);
+  };
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      cancelInFlightAiSearch();
+      return;
+    }
     const timer = window.setTimeout(() => inputRef.current?.focus(), 80);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -46,6 +58,7 @@ export function SearchOverlay({
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener('keydown', onKeyDown);
+      cancelInFlightAiSearch();
     };
   }, [open, onClose]);
 
@@ -83,6 +96,9 @@ export function SearchOverlay({
   const handleRunAiSearch = async (overrideQuery?: string) => {
     const q = (overrideQuery ?? query).trim();
     if (q.length < 2) return;
+    inFlightControllerRef.current?.abort();
+    const controller = new AbortController();
+    inFlightControllerRef.current = controller;
     setAiLoading(true);
     setAiError(null);
     try {
@@ -90,9 +106,14 @@ export function SearchOverlay({
         query: q,
         products,
         preferences,
+        signal: controller.signal,
       });
+      if (controller.signal.aborted) return;
       setAiResult(res);
     } catch (err) {
+      if (controller.signal.aborted || (err instanceof AiClientError && err.code === 'AI_ABORTED')) {
+        return;
+      }
       setAiResult(null);
       setAiError(
         err instanceof AiClientError
@@ -100,7 +121,10 @@ export function SearchOverlay({
           : 'AI descriptive search is unavailable right now. Showing standard keyword matches.'
       );
     } finally {
-      setAiLoading(false);
+      if (inFlightControllerRef.current === controller) {
+        inFlightControllerRef.current = null;
+        setAiLoading(false);
+      }
     }
   };
 
@@ -123,240 +147,290 @@ export function SearchOverlay({
           aria-modal="true"
           aria-label="Search VANTA Archive"
         >
-          <div className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col overflow-hidden px-5 py-6 md:px-10 md:py-10">
+          <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col overflow-hidden">
             {/* Search Input Header */}
-            <form
-              onSubmit={handleSubmit}
-              className="flex items-center justify-between gap-3 border-b border-[#F2F0EB]/22 pb-5"
-            >
-              <div className="flex flex-1 items-center gap-3 md:gap-4">
-                <Search className="h-5 w-5 shrink-0 text-[#B6B0A7]" />
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                    if (aiResult) setAiResult(null);
-                    if (aiError) setAiError(null);
-                  }}
-                  placeholder="Search SKU, garment, or describe a fit, fabric, or occasion..."
-                  className="w-full bg-transparent text-base font-light text-[#F2F0EB] placeholder-[#898989] outline-none md:text-2xl"
-                />
-              </div>
-
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery('');
-                    setAiResult(null);
-                    setAiError(null);
-                  }}
-                  className="hidden text-[11px] uppercase tracking-[0.18em] text-[#B6B0A7] transition-colors hover:text-[#F2F0EB] sm:inline"
-                >
-                  Clear
-                </button>
-              )}
-
-              <button
-                type="submit"
-                disabled={aiLoading || query.trim().length < 2}
-                className="inline-flex h-11 shrink-0 items-center gap-2 border border-[#F2F0EB]/35 px-3.5 text-[10px] font-medium uppercase tracking-[0.18em] text-[#F2F0EB] whitespace-nowrap transition-colors hover:bg-[#F2F0EB] hover:text-[#080808] disabled:cursor-not-allowed disabled:opacity-40 sm:px-4"
+            <div className="shrink-0 px-5 pt-5 md:px-10 md:pt-7">
+              <form
+                onSubmit={handleSubmit}
+                className="flex items-center justify-between gap-3 border-b border-[#F2F0EB]/22 pb-4"
               >
-                {aiLoading ? (
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5" />
-                )}
-                <span className="hidden sm:inline">{aiLoading ? 'Searching...' : 'AI Search'}</span>
-              </button>
+                <div className="flex flex-1 items-center gap-3 md:gap-4">
+                  <Search className="h-5 w-5 shrink-0 text-[#B8B2A8]" />
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    value={query}
+                    onChange={(e) => {
+                      cancelInFlightAiSearch();
+                      setQuery(e.target.value);
+                      if (aiResult) setAiResult(null);
+                      if (aiError) setAiError(null);
+                    }}
+                    placeholder="Search SKU, garment, or describe a fit, fabric, or occasion..."
+                    className="w-full bg-transparent text-base font-light text-[#F2F0EB] placeholder-[#A39D94] outline-none md:text-2xl"
+                  />
+                </div>
 
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close search"
-                className="flex h-11 w-11 shrink-0 items-center justify-center text-[#F2F0EB] transition-opacity hover:opacity-65"
-              >
-                <X className="h-5 w-5 stroke-[1.5]" />
-              </button>
-            </form>
-
-            {/* Quick keyword terms + descriptive AI queries */}
-            <div className="mt-5 space-y-2.5 text-[11px] uppercase tracking-[0.16em]">
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                <span className="text-[#898989]">Quick Terms:</span>
-                {POPULAR_SEARCHES.map((term) => (
+                {query && (
                   <button
-                    key={term}
                     type="button"
                     onClick={() => {
-                      setQuery(term);
+                      cancelInFlightAiSearch();
+                      setQuery('');
                       setAiResult(null);
                       setAiError(null);
                     }}
-                    className="text-[#B6B0A7] transition-colors hover:text-[#F2F0EB] hover:underline underline-offset-4"
+                    className="hidden shrink-0 px-2 text-[11px] uppercase tracking-[0.18em] text-[#C4BEB4] transition-colors hover:text-[#F2F0EB] sm:inline"
                   >
-                    {term}
+                    Clear
                   </button>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="mr-1 text-[#898989]">Describe:</span>
-                {AI_SEARCH_SUGGESTIONS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => {
-                      setQuery(s);
-                      void handleRunAiSearch(s);
-                    }}
-                    className="border border-[#F2F0EB]/16 px-2.5 py-1 text-[10px] text-[#B6B0A7] transition-colors hover:border-[#F2F0EB]/50 hover:text-[#F2F0EB]"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={aiLoading || query.trim().length < 2}
+                  className="inline-flex h-11 shrink-0 items-center gap-2 border border-[#F2F0EB]/35 bg-[#131312] px-4 text-[10px] font-medium uppercase tracking-[0.18em] text-[#F2F0EB] whitespace-nowrap transition-colors hover:bg-[#F2F0EB] hover:text-[#080808] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {aiLoading ? (
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" />
+                  )}
+                  <span className="hidden sm:inline">{aiLoading ? 'Searching...' : 'AI Search'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close search"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center border border-[#F2F0EB]/18 text-[#F2F0EB] transition-colors hover:border-[#F2F0EB] hover:bg-[#F2F0EB] hover:text-[#080808]"
+                >
+                  <X className="h-5 w-5 stroke-[1.5]" />
+                </button>
+              </form>
             </div>
 
-            {/* AI Error / Interpretation Banner */}
-            {aiError && (
-              <div className="mt-6 flex items-start gap-2.5 border border-[#D7B36A]/40 bg-[#D7B36A]/8 px-4 py-3 text-xs text-[#F2F0EB]">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#D7B36A]" />
-                <span>
-                  {aiError} Showing standard keyword matches ({keywordResults.length}).
-                </span>
-              </div>
-            )}
+            {/* Scrollable Overlay Content */}
+            <div className="flex-1 overflow-y-auto px-5 pb-12 pt-5 md:px-10 md:pt-6">
+              {/* Structured Discovery Grid — collapses neatly while typing a query */}
+              {!query.trim() && !aiResult ? (
+                <div className="grid grid-cols-1 gap-6 border-b border-[#F2F0EB]/14 pb-6 lg:grid-cols-12 lg:gap-8">
+                  <div className="lg:col-span-6">
+                    <p className="mb-3 font-mono-tabular text-[10px] uppercase tracking-[0.2em] text-[#B8B2A8]">
+                      Quick Terms
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {POPULAR_SEARCHES.map((term) => (
+                        <button
+                          key={term}
+                          type="button"
+                          onClick={() => {
+                            cancelInFlightAiSearch();
+                            setQuery(term);
+                            setAiResult(null);
+                            setAiError(null);
+                          }}
+                          className="border border-[#F2F0EB]/20 bg-[#131312] px-3 py-1.5 text-[11px] uppercase tracking-[0.13em] text-[#D8D3CA] whitespace-nowrap transition-colors hover:border-[#F2F0EB] hover:bg-[#F2F0EB] hover:text-[#080808]"
+                        >
+                          {term}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
 
-            {aiResult && (
-              <div className="mt-6 flex flex-col justify-between gap-3 border border-[#F2F0EB]/16 bg-[#0E0E0E] px-4 py-3.5 sm:flex-row sm:items-center">
-                <div className="text-xs leading-relaxed text-[#B6B0A7]">
-                  <span className="mr-2 text-[10px] uppercase tracking-[0.18em] text-[#F2F0EB]">
-                    AI Interpretation:
-                  </span>
-                  {aiResult.interpretation}
+                  <div className="lg:col-span-6">
+                    <p className="mb-3 font-mono-tabular text-[10px] uppercase tracking-[0.2em] text-[#B8B2A8]">
+                      Describe for AI Search
+                    </p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {AI_SEARCH_SUGGESTIONS.map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => {
+                            setQuery(s);
+                            void handleRunAiSearch(s);
+                          }}
+                          className="flex items-center justify-between gap-2 border border-[#F2F0EB]/20 bg-[#131312] px-3.5 py-2.5 text-left text-xs text-[#D8D3CA] transition-colors hover:border-[#F2F0EB]/65 hover:text-[#F2F0EB]"
+                        >
+                          <span className="line-clamp-1">{s}</span>
+                          <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#B8B2A8]" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-                {aiResult.refinements.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {aiResult.refinements.map((ref) => (
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 border-b border-[#F2F0EB]/12 pb-4">
+                  <span className="mr-1 font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#B8B2A8]">
+                    Try:
+                  </span>
+                  {POPULAR_SEARCHES.slice(0, 6).map((term) => {
+                    const active = query.trim().toLowerCase() === term.toLowerCase();
+                    return (
                       <button
-                        key={ref}
+                        key={term}
                         type="button"
                         onClick={() => {
-                          const next = `${query.trim()} ${ref}`.trim();
-                          setQuery(next);
-                          void handleRunAiSearch(next);
+                          cancelInFlightAiSearch();
+                          setQuery(term);
+                          setAiResult(null);
+                          setAiError(null);
                         }}
-                        className="border border-[#F2F0EB]/22 px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] text-[#F2F0EB] hover:bg-[#F2F0EB] hover:text-[#080808]"
+                        className={`border px-3 py-1 text-[10px] uppercase tracking-[0.14em] whitespace-nowrap transition-colors ${
+                          active
+                            ? 'border-[#F2F0EB] bg-[#F2F0EB] text-[#080808] font-semibold'
+                            : 'border-[#F2F0EB]/20 bg-[#131312] text-[#C4BEB4] hover:border-[#F2F0EB]/60 hover:text-[#F2F0EB]'
+                        }`}
                       >
-                        + {ref}
+                        {term}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* AI Error / Interpretation Banner */}
+              {aiError && (
+                <div className="mt-5 flex items-start gap-2.5 border border-[#D7B36A]/45 bg-[#D7B36A]/10 px-4 py-3 text-xs text-[#F2F0EB]">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#D7B36A]" />
+                  <span>
+                    {aiError} Showing standard keyword matches ({keywordResults.length}).
+                  </span>
+                </div>
+              )}
+
+              {aiResult && (
+                <div className="mt-5 flex flex-col justify-between gap-3 border border-[#F2F0EB]/20 bg-[#131312] px-4 py-3.5 sm:flex-row sm:items-center">
+                  <div className="text-xs leading-relaxed text-[#C4BEB4]">
+                    <span className="mr-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#F2F0EB]">
+                      AI Interpretation:
+                    </span>
+                    {aiResult.interpretation}
+                  </div>
+                  {aiResult.refinements.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {aiResult.refinements.map((ref) => (
+                        <button
+                          key={ref}
+                          type="button"
+                          onClick={() => {
+                            const next = `${query.trim()} ${ref}`.trim();
+                            setQuery(next);
+                            void handleRunAiSearch(next);
+                          }}
+                          className="border border-[#F2F0EB]/25 px-3 py-1.5 text-[10px] uppercase tracking-[0.14em] text-[#F2F0EB] whitespace-nowrap hover:bg-[#F2F0EB] hover:text-[#080808]"
+                        >
+                          + {ref}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Results Grid */}
+              <div className="mt-6">
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-[11px] uppercase tracking-[0.18em] text-[#B8B2A8]">
+                  <span>
+                    {aiResult
+                      ? `AI Matches (${displayedResults.length})`
+                      : query.trim()
+                        ? `Keyword Matches (${displayedResults.length})`
+                        : 'Curated Archive Highlights'}
+                  </span>
+                  <div className="flex items-center gap-5">
+                    {onAskStylist && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onAskStylist(query.trim() || undefined);
+                        }}
+                        className="text-[#F2F0EB] underline underline-offset-4 hover:opacity-75"
+                      >
+                        Open AI Stylist
+                      </button>
+                    )}
+                    <span className="font-mono-tabular text-[10px]">ESC to close</span>
+                  </div>
+                </div>
+
+                {displayedResults.length === 0 ? (
+                  <div className="border border-[#F2F0EB]/14 bg-[#131312] py-16 px-6 text-center">
+                    <p className="font-display text-3xl uppercase text-[#F2F0EB]">
+                      No garments matched “{query}”.
+                    </p>
+                    <p className="mx-auto mt-3 max-w-md text-xs leading-relaxed text-[#C4BEB4]">
+                      {aiResult?.noMatchReason ||
+                        'Try searching by category (outerwear, hoodies, tees, trousers, footwear, accessories), GSM weight, or run AI Search for descriptive matching.'}
+                    </p>
+                    <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                      {!aiResult && query.trim().length >= 2 && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRunAiSearch()}
+                          className="inline-flex h-11 items-center gap-2 border border-[#F2F0EB] bg-[#F2F0EB] px-6 text-[11px] font-medium uppercase tracking-[0.18em] text-[#080808]"
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          <span>Try AI Search</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuery('');
+                          setAiResult(null);
+                          setAiError(null);
+                        }}
+                        className="h-11 border border-[#F2F0EB]/35 px-6 text-[11px] uppercase tracking-[0.18em] text-[#F2F0EB] hover:bg-[#F2F0EB] hover:text-[#080808]"
+                      >
+                        View All Pieces
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                    {displayedResults.map((product) => (
+                      <button
+                        key={product.id}
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onSelectProduct(product);
+                        }}
+                        className="group flex flex-col border border-[#F2F0EB]/14 bg-[#131312] text-left transition-colors hover:border-[#F2F0EB]/45"
+                      >
+                        <div className="aspect-[4/5] w-full overflow-hidden bg-[#1A1A1A]">
+                          <EditorialImage
+                            src={product.primaryImage}
+                            alt={product.name}
+                            objectPosition={product.primaryObjectPosition}
+                            className="h-full w-full"
+                            imgClassName="group-hover:scale-[1.04]"
+                          />
+                        </div>
+                        <div className="flex flex-1 flex-col justify-between gap-2 p-4">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="text-sm font-semibold text-[#F2F0EB]">
+                                {product.name}
+                              </div>
+                              <div className="mt-1 text-[11px] uppercase tracking-[0.13em] text-[#B8B2A8]">
+                                {product.gsm} · {product.category}
+                              </div>
+                            </div>
+                            <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-[#B8B2A8] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#F2F0EB]" />
+                          </div>
+                          <div className="font-mono-tabular pt-1 text-xs font-medium text-[#F2F0EB]">
+                            {formatInr(product.priceInr)}
+                          </div>
+                        </div>
                       </button>
                     ))}
                   </div>
                 )}
               </div>
-            )}
-
-            {/* Results Grid */}
-            <div className="mt-8 flex-1 overflow-y-auto pb-8">
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-2 text-[11px] uppercase tracking-[0.18em] text-[#898989]">
-                <span>
-                  {aiResult
-                    ? `AI Matches (${displayedResults.length})`
-                    : query.trim()
-                    ? `Keyword Matches (${displayedResults.length})`
-                    : 'Curated Archive Highlights'}
-                </span>
-                <div className="flex items-center gap-5">
-                  {onAskStylist && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        onAskStylist(query.trim() || undefined);
-                      }}
-                      className="text-[#F2F0EB] underline underline-offset-4 hover:opacity-75"
-                    >
-                      Open AI Stylist
-                    </button>
-                  )}
-                  <span>ESC to close</span>
-                </div>
-              </div>
-
-              {displayedResults.length === 0 ? (
-                <div className="py-16 text-center">
-                  <p className="font-display text-3xl uppercase text-[#F2F0EB]">
-                    No garments matched “{query}”.
-                  </p>
-                  <p className="mx-auto mt-3 max-w-md text-xs leading-relaxed text-[#898989]">
-                    {aiResult?.noMatchReason ||
-                      'Try searching by category (outerwear, hoodies, tees, trousers, footwear, accessories), GSM weight, or run AI Search for descriptive matching.'}
-                  </p>
-                  <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                    {!aiResult && query.trim().length >= 2 && (
-                      <button
-                        type="button"
-                        onClick={() => void handleRunAiSearch()}
-                        className="inline-flex items-center gap-2 border border-[#F2F0EB] bg-[#F2F0EB] px-6 py-3 text-[11px] uppercase tracking-[0.18em] text-[#080808]"
-                      >
-                        <Sparkles className="h-3.5 w-3.5" />
-                        <span>Try AI Search</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQuery('');
-                        setAiResult(null);
-                        setAiError(null);
-                      }}
-                      className="border border-[#F2F0EB]/35 px-6 py-3 text-[11px] uppercase tracking-[0.18em] text-[#F2F0EB] hover:bg-[#F2F0EB] hover:text-[#080808]"
-                    >
-                      View All Pieces
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                  {displayedResults.map((product) => (
-                    <button
-                      key={product.id}
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        onSelectProduct(product);
-                      }}
-                      className="group flex flex-col text-left"
-                    >
-                      <div className="aspect-[3/4] w-full overflow-hidden bg-[#1A1A1A]">
-                        <EditorialImage
-                          src={product.primaryImage}
-                          alt={product.name}
-                          objectPosition={product.primaryObjectPosition}
-                          className="h-full w-full"
-                          imgClassName="group-hover:scale-[1.05]"
-                        />
-                      </div>
-                      <div className="mt-3 flex items-start justify-between gap-2 border-t border-[#F2F0EB]/14 pt-3">
-                        <div>
-                          <div className="text-sm font-medium text-[#F2F0EB]">
-                            {product.name}
-                          </div>
-                          <div className="mt-0.5 text-[11px] uppercase tracking-[0.14em] text-[#898989]">
-                            {product.gsm} · {product.category}
-                          </div>
-                        </div>
-                        <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-[#B6B0A7] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                      </div>
-                      <div className="font-mono-tabular mt-1.5 text-xs text-[#B6B0A7]">
-                        {formatInr(product.priceInr)}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
         </motion.div>

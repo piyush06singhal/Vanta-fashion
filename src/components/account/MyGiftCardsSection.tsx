@@ -66,7 +66,7 @@ export function MyGiftCardsSection() {
       </div>
 
       <form onSubmit={(e) => void handleLookup(e)} className="max-w-md space-y-3">
-        <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#595651]">
+        <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#4B4742]">
           Check Gift Card Balance
         </label>
         <div className="flex gap-2">
@@ -74,7 +74,7 @@ export function MyGiftCardsSection() {
             value={lookupInput}
             onChange={(e) => setLookupInput(e.target.value.toUpperCase())}
             placeholder="VGC-XXXX-XXXX"
-            className="h-10 flex-1 border-b border-[#111111]/30 bg-transparent font-mono-tabular text-xs uppercase outline-none focus:border-[#111111]"
+            className="h-10 flex-1 border-b border-[#111111]/35 bg-transparent font-mono-tabular text-xs uppercase text-[#111111] placeholder-[#6B665F] outline-none focus:border-[#111111]"
           />
           <button
             type="submit"
@@ -86,17 +86,17 @@ export function MyGiftCardsSection() {
         </div>
         {lookupMsg && <p className="text-xs text-[#6A2E2A]">{lookupMsg}</p>}
         {lookupResult && (
-          <div className="border border-[#111111]/18 bg-[#F2F0EB] p-4 text-xs">
+          <div className="border border-[#111111]/20 bg-[#F2F0EB] p-4 text-xs">
             <div className="flex items-center justify-between">
               <span className="font-mono-tabular font-semibold">{lookupResult.code}</span>
-              <span className="border border-[#111111]/20 px-2 py-0.5 font-mono-tabular text-[9px] uppercase">
+              <span className="border border-[#111111]/25 px-2.5 py-0.5 font-mono-tabular text-[10px] font-medium uppercase text-[#111111]">
                 {lookupResult.status}
               </span>
             </div>
             <p className="mt-2 font-display text-3xl font-bold leading-none">
               {formatInr(lookupResult.currentBalanceInr)}
             </p>
-            <p className="mt-1 font-mono-tabular text-[10px] text-[#595651]">
+            <p className="mt-1 font-mono-tabular text-[10px] text-[#4B4742]">
               Initial value: {formatInr(lookupResult.initialBalanceInr)}
               {lookupResult.expiresAt ? ` · Expires ${lookupResult.expiresAt}` : ''}
             </p>
@@ -117,17 +117,17 @@ export function MyGiftCardsSection() {
         ) : (
           <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
             {cards.map((c) => (
-              <div key={c.code} className="border border-[#111111]/16 p-5">
+              <div key={c.code} className="border border-[#111111]/18 bg-[#EAE6DE]/50 p-5">
                 <div className="flex items-center justify-between">
                   <span className="font-mono-tabular text-xs font-semibold">{c.code}</span>
-                  <span className="border border-[#111111]/20 px-2 py-0.5 font-mono-tabular text-[9px] uppercase">
+                  <span className="border border-[#111111]/25 px-2.5 py-0.5 font-mono-tabular text-[10px] font-medium uppercase text-[#111111]">
                     {c.status}
                   </span>
                 </div>
                 <p className="mt-3 font-display text-4xl font-bold leading-none">
                   {formatInr(c.currentBalanceInr)}
                 </p>
-                <p className="mt-1 font-mono-tabular text-[10px] text-[#595651]">
+                <p className="mt-1 font-mono-tabular text-[10px] text-[#4B4742]">
                   Issued {c.createdAt} · Initial {formatInr(c.initialBalanceInr)}
                 </p>
               </div>

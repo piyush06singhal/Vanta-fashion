@@ -160,7 +160,7 @@ export function CampaignPage({
                   <button
                     type="button"
                     onClick={() => onOpenProduct(p)}
-                    className="block aspect-[3/4] w-full overflow-hidden bg-[#1B1B1B] text-left"
+                    className="relative block aspect-[3/4] w-full overflow-hidden border border-[#F2F0EB]/10 bg-[#1B1B1B] text-left"
                   >
                     <EditorialImage
                       src={p.primaryImage}
@@ -169,6 +169,16 @@ export function CampaignPage({
                       className="h-full w-full"
                       imgClassName="group-hover:scale-[1.03]"
                     />
+                    <div className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:opacity-100">
+                      <EditorialImage
+                        src={p.hoverImage}
+                        alt={`${p.name} — detail`}
+                        objectPosition={p.hoverObjectPosition}
+                        scale={p.hoverScale ?? 1.04}
+                        monochrome={p.hoverMonochrome}
+                        className="h-full w-full"
+                      />
+                    </div>
                   </button>
                   <div className="mt-3.5 flex items-start justify-between gap-3 border-t border-[#F2F0EB]/14 pt-3">
                     <div>
@@ -179,7 +189,7 @@ export function CampaignPage({
                       >
                         {p.name}
                       </button>
-                      <p className="mt-0.5 text-[11px] uppercase tracking-[0.14em] text-[#898989]">
+                      <p className="mt-0.5 text-[11px] uppercase tracking-[0.14em] text-[#B8B2A8]">
                         {p.gsm} · {p.category}
                       </p>
                     </div>
@@ -253,7 +263,7 @@ export function CampaignPage({
                       type="button"
                       onClick={() => onOpenCampaign(campaign.slug)}
                       aria-label={`Open ${campaign.title} campaign`}
-                      className={`group relative block w-full overflow-hidden bg-[#DDD9D0] text-left ${
+                      className={`group relative block w-full overflow-hidden border border-[#111111]/10 bg-[#DDD9D0] text-left ${
                         campaign.coverAspect === 'wide' ? 'aspect-[16/10]' : 'aspect-[4/4.6] sm:aspect-[4/4]'
                       }`}
                     >

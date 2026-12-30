@@ -60,7 +60,7 @@ export function TryOnComparison({
                 key={tab.id}
                 type="button"
                 onClick={() => setMode(tab.id)}
-                className={`inline-flex h-8 items-center gap-1.5 border px-3 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors ${
+                className={`inline-flex h-9 items-center gap-1.5 border px-3 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors ${
                   active
                     ? 'border-[#F2F0EB] bg-[#F2F0EB] text-[#080808]'
                     : 'border-[#F2F0EB]/20 text-[#CFC9BF] hover:border-[#F2F0EB]/60 hover:text-[#F2F0EB]'
@@ -141,16 +141,16 @@ export function TryOnComparison({
               </div>
             </div>
 
-            <span className="pointer-events-none absolute left-3 top-3 bg-[#080808]/80 px-2 py-1 font-mono-tabular text-[9px] uppercase tracking-[0.16em] text-[#F2F0EB]">
+            <span className="pointer-events-none absolute left-3 top-3 border border-[#F2F0EB]/22 bg-[#080808]/88 px-2.5 py-1 font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#F2F0EB]">
               Original
             </span>
-            <span className="pointer-events-none absolute right-3 top-3 bg-[#080808]/80 px-2 py-1 font-mono-tabular text-[9px] uppercase tracking-[0.16em] text-[#F2F0EB]">
+            <span className="pointer-events-none absolute right-3 top-3 border border-[#F2F0EB]/22 bg-[#080808]/88 px-2.5 py-1 font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#F2F0EB]">
               Virtual Preview
             </span>
           </div>
 
           <div className="mx-auto flex max-w-md items-center gap-3">
-            <span className="font-mono-tabular text-[10px] uppercase text-[#B6B0A7]">Before</span>
+            <span className="font-mono-tabular text-[10px] uppercase text-[#C4BEB4]">Before</span>
             <input
               type="range"
               min={0}
@@ -158,9 +158,9 @@ export function TryOnComparison({
               value={Math.round(splitPct)}
               onChange={(e) => setSplitPct(Number(e.target.value))}
               aria-label="Compare original photo and virtual try-on preview"
-              className="h-1 flex-1 accent-[#F2F0EB]"
+              className="h-2 flex-1 cursor-pointer accent-[#F2F0EB]"
             />
-            <span className="font-mono-tabular text-[10px] uppercase text-[#B6B0A7]">After</span>
+            <span className="font-mono-tabular text-[10px] uppercase text-[#C4BEB4]">After</span>
           </div>
         </div>
       )}

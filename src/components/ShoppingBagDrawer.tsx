@@ -77,7 +77,7 @@ export function ShoppingBagDrawer({
             exit={{ x: '100%' }}
             transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-full max-w-[460px] flex-col bg-[#111111] text-[#F2F0EB]"
+            className="flex h-full w-full max-w-[460px] flex-col border-l border-[#F2F0EB]/18 bg-[#131312] text-[#F2F0EB] shadow-2xl"
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-[#F2F0EB]/14 px-6 py-5">
@@ -120,7 +120,7 @@ export function ShoppingBagDrawer({
             <div className="flex-1 overflow-y-auto px-6 py-6">
               {enrichedItems.length === 0 ? (
                 <div className="flex h-full flex-col items-start justify-center py-12">
-                  <span className="text-[11px] uppercase tracking-[0.2em] text-[#898989]">
+                  <span className="text-[11px] uppercase tracking-[0.2em] text-[#B8B2A8]">
                     Bag Empty
                   </span>
                   <h3 className="mt-3 font-display text-4xl font-bold uppercase leading-[0.95] text-[#F2F0EB]">
@@ -152,14 +152,14 @@ export function ShoppingBagDrawer({
                           onOpenProduct(product, color.id);
                         }}
                         aria-label={`View ${product.name}`}
-                        className="h-28 w-22 shrink-0 overflow-hidden bg-[#1D1D1D] focus:outline-none"
+                        className="h-28 w-22 shrink-0 overflow-hidden border border-[#F2F0EB]/12 bg-[#1D1D1D] focus:outline-none"
                       >
                         <EditorialImage
                           src={product.primaryImage}
                           alt={product.name}
                           objectPosition={product.primaryObjectPosition}
                           filterClass={color.filterClass}
-                          className="h-full w-full"
+                          className="h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04]"
                         />
                       </button>
 
@@ -180,7 +180,7 @@ export function ShoppingBagDrawer({
                               type="button"
                               onClick={() => onRemoveItem(item.key)}
                               aria-label={`Remove ${product.name}`}
-                              className="flex h-9 w-9 shrink-0 items-center justify-center text-[#898989] transition-colors hover:text-[#F2F0EB]"
+                              className="flex h-9 w-9 shrink-0 items-center justify-center text-[#B8B2A8] transition-colors hover:text-[#F2F0EB]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -269,7 +269,7 @@ export function ShoppingBagDrawer({
                 >
                   View Full Bag
                 </button>
-                <p className="mt-2.5 text-center text-[10px] uppercase tracking-[0.14em] text-[#898989]">
+                <p className="mt-2.5 text-center text-[10px] uppercase tracking-[0.14em] text-[#B8B2A8]">
                   Preview checkout · No real payment is processed
                 </p>
               </div>

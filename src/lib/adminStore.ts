@@ -1215,3 +1215,76 @@ export async function seedBaselineStoreToFirestore(): Promise<{
     campaignsSeeded: CAMPAIGNS.length,
   };
 }
+
+export async function seedMissingBaselineStoreToFirestore(): Promise<{
+  productsAdded: number;
+  collectionsUpdated: number;
+  campaignsUpdated: number;
+}> {
+  const actor = getActorInfo();
+  const [existingProds, existingCols, existingCamps] = await Promise.all([
+    fetchAllProductsAdmin().catch(() => [] as Product[]),
+    fetchAllCollectionsAdmin().catch(() => [] as StoreCollection[]),
+    fetchAllCampaignsAdmin().catch(() => [] as CampaignRecord[]),
+  ]);
+
+  const existingProdIds = new Set(existingProds.map((p) => p.id));
+  const existingColIds = new Set(existingCols.map((c) => c.id));
+  const existingCampSlugs = new Set(existingCamps.map((c) => c.slug));
+
+  const missingProducts = PRODUCTS.filter((p) => !existingProdIds.has(p.id));
+  const missingCollections = DEFAULT_COLLECTIONS.filter((c) => !existingColIds.has(c.id));
+  const missingCampaigns = CAMPAIGNS.filter((c) => !existingCampSlugs.has(c.slug));
+
+  if (
+    missingProducts.length === 0 &&
+    missingCollections.length === 0 &&
+    missingCampaigns.length === 0
+  ) {
+    return { productsAdded: 0, collectionsUpdated: 0, campaignsUpdated: 0 };
+  }
+
+  const batch = writeBatch(db);
+
+  for (const p of missingProducts) {
+    const stockMap = buildDefaultVariantStock(p, 12);
+    batch.set(doc(db, 'products', p.id), {
+      ...p,
+      status: 'published',
+      variantStock: stockMap,
+      inventoryTotal: deriveTotalStock(stockMap),
+      lowStockThreshold: DEFAULT_STORE_SETTINGS.lowStockDefaultThreshold,
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  for (const c of missingCollections) {
+    batch.set(doc(db, 'collections', c.id), {
+      ...c,
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  for (const camp of missingCampaigns) {
+    batch.set(doc(db, 'campaigns', camp.slug), {
+      ...camp,
+      published: true,
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  await batch.commit();
+
+  await writeActivityLog({
+    action: 'seed.sync_missing',
+    entityType: 'seed',
+    entityId: 'baseline-sync',
+    summary: `Synced ${missingProducts.length} new products, ${missingCollections.length} collections, and ${missingCampaigns.length} campaigns (${actor.email})`,
+  });
+
+  return {
+    productsAdded: missingProducts.length,
+    collectionsUpdated: missingCollections.length,
+    campaignsUpdated: missingCampaigns.length,
+  };
+}

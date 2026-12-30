@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 import { CAMPAIGNS, CampaignRecord } from '../data/campaigns';
-import { PRODUCTS } from '../data/catalog';
+import { ARCHIVE_EXPANSION_IDS, PRODUCTS } from '../data/catalog';
 import {
   DEFAULT_COLLECTIONS,
   DEFAULT_STORE_SETTINGS,
@@ -55,7 +55,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ]);
 
       if (liveProducts.length > 0) {
-        setProducts(liveProducts);
+        const hasExpansion = liveProducts.some((p) => ARCHIVE_EXPANSION_IDS.has(p.id));
+        const mergedProducts = hasExpansion
+          ? liveProducts
+          : [
+              ...liveProducts,
+              ...PRODUCTS.filter((p) => ARCHIVE_EXPANSION_IDS.has(p.id)),
+            ];
+        setProducts(mergedProducts);
         setIsLiveCatalog(true);
       } else {
         setProducts(PRODUCTS);

@@ -31,14 +31,14 @@ export function WishlistPage({
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#111111]/14 pb-6">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.22em] text-[#595651]">
+          <p className="text-[10px] uppercase tracking-[0.22em] text-[#4B4742]">
             Curated Edit
           </p>
           <h2 className="mt-2 font-display text-4xl font-bold uppercase leading-none text-[#111111]">
             Wishlist
           </h2>
         </div>
-        <span className="font-mono-tabular text-xs uppercase tracking-[0.16em] text-[#595651]">
+        <span className="font-mono-tabular text-xs uppercase tracking-[0.16em] text-[#4B4742]">
           {savedProducts.length} {savedProducts.length === 1 ? 'Piece' : 'Pieces'}
         </span>
       </div>
@@ -48,7 +48,7 @@ export function WishlistPage({
           <p className="font-display text-3xl font-bold uppercase text-[#111111]">
             Your wishlist is empty.
           </p>
-          <p className="mt-3 max-w-md text-sm leading-relaxed text-[#595651]">
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-[#4B4742]">
             Save garments across the Collection, Product, or Lookbook pages to keep track of silhouettes you plan to wear.
           </p>
           <button
@@ -105,14 +105,14 @@ export function WishlistPage({
                         type="button"
                         onClick={() => onRemoveWishlist(product.id)}
                         aria-label={`Remove ${product.name} from wishlist`}
-                        className="p-1 text-[#595651] hover:text-[#111111]"
+                        className="p-1.5 text-[#4B4742] hover:text-[#111111]"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
-                    <p className="mt-1.5 flex items-center gap-2 text-xs text-[#595651]">
+                    <p className="mt-1.5 flex items-center gap-2 text-xs text-[#4B4742]">
                       <span
-                        className="inline-block h-2.5 w-2.5 border border-[#111111]/25"
+                        className="inline-block h-3 w-3 border border-[#111111]/30"
                         style={{ backgroundColor: color.hex }}
                         aria-hidden="true"
                       />
@@ -124,7 +124,7 @@ export function WishlistPage({
                   </div>
 
                   <div className="space-y-3">
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap gap-2">
                       {product.sizes.map((size) => {
                         const stockCount = getVariantStockCount(product, color.id, size);
                         const outOfStock = stockCount !== null && stockCount <= 0;
@@ -138,12 +138,12 @@ export function WishlistPage({
                               setSelectedSizes((prev) => ({ ...prev, [product.id]: size }))
                             }
                             aria-label={outOfStock ? `Size ${size} — Out of stock` : `Size ${size}`}
-                            className={`h-8 min-w-[36px] border px-2 text-[10px] font-medium uppercase tracking-[0.1em] transition-colors ${
+                            className={`h-9 min-w-[38px] border px-2.5 text-[11px] font-medium uppercase tracking-[0.1em] transition-colors ${
                               outOfStock
-                                ? 'cursor-not-allowed border-[#111111]/12 text-[#898989] line-through'
+                                ? 'cursor-not-allowed border-[#111111]/15 bg-[#EAE6DE]/75 text-[#6B665F] line-through'
                                 : activeSize === size
                                   ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
-                                  : 'border-[#111111]/22 text-[#111111] hover:border-[#111111]'
+                                  : 'border-[#111111]/25 text-[#111111] hover:border-[#111111]'
                             }`}
                           >
                             {size}
@@ -152,19 +152,19 @@ export function WishlistPage({
                       })}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-2.5">
                       <button
                         type="button"
                         disabled={activeOutOfStock}
                         onClick={() => !activeOutOfStock && onAddToBag(product, color.id, activeSize)}
-                        className="h-10 bg-[#111111] text-[10px] font-semibold uppercase tracking-[0.16em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A] disabled:cursor-not-allowed disabled:opacity-45"
+                        className="h-11 bg-[#111111] text-[10px] font-semibold uppercase tracking-[0.16em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A] disabled:cursor-not-allowed disabled:opacity-45"
                       >
                         {activeOutOfStock ? 'Out of Stock' : 'Add to Bag'}
                       </button>
                       <button
                         type="button"
                         onClick={() => onOpenProduct(product, color.id)}
-                        className="h-10 border border-[#111111]/25 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
+                        className="h-11 border border-[#111111]/28 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
                       >
                         View Piece
                       </button>

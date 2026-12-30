@@ -296,3 +296,23 @@ test('tryOnService validates image buffers, category eligibility, and server sta
   assert.equal(status.minDimension, 256);
   assert.equal(status.maxDimension, 4096);
 });
+
+test('expanded Archive 04 catalog enforces unique IDs, SKUs, distinct primary photography, and schema-valid categories', () => {
+  assert.equal(PRODUCTS.length, 17);
+  const validCategories = new Set(['outerwear', 'hoodies', 'tees', 'trousers', 'footwear', 'accessories']);
+  const ids = new Set<string>();
+  const skus = new Set<string>();
+  const primaryImages = new Set<string>();
+
+  for (const product of PRODUCTS) {
+    assert.ok(!ids.has(product.id), `Duplicate id: ${product.id}`);
+    assert.ok(!skus.has(product.sku), `Duplicate sku: ${product.sku}`);
+    assert.ok(!primaryImages.has(product.primaryImage), `Duplicate primaryImage on ${product.id}: ${product.primaryImage}`);
+    assert.ok(validCategories.has(product.category), `Invalid category ${product.category} on ${product.id}`);
+    assert.match(product.primaryImage, /^\/src\/assets\/images\/[a-zA-Z0-9_\-.]+$/);
+    ids.add(product.id);
+    skus.add(product.sku);
+    primaryImages.add(product.primaryImage);
+  }
+});
+

@@ -18,9 +18,9 @@ interface FeaturedCollectionProps {
 const CATEGORY_TABS: { value: 'all' | ProductCategory; label: string }[] = [
   { value: 'all', label: 'All Pieces' },
   { value: 'outerwear', label: 'Outerwear' },
-  { value: 'hoodies', label: 'Hoodies' },
+  { value: 'hoodies', label: 'Hoodies & Knitwear' },
   { value: 'tees', label: 'Essential Tees' },
-  { value: 'trousers', label: 'Trousers' },
+  { value: 'trousers', label: 'Trousers & Denim' },
   { value: 'footwear', label: 'Footwear' },
   { value: 'accessories', label: 'Accessories' },
 ];
@@ -49,7 +49,7 @@ export function FeaturedCollection({
     return product.colors.find((c) => c.id === chosenId) ?? product.colors[0];
   };
 
-  // Asymmetric layout classes for the 4 hero editorial positions
+  // Asymmetric layout classes cycling cleanly across multi-row magazine spreads
   const getEditorialSlotClass = (idx: number, total: number): string => {
     if (total === 1) return 'md:col-span-8 md:col-start-3';
     if (total === 2) {
@@ -64,16 +64,16 @@ export function FeaturedCollection({
           ? 'md:col-span-5 md:col-start-8 md:mt-16'
           : 'md:col-span-7 md:col-start-3 md:mt-10';
     }
-    // Signature 4-piece asymmetric magazine spread
-    switch (idx) {
+    const slot = idx % 4;
+    switch (slot) {
       case 0:
-        return 'lg:col-span-7';
+        return idx >= 4 ? 'lg:col-span-7 lg:mt-10' : 'lg:col-span-7';
       case 1:
-        return 'lg:col-span-4 lg:col-start-9 lg:mt-28';
+        return 'lg:col-span-4 lg:col-start-9 lg:mt-24';
       case 2:
         return 'lg:col-span-4 lg:col-start-1 lg:mt-8';
       default:
-        return 'lg:col-span-6 lg:col-start-7 lg:-mt-16';
+        return 'lg:col-span-6 lg:col-start-7 lg:-mt-12';
     }
   };
 
@@ -87,68 +87,64 @@ export function FeaturedCollection({
     >
       <div className="mx-auto w-full max-w-[1600px] px-5 md:px-10 lg:px-12">
         {/* Section Editorial Header */}
-        <div className="flex flex-col gap-8 border-b border-[#111111]/15 pb-8 lg:flex-row lg:items-end lg:justify-between lg:pb-10">
-          <div className="max-w-2xl">
-            <div className="mb-3 flex flex-wrap items-center gap-3 text-[11px] uppercase tracking-[0.2em] text-[#595651]">
-              <span>Collection 01</span>
-              <span aria-hidden="true">·</span>
-              <span>Archive 04</span>
-              {activeSegment !== 'all' && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <button
-                    type="button"
-                    onClick={() => onSegmentChange('all')}
-                    className="underline underline-offset-4 transition-colors hover:text-[#111111]"
-                  >
-                    Showing {activeSegment} (Clear)
-                  </button>
-                </>
-              )}
+        <div className="border-b border-[#111111]/15 pb-8 lg:pb-10">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-2xl">
+              <div className="mb-3 flex flex-wrap items-center gap-3 text-[11px] uppercase tracking-[0.2em] text-[#4B4742]">
+                <span>Collection 01</span>
+                <span aria-hidden="true">·</span>
+                <span>Archive 04</span>
+                {activeSegment !== 'all' && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      onClick={() => onSegmentChange('all')}
+                      className="underline underline-offset-4 transition-colors hover:text-[#111111]"
+                    >
+                      Showing {activeSegment} (Clear)
+                    </button>
+                  </>
+                )}
+              </div>
+              <h2
+                id="featured-heading"
+                className="font-display text-[clamp(3rem,6.4vw,5.75rem)] font-bold uppercase leading-[0.9] tracking-[-0.015em] text-[#111111] [text-wrap:balance]"
+              >
+                The New Uniform.
+              </h2>
             </div>
-            <h2
-              id="featured-heading"
-              className="font-display text-[clamp(3rem,6.4vw,5.75rem)] font-bold uppercase leading-[0.9] tracking-[-0.015em] text-[#111111] [text-wrap:balance]"
-            >
-              The New Uniform.
-            </h2>
-          </div>
 
-          <div className="flex min-w-0 flex-col items-start gap-5 lg:items-end">
-            <p className="max-w-sm text-sm leading-relaxed text-[#595651] lg:text-right">
+            <p className="max-w-md text-sm leading-relaxed text-[#4B4742] lg:text-right">
               Engineered proportions across heavyweight fleece, bonded shells, and tailored wide-leg silhouettes.
             </p>
-            {/* Minimal underline category filters — single-line horizontal rail on mobile */}
-            <div
-              className="no-scrollbar flex w-full flex-nowrap items-center gap-x-5 gap-y-2 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0"
-              role="tablist"
-              aria-label="Filter featured pieces by category"
-            >
-              {CATEGORY_TABS.map((tab) => {
-                const isActive = activeCategory === tab.value;
-                return (
-                  <button
-                    key={tab.value}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => setActiveCategory(tab.value)}
-                    className={`relative py-1.5 text-[11px] font-medium uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-colors ${
-                      isActive ? 'text-[#111111]' : 'text-[#595651] hover:text-[#111111]'
-                    }`}
-                  >
-                    {tab.label}
-                    {isActive && (
-                      <motion.span
-                        layoutId="featured-tab-underline"
-                        className="absolute bottom-0 left-0 h-[1.5px] w-full bg-[#111111]"
-                        transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+          </div>
+
+          {/* Spacious Segmented Category Filter Row */}
+          <div
+            className="no-scrollbar mt-8 flex w-full flex-nowrap items-center gap-2.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0"
+            role="tablist"
+            aria-label="Filter featured pieces by category"
+          >
+            {CATEGORY_TABS.map((tab) => {
+              const isActive = activeCategory === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveCategory(tab.value)}
+                  className={`h-10 border px-4 text-[11px] font-medium uppercase tracking-[0.16em] whitespace-nowrap shrink-0 transition-colors ${
+                    isActive
+                      ? 'border-[#111111] bg-[#111111] text-[#F2F0EB] font-semibold'
+                      : 'border-[#111111]/20 bg-transparent text-[#2F2D29] hover:border-[#111111] hover:text-[#111111]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -193,7 +189,7 @@ export function FeaturedCollection({
                   )}`}
                 >
                   {/* Visual Plate */}
-                  <div className="relative overflow-hidden bg-[#DDD9D0]">
+                  <div className="relative overflow-hidden border border-[#111111]/10 bg-[#DDD9D0]">
                     <button
                       type="button"
                       onClick={() => onOpenProduct(product, activeColor.id)}
@@ -223,13 +219,13 @@ export function FeaturedCollection({
                         />
                       </div>
 
-                      {/* Subtle top-left secondary view indicator on hover */}
-                      <div className="pointer-events-none absolute left-4 top-4 text-[10px] font-medium uppercase tracking-[0.2em] text-[#F2F0EB] opacity-0 drop-shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-opacity duration-300 group-hover:opacity-100">
+                      {/* High-contrast top-left secondary view badge on hover */}
+                      <div className="pointer-events-none absolute left-4 top-4 border border-[#F2F0EB]/22 bg-[#080808]/88 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.18em] text-[#F2F0EB] opacity-0 backdrop-blur-xs transition-opacity duration-300 group-hover:opacity-100">
                         {secondaryLabel}
                       </div>
 
                       {/* Bottom hover prompt bar */}
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-[#080808]/78 via-[#080808]/25 to-transparent px-5 pb-4 pt-12 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-[#080808]/88 via-[#080808]/40 to-transparent px-5 pb-4 pt-12 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
                         <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-[#F2F0EB]">
                           Inspect Silhouette
                         </span>
@@ -266,7 +262,7 @@ export function FeaturedCollection({
                   <div className="mt-4 flex flex-col gap-3 border-t border-[#111111]/14 pt-4">
                     <div className="flex items-start justify-between gap-4">
                       <div className="min-w-0">
-                        <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] uppercase tracking-[0.16em] text-[#595651]">
+                        <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] uppercase tracking-[0.16em] text-[#4B4742]">
                           <span className="font-mono-tabular">{product.index}</span>
                           <span aria-hidden="true">/</span>
                           <span>{product.gsm}</span>
@@ -284,7 +280,7 @@ export function FeaturedCollection({
                         >
                           {product.name}
                         </button>
-                        <p className="mt-0.5 text-xs text-[#595651]">{product.subtitle}</p>
+                        <p className="mt-0.5 text-xs text-[#4B4742]">{product.subtitle}</p>
                       </div>
 
                       <div className="shrink-0 text-right">
@@ -311,20 +307,20 @@ export function FeaturedCollection({
                               }
                               aria-label={`Select ${color.name} colour for ${product.name}`}
                               aria-pressed={isSelected}
-                              className={`flex h-8 w-8 items-center justify-center border transition-colors ${
+                              className={`flex h-8 w-8 items-center justify-center rounded-none border transition-all duration-200 ${
                                 isSelected
-                                  ? 'border-[#111111]'
-                                  : 'border-transparent hover:border-[#111111]/40'
+                                  ? 'border-[#111111] ring-1 ring-[#111111]/30'
+                                  : 'border-transparent hover:border-[#111111]/45'
                               }`}
                             >
                               <span
-                                className="block h-3.5 w-3.5 border border-[#111111]/15"
+                                className="block h-4 w-4 border border-[#111111]/25"
                                 style={{ backgroundColor: color.hex }}
                               />
                             </button>
                           );
                         })}
-                        <span className="ml-1.5 text-[11px] uppercase tracking-[0.14em] text-[#595651]">
+                        <span className="ml-1.5 text-[11px] uppercase tracking-[0.14em] text-[#4B4742]">
                           {activeColor.name}
                         </span>
                       </div>
@@ -332,7 +328,7 @@ export function FeaturedCollection({
                       <button
                         type="button"
                         onClick={() => onOpenProduct(product, activeColor.id)}
-                        className="group/link inline-flex items-center gap-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[#111111] whitespace-nowrap shrink-0 underline-offset-4 hover:underline"
+                        className="vanta-link-underline group/link inline-flex items-center gap-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[#111111] whitespace-nowrap shrink-0"
                       >
                         <span>Explore</span>
                         <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" />
@@ -347,16 +343,16 @@ export function FeaturedCollection({
 
         {/* Quiet bottom link into full archive */}
         <div className="mt-16 flex items-center justify-between border-t border-[#111111]/14 pt-6 md:mt-24">
-          <span className="text-[11px] uppercase tracking-[0.2em] text-[#595651]">
+          <span className="text-[11px] uppercase tracking-[0.2em] text-[#4B4742]">
             Showing {filtered.length} curated uniform {filtered.length === 1 ? 'study' : 'studies'}
           </span>
           <button
             type="button"
             onClick={() => onOpenArchive(activeSegment)}
-            className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#111111] underline underline-offset-4 transition-opacity hover:opacity-65"
+            className="vanta-link-underline group inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#111111]"
           >
             <span>Browse Full Archive</span>
-            <ArrowUpRight className="h-3.5 w-3.5" />
+            <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </button>
         </div>
       </div>

@@ -59,7 +59,7 @@ export function LookbookSection({
 
         <div className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-col gap-6 px-5 pb-12 pt-24 md:flex-row md:items-end md:justify-between md:px-10 md:pb-16 lg:px-12">
           <div className="max-w-3xl">
-            <div className="mb-3 flex items-center gap-3 text-[11px] uppercase tracking-[0.22em] text-[#B6B0A7]">
+            <div className="mb-3 flex items-center gap-3 text-[11px] uppercase tracking-[0.22em] text-[#D8D3CA]">
               <span>Editorial Lookbook</span>
               <span aria-hidden="true">/</span>
               <span>AW26 Campaign</span>
@@ -89,7 +89,7 @@ export function LookbookSection({
           {/* Left narrative column + tall plate */}
           <div className="flex flex-col gap-10 md:col-span-5">
             <div className="border-t border-[#111111]/18 pt-6">
-              <p className="font-mono-tabular text-[11px] uppercase tracking-[0.2em] text-[#595651]">
+              <p className="font-mono-tabular text-[11px] uppercase tracking-[0.2em] text-[#4B4742]">
                 {heroPlate.plateNumber} · {heroPlate.location}
               </p>
               <p className="mt-4 max-w-md text-base leading-relaxed text-[#111111]/85">
@@ -104,10 +104,10 @@ export function LookbookSection({
                       key={pid}
                       type="button"
                       onClick={() => onOpenProduct(p)}
-                      className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-[#111111] underline underline-offset-4 transition-opacity hover:opacity-65"
+                      className="vanta-link-underline group inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-[#111111] transition-opacity hover:opacity-75"
                     >
                       <span>{p.name}</span>
-                      <ArrowUpRight className="h-3 w-3" />
+                      <ArrowUpRight className="h-3 w-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                     </button>
                   );
                 })}
@@ -124,7 +124,7 @@ export function LookbookSection({
                 onClick={() => onExploreCampaign(1)}
                 className="group block w-full text-left"
               >
-                <div className="aspect-[3/4] w-full overflow-hidden bg-[#CFCAC0]">
+                <div className="relative aspect-[3/4] w-full overflow-hidden border border-[#111111]/10 bg-[#CFCAC0]">
                   <EditorialImage
                     src={secondaryPlates[0].image}
                     alt={secondaryPlates[0].title}
@@ -133,13 +133,20 @@ export function LookbookSection({
                     className="h-full w-full"
                     imgClassName="group-hover:scale-[1.04]"
                   />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-[#080808]/88 via-[#080808]/40 to-transparent px-4 pb-3 pt-12 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                    <span className="font-mono-tabular text-[10px] uppercase tracking-[0.2em] text-[#F2F0EB]">
+                      {secondaryPlates[0].location}
+                    </span>
+                    <ArrowUpRight className="h-3.5 w-3.5 text-[#F2F0EB]" />
+                  </div>
                 </div>
-                <div className="mt-3 flex items-baseline justify-between gap-4 border-t border-[#111111]/14 pt-3">
+                <div className="mt-3 flex items-baseline justify-between gap-4 border-t border-[#111111]/16 pt-3">
                   <span className="text-xs font-medium uppercase tracking-[0.16em] text-[#111111]">
                     {secondaryPlates[0].plateNumber} · {secondaryPlates[0].title}
                   </span>
-                  <span className="text-[11px] uppercase tracking-[0.16em] text-[#595651] transition-colors group-hover:text-[#111111]">
-                    Open Plate
+                  <span className="inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.16em] text-[#4B4742] transition-colors group-hover:text-[#111111]">
+                    <span>Open Plate</span>
+                    <ArrowUpRight className="h-3 w-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </span>
                 </div>
               </motion.button>
@@ -158,7 +165,7 @@ export function LookbookSection({
                 onClick={() => onExploreCampaign(2)}
                 className="group block w-full text-left sm:col-span-2"
               >
-                <div className="aspect-[4/3] w-full overflow-hidden bg-[#CFCAC0]">
+                <div className="relative aspect-[4/3] w-full overflow-hidden border border-[#111111]/10 bg-[#CFCAC0]">
                   <EditorialImage
                     src={secondaryPlates[1].image}
                     alt={secondaryPlates[1].title}
@@ -167,13 +174,20 @@ export function LookbookSection({
                     className="h-full w-full"
                     imgClassName="group-hover:scale-[1.08]"
                   />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-[#080808]/88 via-[#080808]/40 to-transparent px-4 pb-3 pt-12 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                    <span className="font-mono-tabular text-[10px] uppercase tracking-[0.2em] text-[#F2F0EB]">
+                      {secondaryPlates[1].location}
+                    </span>
+                    <ArrowUpRight className="h-3.5 w-3.5 text-[#F2F0EB]" />
+                  </div>
                 </div>
-                <div className="mt-3 flex items-baseline justify-between gap-4 border-t border-[#111111]/14 pt-3">
+                <div className="mt-3 flex items-baseline justify-between gap-4 border-t border-[#111111]/16 pt-3">
                   <span className="text-xs font-medium uppercase tracking-[0.16em] text-[#111111]">
                     {secondaryPlates[1].plateNumber} · {secondaryPlates[1].title}
                   </span>
-                  <span className="text-[11px] uppercase tracking-[0.16em] text-[#595651] transition-colors group-hover:text-[#111111]">
-                    Open Plate
+                  <span className="inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.16em] text-[#4B4742] transition-colors group-hover:text-[#111111]">
+                    <span>Open Plate</span>
+                    <ArrowUpRight className="h-3 w-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </span>
                 </div>
               </motion.button>
@@ -190,7 +204,7 @@ export function LookbookSection({
                 onClick={() => onExploreCampaign(i + 3)}
                 className={`group block w-full text-left ${i === 1 ? 'sm:mt-14' : ''}`}
               >
-                <div className="aspect-[3/4] w-full overflow-hidden bg-[#CFCAC0]">
+                <div className="relative aspect-[3/4] w-full overflow-hidden border border-[#111111]/10 bg-[#CFCAC0]">
                   <EditorialImage
                     src={plate.image}
                     alt={plate.title}
@@ -198,12 +212,18 @@ export function LookbookSection({
                     className="h-full w-full"
                     imgClassName="group-hover:scale-[1.04]"
                   />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-[#080808]/88 via-[#080808]/40 to-transparent px-4 pb-3 pt-12 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                    <span className="font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#F2F0EB]">
+                      Open Study
+                    </span>
+                    <ArrowUpRight className="h-3.5 w-3.5 text-[#F2F0EB]" />
+                  </div>
                 </div>
-                <div className="mt-3 border-t border-[#111111]/14 pt-3">
-                  <span className="block text-[11px] font-medium uppercase tracking-[0.16em] text-[#111111]">
+                <div className="mt-3 border-t border-[#111111]/16 pt-3">
+                  <span className="block font-mono-tabular text-[11px] font-medium uppercase tracking-[0.16em] text-[#111111]">
                     {plate.plateNumber}
                   </span>
-                  <span className="mt-1 block text-xs text-[#595651] transition-colors group-hover:text-[#111111]">
+                  <span className="mt-1 block text-xs text-[#4B4742] transition-colors group-hover:text-[#111111]">
                     {plate.title}
                   </span>
                 </div>

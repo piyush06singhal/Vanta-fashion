@@ -45,7 +45,7 @@ import { BrandStatement } from './components/BrandStatement';
 import { LookbookSection } from './components/LookbookSection';
 import { NewArrivalsSection } from './components/NewArrivalsSection';
 import { NewsletterSection } from './components/NewsletterSection';
-import { Footer } from './components/Footer';
+import { Footer, FooterInfoNotice } from './components/Footer';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { ShoppingBagDrawer } from './components/ShoppingBagDrawer';
 import { SearchOverlay } from './components/SearchOverlay';
@@ -233,7 +233,7 @@ export default function App() {
     open: boolean;
     plateIndex: number;
   }>({ open: false, plateIndex: 0 });
-  const [infoNotice, setInfoNotice] = useState<{ title: string; body: string } | null>(null);
+  const [infoNotice, setInfoNotice] = useState<FooterInfoNotice | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Single unified wishlist, orders, and style preference sources of truth
@@ -797,8 +797,8 @@ export default function App() {
     setBagOpen(true);
   };
 
-  const handleQuickAdd = (product: Product, size: GarmentSize) => {
-    handleAddToBag(product, product.colors[0].id, size);
+  const handleQuickAdd = (product: Product, size: GarmentSize, colorId?: string) => {
+    handleAddToBag(product, colorId ?? product.colors[0].id, size);
   };
 
   const handleCollectionQuickAdd = (product: Product, colorId: string, size: GarmentSize) => {
@@ -1138,6 +1138,14 @@ export default function App() {
 
         <main id="main-content" tabIndex={-1}>
           <Suspense fallback={<RouteLoadingFallback />}>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={`${currentView}-${currentView === 'product' ? activeProductRoute?.productId ?? '' : currentView === 'campaign' ? activeCampaignSlug ?? '' : ''}`}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              >
           {currentView === 'auth' ? (
             <AuthPage
               mode={activeAuthMode}
@@ -1388,7 +1396,7 @@ export default function App() {
                 products={PRODUCTS}
                 wishlistIds={wishlistIds}
                 onToggleWishlist={handleToggleWishlist}
-                onOpenProduct={(product) => setSelectedQuickView({ product })}
+                onOpenProduct={(product, colorId) => setSelectedQuickView({ product, colorId })}
                 onQuickAdd={handleQuickAdd}
                 onViewAll={() => openCollectionBySegment('all', 'all')}
               />
@@ -1399,18 +1407,25 @@ export default function App() {
                   setSubscribedEmail(email);
                   showToast('Subscribed to VANTA early access');
                 }}
+                onResetSubscription={() => setSubscribedEmail(null)}
               />
             </>
           )}
+              </motion.div>
+            </AnimatePresence>
           </Suspense>
         </main>
 
         <Footer
+          supportEmail={storeSettings.supportEmail}
+          headquarters={storeSettings.headquarters}
           onOpenArchive={(seg) => openCollectionBySegment(seg ?? 'all', 'all')}
           onOpenLookbook={navigateToCampaignArchive}
+          onOpenStylist={() => navigateToStylist('stylist')}
+          onOpenBag={() => setBagOpen(true)}
           onOpenAccount={() => setAccountOpen(true)}
           onScrollToSection={handleScrollToSection}
-          onShowInfoNotice={(title, body) => setInfoNotice({ title, body })}
+          onShowInfoNotice={(notice) => setInfoNotice(notice)}
         />
 
         {/* Shared Interactive Overlays & Quick-View Modal */}
@@ -1497,13 +1512,13 @@ export default function App() {
               aria-modal="true"
               aria-label={infoNotice.title}
             >
-              <motion.div
+                <motion.div
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 10 }}
                 transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-md bg-[#F2F0EB] p-8 text-[#111111]"
+                className="w-full max-w-md border border-[#111111]/15 bg-[#F2F0EB] p-8 text-[#111111] shadow-2xl"
               >
                 <div className="flex items-start justify-between gap-4 border-b border-[#111111]/15 pb-4">
                   <h3 className="font-display text-3xl font-bold uppercase leading-none">
@@ -1513,19 +1528,50 @@ export default function App() {
                     type="button"
                     onClick={() => setInfoNotice(null)}
                     aria-label="Close notice"
-                    className="p-1 text-[#111111] hover:opacity-60"
+                    className="flex h-9 w-9 items-center justify-center text-[#111111] transition-opacity hover:opacity-60"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
                 <p className="mt-5 text-sm leading-relaxed text-[#3B3935]">{infoNotice.body}</p>
-                <button
-                  type="button"
-                  onClick={() => setInfoNotice(null)}
-                  className="mt-7 h-11 w-full bg-[#111111] text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A]"
-                >
-                  Close
-                </button>
+                <div className="mt-7 flex flex-col gap-2.5 sm:flex-row">
+                  {infoNotice.copyValue && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (typeof navigator !== 'undefined' && navigator.clipboard && infoNotice.copyValue) {
+                          void navigator.clipboard.writeText(infoNotice.copyValue).then(
+                            () => showToast(`Copied ${infoNotice.copyValue}`),
+                            () => showToast(infoNotice.copyValue ?? 'Copied')
+                          );
+                        }
+                      }}
+                      className="h-11 flex-1 border border-[#111111] px-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
+                    >
+                      {infoNotice.copyLabel ?? 'Copy Contact'}
+                    </button>
+                  )}
+                  {infoNotice.actionLabel && infoNotice.onAction && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const fn = infoNotice.onAction;
+                        setInfoNotice(null);
+                        fn?.();
+                      }}
+                      className="h-11 flex-1 border border-[#111111] px-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
+                    >
+                      {infoNotice.actionLabel}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setInfoNotice(null)}
+                    className="h-11 flex-1 bg-[#111111] px-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A]"
+                  >
+                    Close
+                  </button>
+                </div>
               </motion.div>
             </motion.div>
           )}
@@ -1535,15 +1581,17 @@ export default function App() {
         <AnimatePresence>
           {toastMessage && (
             <motion.div
+              key={toastMessage}
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 10 }}
               transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
               role="status"
               aria-live="polite"
-              className="fixed bottom-6 left-5 z-50 border border-[#F2F0EB]/20 bg-[#111111] px-5 py-3 text-[11px] font-medium uppercase tracking-[0.16em] text-[#F2F0EB] md:left-10"
+              className="fixed bottom-6 left-5 z-50 flex items-center gap-3 border border-[#F2F0EB]/22 bg-[#111111] px-5 py-3 text-[11px] font-medium uppercase tracking-[0.16em] text-[#F2F0EB] shadow-xl md:left-10"
             >
-              {toastMessage}
+              <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 bg-[#F2F0EB]" />
+              <span>{toastMessage}</span>
             </motion.div>
           )}
         </AnimatePresence>

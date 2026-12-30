@@ -4,12 +4,12 @@
   --color-vanta-black: #080808;
   --color-vanta-charcoal: #111111;
   --color-vanta-bone: #F2F0EB;
-  --color-vanta-stone: #B6B0A7;
-  --color-vanta-concrete: #898989;
-  --color-vanta-ink-muted: #595651;
+  --color-vanta-stone: #C4BEB4;
+  --color-vanta-concrete: #A39D94;
+  --color-vanta-ink-muted: #4B4742;
   --color-vanta-ash: #1A1A1A;
-  --color-vanta-hairline-dark: rgba(242, 240, 235, 0.14);
-  --color-vanta-hairline-light: rgba(17, 17, 17, 0.14);
+  --color-vanta-hairline-dark: rgba(242, 240, 235, 0.2);
+  --color-vanta-hairline-light: rgba(17, 17, 17, 0.18);
 
   --font-display: "Barlow Condensed", sans-serif;
   --font-sans: "DM Sans", sans-serif;
@@ -19,19 +19,21 @@
 :root {
   --vanta-bg: #080808;
   --vanta-surface: #111111;
+  --vanta-charcoal-deep: #141414;
   --vanta-surface-elevated: #1A1A1A;
+  --vanta-graphite: #242423;
   --vanta-bone: #F2F0EB;
   --vanta-bone-soft: #EAE6DE;
   --vanta-bone-plate: #DDD9D0;
-  --vanta-stone: #B6B0A7;
-  --vanta-concrete: #898989;
+  --vanta-stone: #C4BEB4;
+  --vanta-concrete: #A39D94;
   --vanta-ink: #111111;
-  --vanta-ink-muted: #595651;
-  --vanta-hairline-dark: rgba(242, 240, 235, 0.14);
-  --vanta-hairline-light: rgba(17, 17, 17, 0.14);
+  --vanta-ink-muted: #4B4742;
+  --vanta-hairline-dark: rgba(242, 240, 235, 0.2);
+  --vanta-hairline-light: rgba(17, 17, 17, 0.18);
   --vanta-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --vanta-duration-fast: 200ms;
-  --vanta-duration-base: 320ms;
+  --vanta-duration-fast: 180ms;
+  --vanta-duration-base: 280ms;
 }
 
 @layer base {
@@ -43,10 +45,17 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(196, 190, 180, 0.36) transparent;
   }
 
   body {
     overflow-x: clip;
+  }
+
+  select option {
+    background-color: #161615;
+    color: #F2F0EB;
   }
 
   ::selection {
@@ -82,6 +91,61 @@
 .editorial-grain {
   background-image: radial-gradient(rgba(242, 240, 235, 0.045) 0.5px, transparent 0.5px);
   background-size: 4px 4px;
+}
+
+/* Faint architectural rule grid for dark editorial manifesto surfaces */
+.editorial-grid-dark {
+  background-image:
+    linear-gradient(to right, rgba(242, 240, 235, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(242, 240, 235, 0.035) 1px, transparent 1px);
+  background-size: 96px 96px;
+}
+
+/* Refined tonal shimmer for image loading plates */
+@keyframes vanta-shimmer-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.vanta-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    rgba(242, 240, 235, 0.055) 50%,
+    transparent 70%
+  );
+  animation: vanta-shimmer-sweep 1.8s var(--vanta-ease) infinite;
+}
+
+/* Animated editorial underline on hover */
+.vanta-link-underline {
+  position: relative;
+}
+
+.vanta-link-underline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  height: 1px;
+  width: 100%;
+  background-color: currentColor;
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 280ms var(--vanta-ease);
+}
+
+.vanta-link-underline:hover::after,
+.vanta-link-underline:focus-visible::after {
+  transform: scaleX(1);
+  transform-origin: left center;
 }
 
 /* Minimal scrollbar refinement for dark horizontal rails and drawers */

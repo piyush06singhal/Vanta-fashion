@@ -248,7 +248,7 @@ export function VirtualTryOnModal({
               )}
 
               {status && status.configured && isFreeProvider && (
-                <div className="flex items-start gap-3 border border-[#F2F0EB]/18 bg-[#121212] p-4 text-xs leading-relaxed text-[#CFC9BF]">
+                <div className="flex items-start gap-3 border border-[#F2F0EB]/20 bg-[#131312] p-4 text-xs leading-relaxed text-[#CFC9BF]">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#F2F0EB]" />
                   <div className="space-y-1">
                     <p className="font-semibold uppercase tracking-[0.14em] text-[#F2F0EB]">
@@ -391,8 +391,8 @@ export function VirtualTryOnModal({
                       </div>
                     )}
 
-                    <div className="border border-[#F2F0EB]/12 bg-[#101010] p-4">
-                      <p className="font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#B6B0A7]">
+                    <div className="border border-[#F2F0EB]/18 bg-[#131312] p-4">
+                      <p className="font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#C4BEB4]">
                         Photo Guidance · {product.category}
                       </p>
                       <ul className="mt-2.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-[#CFC9BF]">
@@ -406,7 +406,7 @@ export function VirtualTryOnModal({
                   {/* Right: Selected Garment, Variant, Consent & Action */}
                   <div className="flex flex-col justify-between gap-6 lg:col-span-5">
                     <div className="space-y-5">
-                      <div className="flex gap-4 border border-[#F2F0EB]/14 bg-[#101010] p-3">
+                      <div className="flex gap-4 border border-[#F2F0EB]/18 bg-[#131312] p-3">
                         <div className="aspect-[3/4] w-24 shrink-0 overflow-hidden bg-[#1A1A1A]">
                           <EditorialImage
                             src={referenceImageSrc}
@@ -466,7 +466,7 @@ export function VirtualTryOnModal({
                       </div>
 
                       {/* Privacy Consent */}
-                      <div className="border border-[#F2F0EB]/14 bg-[#101010] p-4">
+                      <div className="border border-[#F2F0EB]/18 bg-[#131312] p-4">
                         <div className="flex items-start gap-2.5 text-xs leading-relaxed text-[#CFC9BF]">
                           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#F2F0EB]" />
                           <div className="space-y-2">

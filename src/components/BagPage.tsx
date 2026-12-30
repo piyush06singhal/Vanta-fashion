@@ -9,6 +9,7 @@ import {
   computeBagSummary,
   validatePromotionRecord,
 } from '../utils/commerce';
+import { getVariantStockCount } from '../utils/recommendations';
 import { EditorialImage } from './EditorialImage';
 
 interface BagPageProps {
@@ -275,32 +276,56 @@ export function BagPage({
                       </div>
 
                       {/* Quantity Stepper */}
-                      <div className="flex items-center justify-between md:col-span-3 md:justify-start md:pt-1">
-                        <span className="text-[10px] uppercase tracking-[0.16em] text-[#595651] md:hidden">
-                          Quantity
-                        </span>
-                        <div className="inline-flex items-center border border-[#111111]/25">
-                          <button
-                            type="button"
-                            onClick={() => onUpdateQty(item.key, -1)}
-                            disabled={item.quantity <= 1}
-                            aria-label={`Decrease quantity for ${product.name}`}
-                            className="flex h-10 w-10 items-center justify-center text-[#111111] transition-colors hover:bg-[#111111]/8 disabled:cursor-not-allowed disabled:opacity-30"
-                          >
-                            <Minus className="h-3.5 w-3.5" />
-                          </button>
-                          <span className="font-mono-tabular w-10 text-center text-xs font-medium text-[#111111]">
-                            {item.quantity}
+                      <div className="flex flex-col items-end justify-between gap-2 md:col-span-3 md:items-start md:pt-1">
+                        <div className="flex w-full items-center justify-between md:w-auto">
+                          <span className="text-[10px] uppercase tracking-[0.16em] text-[#595651] md:hidden">
+                            Quantity
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => onUpdateQty(item.key, 1)}
-                            aria-label={`Increase quantity for ${product.name}`}
-                            className="flex h-10 w-10 items-center justify-center text-[#111111] transition-colors hover:bg-[#111111]/8"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </button>
+                          <div className="inline-flex items-center border border-[#111111]/25">
+                            <button
+                              type="button"
+                              onClick={() => onUpdateQty(item.key, -1)}
+                              disabled={item.quantity <= 1}
+                              aria-label={`Decrease quantity for ${product.name}`}
+                              className="flex h-10 w-10 items-center justify-center text-[#111111] transition-colors hover:bg-[#111111]/8 disabled:cursor-not-allowed disabled:opacity-30"
+                            >
+                              <Minus className="h-3.5 w-3.5" />
+                            </button>
+                            <span className="font-mono-tabular w-10 text-center text-xs font-medium text-[#111111]">
+                              {item.quantity}
+                            </span>
+                            {(() => {
+                              const maxStock = getVariantStockCount(product, item.colorId, item.size);
+                              const atMax = maxStock !== null && item.quantity >= maxStock;
+                              return (
+                                <button
+                                  type="button"
+                                  disabled={atMax}
+                                  onClick={() => onUpdateQty(item.key, 1)}
+                                  aria-label={
+                                    atMax
+                                      ? `Maximum stock (${maxStock}) reached for ${product.name}`
+                                      : `Increase quantity for ${product.name}`
+                                  }
+                                  className="flex h-10 w-10 items-center justify-center text-[#111111] transition-colors hover:bg-[#111111]/8 disabled:cursor-not-allowed disabled:opacity-30"
+                                >
+                                  <Plus className="h-3.5 w-3.5" />
+                                </button>
+                              );
+                            })()}
+                          </div>
                         </div>
+                        {(() => {
+                          const maxStock = getVariantStockCount(product, item.colorId, item.size);
+                          if (maxStock !== null && item.quantity >= maxStock) {
+                            return (
+                              <span className="font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-[#595651]">
+                                Max stock ({maxStock})
+                              </span>
+                            );
+                          }
+                          return null;
+                        })()}
                       </div>
 
                       {/* Line Total */}
@@ -420,6 +445,19 @@ export function BagPage({
                     <p className="mt-2 text-[11px] leading-relaxed text-[#595651]">
                       Codes are verified against active VANTA promotions in Firestore.
                     </p>
+                  )}
+                  {appliedPromo && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onApplyPromo?.(null);
+                        setPromoInput('');
+                        setPromoFeedback({ type: 'info', message: 'Promotional code removed.' });
+                      }}
+                      className="mt-2 text-[10px] font-medium uppercase tracking-[0.16em] text-[#595651] underline underline-offset-4 hover:text-[#111111]"
+                    >
+                      Remove {appliedPromo.code}
+                    </button>
                   )}
                 </form>
 

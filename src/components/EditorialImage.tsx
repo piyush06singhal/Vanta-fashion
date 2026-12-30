@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface EditorialImageProps {
   src: string;
@@ -25,17 +25,31 @@ export function EditorialImage({
   fit = 'cover',
   priority = false,
 }: EditorialImageProps) {
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     setFailed(false);
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setLoaded(true);
+    } else {
+      setLoaded(false);
+    }
   }, [src]);
 
   return (
-    <div className={`relative overflow-hidden bg-[#1A1A1A] ${className}`}>
+    <div className={`relative overflow-hidden bg-[#161616] ${className}`}>
+      {!failed && !loaded && (
+        <div
+          aria-hidden="true"
+          className="vanta-shimmer pointer-events-none absolute inset-0 bg-[#181818]"
+        />
+      )}
       {!failed ? (
         <img
+          ref={imgRef}
           src={src}
           alt={alt}
           loading={priority ? 'eager' : 'lazy'}
@@ -50,8 +64,8 @@ export function EditorialImage({
           }}
           className={`h-full w-full ${
             fit === 'contain' ? 'object-contain' : 'object-cover'
-          } transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-            loaded ? 'opacity-100' : 'opacity-0'
+          } transition-[opacity,transform,filter] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            priority || loaded ? 'opacity-100' : 'opacity-0'
           } ${monochrome ? 'grayscale contrast-[1.08]' : ''} ${filterClass} ${imgClassName}`}
         />
       ) : (

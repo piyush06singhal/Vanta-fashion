@@ -48,15 +48,15 @@ export function AdminReviews({ reviews, onChanged }: AdminReviewsProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#111111]/12 pb-4">
-        <p className="text-xs text-[#595651]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#111111]/14 pb-4">
+        <p className="text-xs text-[#4B4742]">
           Only verified-purchase reviews from non-cancelled orders can enter this moderation queue.
         </p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'all' | ReviewStatus)}
-            className="h-9 border border-[#111111]/20 bg-[#F2F0EB] px-3 text-[10px] uppercase tracking-[0.14em]"
+            className="h-10 border border-[#111111]/25 bg-[#F2F0EB] px-3 text-[11px] uppercase tracking-[0.14em] text-[#111111]"
           >
             <option value="all">All Status ({reviews.length})</option>
             <option value="pending">Pending</option>
@@ -69,13 +69,25 @@ export function AdminReviews({ reviews, onChanged }: AdminReviewsProps) {
             onChange={(e) =>
               setRatingFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))
             }
-            className="h-9 border border-[#111111]/20 bg-[#F2F0EB] px-3 text-[10px] uppercase tracking-[0.14em]"
+            className="h-10 border border-[#111111]/25 bg-[#F2F0EB] px-3 text-[11px] uppercase tracking-[0.14em] text-[#111111]"
           >
             <option value="all">All Ratings</option>
             {[5, 4, 3, 2, 1].map((n) => (
               <option key={n} value={n}>{n} Stars</option>
             ))}
           </select>
+          {(statusFilter !== 'all' || ratingFilter !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('all');
+                setRatingFilter('all');
+              }}
+              className="h-10 border border-[#111111]/25 px-3 text-[11px] font-medium uppercase tracking-[0.14em] text-[#4B4742] hover:border-[#111111] hover:text-[#111111]"
+            >
+              Reset
+            </button>
+          )}
         </div>
       </div>
 
@@ -93,10 +105,10 @@ export function AdminReviews({ reviews, onChanged }: AdminReviewsProps) {
                     <span className="font-mono-tabular font-semibold uppercase text-[#111111]">
                       {rev.productName}
                     </span>
-                    <span className="border border-[#111111]/25 px-2 py-0.5 font-mono-tabular text-[9px] uppercase">
+                    <span className="border border-[#111111]/25 px-2.5 py-0.5 font-mono-tabular text-[10px] font-medium uppercase text-[#111111]">
                       {rev.status}
                     </span>
-                    <span className="font-mono-tabular text-[10px] text-[#595651]">
+                    <span className="font-mono-tabular text-[10px] text-[#4B4742]">
                       Order {rev.orderRef} · {rev.createdAt}
                     </span>
                   </div>
@@ -109,10 +121,10 @@ export function AdminReviews({ reviews, onChanged }: AdminReviewsProps) {
                         }`}
                       />
                     ))}
-                    <span className="ml-2 text-[#595651]">by {rev.authorName}</span>
+                    <span className="ml-2 text-[#4B4742]">by {rev.authorName}</span>
                   </div>
                   <p className="pt-1.5 text-sm font-semibold text-[#111111]">{rev.title}</p>
-                  <p className="max-w-3xl leading-relaxed text-[#3B3935]">{rev.body}</p>
+                  <p className="max-w-3xl leading-relaxed text-[#2F2D29]">{rev.body}</p>
                 </div>
 
                 <div className="flex flex-col gap-2 sm:items-end">
@@ -120,7 +132,7 @@ export function AdminReviews({ reviews, onChanged }: AdminReviewsProps) {
                     value={noteById[rev.id] ?? rev.moderationNote ?? ''}
                     onChange={(e) => setNoteById((prev) => ({ ...prev, [rev.id]: e.target.value }))}
                     placeholder="Optional moderation note"
-                    className="h-8 w-52 border border-[#111111]/20 bg-transparent px-2.5 text-[11px] outline-none"
+                    className="h-9 w-56 border border-[#111111]/25 bg-transparent px-3 text-[11px] text-[#111111] placeholder-[#6B665F] outline-none focus:border-[#111111]"
                   />
                   <div className="flex flex-wrap gap-1.5">
                     <button

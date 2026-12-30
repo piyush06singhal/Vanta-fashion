@@ -281,7 +281,7 @@ export function ProductPage({
               <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
               <span>Back</span>
             </button>
-            <span aria-hidden="true" className="text-[#898989]">
+            <span aria-hidden="true" className="text-[#A39D94]">
               /
             </span>
             <button
@@ -291,7 +291,7 @@ export function ProductPage({
             >
               Collections
             </button>
-            <span aria-hidden="true" className="text-[#898989]">
+            <span aria-hidden="true" className="text-[#A39D94]">
               /
             </span>
             <button
@@ -301,15 +301,15 @@ export function ProductPage({
             >
               {categoryLabel}
             </button>
-            <span aria-hidden="true" className="hidden text-[#898989] sm:inline">
+            <span aria-hidden="true" className="hidden text-[#A39D94] sm:inline">
               /
             </span>
-            <span className="hidden font-mono-tabular text-[#F2F0EB]/85 sm:inline">
+            <span className="hidden font-mono-tabular text-[#F2F0EB]/90 sm:inline">
               {product.sku}
             </span>
           </div>
 
-          <span className="hidden text-[#898989] md:inline">
+          <span className="hidden text-[#B8B2A8] md:inline">
             {product.collection}
             {product.editionNote ? ` · ${product.editionNote}` : ''}
           </span>
@@ -371,11 +371,13 @@ export function ProductPage({
                         className="h-full w-full"
                       />
                     </button>
-                    <div className="pointer-events-none absolute bottom-4 left-4 right-4 flex items-center justify-between text-[10px] font-medium uppercase tracking-[0.2em] text-[#F2F0EB] drop-shadow-[0_1px_6px_rgba(0,0,0,0.65)]">
-                      <span>
+                    <div className="pointer-events-none absolute bottom-4 left-4 right-4 flex items-center justify-between">
+                      <span className="border border-[#F2F0EB]/22 bg-[#080808]/88 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.18em] text-[#F2F0EB]">
                         0{idx + 1} / 0{product.views.length} · {view.label}
                       </span>
-                      <Maximize2 className="h-3.5 w-3.5" />
+                      <span className="flex h-8 w-8 items-center justify-center border border-[#F2F0EB]/22 bg-[#080808]/88 text-[#F2F0EB]">
+                        <Maximize2 className="h-3.5 w-3.5" />
+                      </span>
                     </div>
                   </div>
                 ))}
@@ -394,16 +396,16 @@ export function ProductPage({
                           el.scrollTo({ left: idx * el.clientWidth, behavior: 'smooth' });
                         }
                       }}
-                      className={`flex shrink-0 items-center gap-2 border p-1 pr-2.5 text-[10px] uppercase tracking-[0.14em] transition-colors ${
+                      className={`flex min-h-[44px] shrink-0 items-center gap-2 border px-2.5 py-1.5 text-[11px] uppercase tracking-[0.14em] transition-colors ${
                         isActive
                           ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
-                          : 'border-[#111111]/20 text-[#595651]'
+                          : 'border-[#111111]/25 bg-[#F2F0EB]/70 text-[#4B4742]'
                       }`}
                     >
                       <img
                         src={view.src}
                         alt=""
-                        className={`h-9 w-7 object-cover object-top ${activeColorFilter ?? ''}`}
+                        className={`h-8 w-6 object-cover object-top ${activeColorFilter ?? ''}`}
                       />
                       <span>{view.label}</span>
                     </button>
@@ -428,7 +430,7 @@ export function ProductPage({
                     >
                       <span
                         className={`font-mono-tabular text-[11px] transition-colors ${
-                          isActive ? 'font-semibold text-[#111111]' : 'text-[#898989] group-hover:text-[#111111]'
+                          isActive ? 'font-semibold text-[#111111]' : 'text-[#6B665F] group-hover:text-[#111111]'
                         }`}
                       >
                         0{idx + 1}
@@ -504,7 +506,7 @@ export function ProductPage({
                           if (loupeState?.idx === idx) setLoupeState(null);
                         }}
                         aria-label={`Expand ${product.name} — ${view.label}`}
-                        className={`relative block aspect-[3/4] w-full overflow-hidden bg-[#DDD9D0] text-left ${
+                        className={`relative block aspect-[3/4] w-full overflow-hidden border border-[#111111]/10 bg-[#DDD9D0] text-left ${
                           loupeEnabled ? 'cursor-zoom-in' : ''
                         }`}
                       >
@@ -607,9 +609,9 @@ export function ProductPage({
                         onClick={() => setSelectedColorId(color.id)}
                         aria-label={`Select ${color.name} colour`}
                         aria-pressed={isSelected}
-                        className={`flex h-10 w-10 items-center justify-center border transition-colors ${
+                        className={`flex h-10 w-10 items-center justify-center border transition-all duration-200 ${
                           isSelected
-                            ? 'border-[#111111]'
+                            ? 'border-[#111111] ring-1 ring-[#111111]/25'
                             : 'border-[#111111]/18 hover:border-[#111111]/55'
                         }`}
                       >
@@ -662,7 +664,7 @@ export function ProductPage({
                         aria-label={outOfStock ? `Size ${size} — Out of stock` : `Size ${size}`}
                         className={`relative h-12 border px-2 text-xs font-medium uppercase tracking-[0.08em] transition-colors ${
                           outOfStock
-                            ? 'cursor-not-allowed border-[#111111]/12 bg-transparent text-[#898989] line-through'
+                            ? 'cursor-not-allowed border-[#111111]/15 bg-[#EAE6DE]/75 text-[#6B665F] line-through'
                             : isSelected
                               ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
                               : 'border-[#111111]/22 bg-transparent text-[#111111] hover:border-[#111111]'
@@ -931,7 +933,7 @@ export function ProductPage({
 
                 <div className="mt-4 flex items-start justify-between gap-4 border-t border-[#F2F0EB]/14 pt-3.5">
                   <div>
-                    <div className="text-[10px] uppercase tracking-[0.18em] text-[#898989]">
+                    <div className="text-[10px] uppercase tracking-[0.18em] text-[#B8B2A8]">
                       {item.category} · {item.gsm}
                     </div>
                     <div className="mt-1 text-base font-semibold text-[#F2F0EB] transition-opacity group-hover:opacity-70">
@@ -954,7 +956,7 @@ export function ProductPage({
       {/* Related Pieces — Horizontal Editorial Rail */}
       <section
         aria-labelledby="related-heading"
-        className="bg-[#F2F0EB] py-20 text-[#111111] md:py-24"
+        className="border-t border-[#111111]/12 bg-[#EAE6DE] py-20 text-[#111111] md:py-24"
       >
         <div className="mx-auto w-full max-w-[1600px] px-5 md:px-10 lg:px-12">
           <div className="flex items-end justify-between gap-4 border-b border-[#111111]/15 pb-6">
@@ -1057,10 +1059,11 @@ export function ProductPage({
         </div>
         <button
           type="button"
+          disabled={isVariantOutOfStock}
           onClick={handleAdd}
-          className="h-11 shrink-0 bg-[#F2F0EB] px-5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#080808] transition-colors active:bg-[#B6B0A7]"
+          className="h-11 shrink-0 bg-[#F2F0EB] px-5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#080808] transition-colors active:bg-[#B6B0A7] disabled:cursor-not-allowed disabled:opacity-45"
         >
-          {justAdded ? 'Added' : 'Add to Bag'}
+          {isVariantOutOfStock ? 'Out of Stock' : justAdded ? 'Added' : 'Add to Bag'}
         </button>
       </div>
 
@@ -1137,7 +1140,7 @@ export function ProductPage({
                             key={row.size}
                             className={
                               !available
-                                ? 'text-[#898989] line-through'
+                                ? 'bg-[#EAE6DE]/60 text-[#6B665F] line-through'
                                 : isSelected
                                   ? 'bg-[#111111]/6 text-[#111111]'
                                   : 'text-[#111111]'

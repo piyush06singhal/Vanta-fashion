@@ -61,25 +61,28 @@ export function MyNotificationsSection({ onOpenLink }: MyNotificationsSectionPro
             <div
               key={n.id}
               className={`flex flex-wrap items-start justify-between gap-4 py-5 ${
-                n.read ? 'opacity-70' : ''
+                n.read ? 'bg-transparent' : 'bg-[#EAE6DE]/45 px-4'
               }`}
             >
               <div className="max-w-2xl">
                 <div className="flex items-center gap-2">
-                  <span className="border border-[#111111]/20 px-2 py-0.5 font-mono-tabular text-[9px] uppercase">
+                  <span className="border border-[#111111]/25 px-2.5 py-0.5 font-mono-tabular text-[10px] font-medium uppercase text-[#111111]">
                     {n.category}
                   </span>
-                  <span className="font-mono-tabular text-[10px] text-[#595651]">
+                  <span className="font-mono-tabular text-[10px] text-[#4B4742]">
                     {n.createdAt}
                   </span>
                   {!n.read && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#111111]" aria-label="Unread" />
+                    <span
+                      className="inline-block h-2 w-2 bg-[#111111]"
+                      aria-label="Unread"
+                    />
                   )}
                 </div>
                 <p className="mt-2 text-sm font-semibold text-[#111111]">{n.title}</p>
-                <p className="mt-1 text-xs leading-relaxed text-[#3B3935]">{n.message}</p>
+                <p className="mt-1 text-xs leading-relaxed text-[#2F2D29]">{n.message}</p>
                 {n.emailDeliveryStatus === 'not-configured' && (
-                  <p className="mt-1 font-mono-tabular text-[10px] text-[#595651]">
+                  <p className="mt-1 font-mono-tabular text-[10px] text-[#4B4742]">
                     Email not sent — email provider not configured.
                   </p>
                 )}
@@ -89,7 +92,7 @@ export function MyNotificationsSection({ onOpenLink }: MyNotificationsSectionPro
                   <button
                     type="button"
                     onClick={() => onOpenLink(n.linkHash!)}
-                    className="h-8 border border-[#111111]/25 px-3 text-[10px] uppercase tracking-[0.14em]"
+                    className="h-9 border border-[#111111]/28 px-3.5 text-[10px] font-medium uppercase tracking-[0.14em] text-[#111111] hover:bg-[#111111] hover:text-[#F2F0EB]"
                   >
                     View
                   </button>
@@ -98,9 +101,9 @@ export function MyNotificationsSection({ onOpenLink }: MyNotificationsSectionPro
                   <button
                     type="button"
                     onClick={() => void handleMarkRead(n.id)}
-                    className="inline-flex h-8 items-center gap-1 bg-[#111111] px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F2F0EB]"
+                    className="inline-flex h-9 items-center gap-1.5 bg-[#111111] px-3.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F2F0EB]"
                   >
-                    <CheckCheck className="h-3 w-3" />
+                    <CheckCheck className="h-3.5 w-3.5" />
                     <span>Mark Read</span>
                   </button>
                 )}
