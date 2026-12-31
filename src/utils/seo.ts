@@ -1,4 +1,5 @@
 import { Product } from '../types';
+import { hashToCleanPath } from './collectionRouting';
 
 function setMetaTag(selector: string, attr: 'name' | 'property', key: string, content: string) {
   let el = document.querySelector<HTMLMetaElement>(selector);
@@ -85,7 +86,9 @@ export function updateDocumentMeta(options: {
         '@type': 'ListItem',
         position: idx + 1,
         name: b.name,
-        item: b.url.startsWith('http') ? b.url : `${canonicalUrl}${b.url}`,
+        item: b.url.startsWith('http')
+          ? b.url
+          : `${origin}${b.url.startsWith('#') ? hashToCleanPath(b.url) : b.url.startsWith('/') ? b.url : `/${b.url}`}`,
       })),
     });
   } else {
@@ -125,7 +128,7 @@ export function updateDocumentMeta(options: {
       availability: inStock
         ? 'https://schema.org/InStock'
         : 'https://schema.org/OutOfStock',
-      url: `${canonicalUrl}#product/${encodeURIComponent(options.product.id)}`,
+      url: `${origin}/product/${encodeURIComponent(options.product.id)}`,
     },
   });
 }

@@ -18,7 +18,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   public componentDidCatch(error: Error, _info: ErrorInfo) {
     console.error('[VANTA ErrorBoundary]', error.name, error.message);
     try {
-      const hashView = (window.location.hash || '#home').split('?')[0].slice(0, 60);
+      const currentView = (
+        window.location.pathname && window.location.pathname !== '/'
+          ? window.location.pathname
+          : window.location.hash || '/'
+      )
+        .split('?')[0]
+        .slice(0, 80);
       void fetch('/api/observability/error', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -26,7 +32,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           source: 'error-boundary',
           name: (error.name || 'Error').slice(0, 80),
           message: (error.message || '').slice(0, 200),
-          view: hashView,
+          view: currentView,
         }),
       }).catch(() => undefined);
     } catch {

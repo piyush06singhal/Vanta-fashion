@@ -415,7 +415,7 @@ export function ProductDetailModal({
                     label: 'Shipping & Returns (India)',
                     content: (
                       <p className="pb-4 text-xs leading-relaxed text-[#45423E]">
-                        Complimentary express air shipping across India on orders over ₹10,000. Dispatched within 48 hours from Mumbai. Unworn garments eligible for 14-day exchange or return.
+                        Complimentary express air shipping across India on orders over ₹10,000. Dispatched within 48 hours from Jaipur, Rajasthan. Unworn garments eligible for 14-day exchange or return.
                       </p>
                     ),
                   },

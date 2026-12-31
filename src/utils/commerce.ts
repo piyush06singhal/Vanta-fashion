@@ -479,8 +479,9 @@ export function validateCheckoutDraft(draft: CheckoutDraft): CheckoutFieldErrors
 }
 
 export function generateOrderReference(): string {
+  const tsTail = Date.now().toString(36).toUpperCase().slice(-3);
   const randomDigits = Math.floor(100000 + Math.random() * 899999);
-  return `VN-DEMO-${randomDigits}`;
+  return `VN-${tsTail}-${randomDigits}`;
 }
 
 export const INDIAN_STATES = [

@@ -4,8 +4,8 @@ import { StoreCollection, StoreSettings } from '../types';
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   storeName: 'VANTA',
   tagline: 'WEAR YOUR IDENTITY.',
-  supportEmail: 'concierge@vanta-archive.in',
-  headquarters: 'Mumbai, Maharashtra, India',
+  supportEmail: 'piyush.singhal.2004@gmail.com',
+  headquarters: 'Jaipur, Rajasthan',
   currency: 'INR',
   freeShippingThresholdInr: 10000,
   standardShippingInr: 450,

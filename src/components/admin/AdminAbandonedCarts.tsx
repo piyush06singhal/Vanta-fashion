@@ -78,10 +78,87 @@ export function AdminAbandonedCarts({ carts, campaigns, onChanged }: AdminAbando
     }
   };
 
+  const handleRunRecoveryScheduler = async (dryRun: boolean) => {
+    setBusy(true);
+    setLinkMsg(null);
+    try {
+      const idToken = await auth.currentUser?.getIdToken();
+      if (!idToken) {
+        setLinkMsg('Administrator sign-in required to run the recovery scheduler.');
+        return;
+      }
+      const resp = await fetch('/api/scheduler/abandoned-carts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          dryRun,
+          inactiveAfterHours: hours,
+          carts: unconverted.map((c) => ({
+            id: c.id,
+            email: c.customerEmail || '',
+            customerName: c.customerName || '',
+            items: c.items,
+            subtotalInr: c.subtotalInr,
+            marketingConsent: c.marketingConsent,
+            converted: c.converted,
+            lastActiveMs: c.lastActiveMs || 0,
+            promoCode: promoCode.trim().toUpperCase() || undefined,
+          })),
+        }),
+      });
+      const data = (await resp.json().catch(() => ({}))) as {
+        error?: string;
+        evaluated?: number;
+        eligible?: number;
+        sent?: number;
+        skipped?: number;
+        failed?: number;
+        emailConfigured?: boolean;
+      };
+      if (!resp.ok) {
+        setLinkMsg(data.error || 'Scheduler run failed.');
+        return;
+      }
+      const modeLabel = dryRun ? 'Dry-run complete' : 'Recovery batch complete';
+      setLinkMsg(
+        `${modeLabel}: ${data.evaluated ?? 0} evaluated · ${data.eligible ?? 0} eligible · ${data.sent ?? 0} sent · ${data.skipped ?? 0} skipped · ${data.failed ?? 0} failed${
+          !data.emailConfigured ? ' (RESEND_API_KEY not configured yet).' : '.'
+        }`
+      );
+    } catch {
+      setLinkMsg('Unable to reach scheduler endpoint.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-6 text-xs">
-      <div className="border border-[#111111]/18 bg-[#EAE6DE] p-4 leading-relaxed text-[#3B3935]">
-        <strong>Backend Scheduling & Email Limitation:</strong> No external cron scheduler (e.g., Cloud Scheduler) or email provider (<code>RESEND_API_KEY</code>) is configured yet. Carts are tracked when authenticated customers modify their bag, converted orders are automatically excluded ({convertedCount} converted), and signed HMAC recovery links can be copied manually below.
+      <div className="flex flex-col gap-3 border border-[#111111]/18 bg-[#EAE6DE] p-4 leading-relaxed text-[#3B3935] sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <strong>Scheduler & Email Automation:</strong> Endpoint <code>POST /api/scheduler/abandoned-carts</code> is live and protected by <code>CRON_SECRET</code> or verified admin login. Converted orders are automatically excluded ({convertedCount} converted). Set <code>RESEND_API_KEY</code>, <code>RESEND_FROM_EMAIL</code>, and <code>CRON_SECRET</code> in server secrets for automated daily dispatch.
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={busy || unconverted.length === 0}
+            onClick={() => void handleRunRecoveryScheduler(true)}
+            className="h-8 border border-[#111111]/30 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB] disabled:opacity-45"
+          >
+            Dry-Run Batch
+          </button>
+          <button
+            type="button"
+            disabled={busy || unconverted.length === 0}
+            onClick={() => void handleRunRecoveryScheduler(false)}
+            className="h-8 bg-[#111111] px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F2F0EB] disabled:opacity-45"
+          >
+            Send Recovery Emails
+          </button>
+        </div>
       </div>
 
       {linkMsg && (

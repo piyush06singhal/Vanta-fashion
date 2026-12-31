@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { kvGetJson, kvSetJson } from './kvStore';
 
 export type TryOnProviderId = 'hf-free' | 'genlook' | 'fashn' | 'custom' | 'none';
 export type TryOnCategory = 'tops' | 'bottoms' | 'one-pieces';
@@ -21,8 +22,6 @@ export const PRODUCT_CATEGORY_TO_TRYON: Record<string, TryOnCategory> = {
   hoodies: 'tops',
   tees: 'tops',
   trousers: 'bottoms',
-  footwear: 'tops',
-  accessories: 'tops',
 };
 
 const IDM_VTON_BASE = 'https://yisol-idm-vton.hf.space';
@@ -43,6 +42,7 @@ export interface TryOnConfigStatus {
   minDimension: number;
   maxDimension: number;
   requiresPaidKey: boolean;
+  commercialReady: boolean;
   storagePolicy: string;
   licenseNotice: string;
   usage: {
@@ -242,14 +242,17 @@ export function getTryOnStatus(): TryOnConfigStatus {
     minDimension: TRYON_MIN_DIMENSION,
     maxDimension: TRYON_MAX_DIMENSION,
     requiresPaidKey: cfg.provider === 'genlook' || cfg.provider === 'fashn' || cfg.provider === 'custom',
+    commercialReady: cfg.provider === 'genlook' || cfg.provider === 'fashn' || cfg.provider === 'custom',
     storagePolicy: isFree
       ? fallbackConfigured
         ? 'VANTA never saves uploaded photos to disk or public URLs. Photos are sent temporarily over HTTPS to free public Hugging Face Spaces first, and only to Genlook (fallback) if the free queue is unavailable.'
         : 'VANTA never saves uploaded photos to disk or public URLs. Photos are sent temporarily over HTTPS to free public Hugging Face Space inference endpoints solely to generate your preview.'
       : 'Ephemeral in-memory processing only. Uploaded photographs and generated previews are never written to disk or exposed via public URLs.',
     licenseNotice: isFree
-      ? 'Free community models run on shared ZeroGPU queues and may experience wait times or non-commercial research license limits (CC-BY-NC-SA-4.0).'
-      : 'API provider configured via server environment.',
+      ? 'Free community models (IDM-VTON / OOTDiffusion) carry non-commercial research licenses (CC-BY-NC-SA-4.0) and shared ZeroGPU queue limits. Switch to Fashn, Genlook, or a licensed self-hosted endpoint before commercial scale.'
+      : cfg.provider === 'none'
+        ? 'Virtual try-on is currently disabled by server configuration.'
+        : `Commercial API provider configured (${cfg.provider}).`,
     usage: {
       activeJobs: usageStats.activeJobs,
       maxConcurrentJobs: TRYON_MAX_CONCURRENT_JOBS,
@@ -426,17 +429,28 @@ function resolveGarmentImageInfo(assetPath: string, rootDir: string): ParsedImag
   );
 }
 
-function getCachedResult(cacheKey: string) {
+async function getCachedResult(cacheKey: string) {
   const hit = resultCache.get(cacheKey);
-  if (!hit) return null;
-  if (Date.now() > hit.expiresAt) {
+  if (hit) {
+    if (Date.now() <= hit.expiresAt) return hit;
     resultCache.delete(cacheKey);
-    return null;
   }
-  return hit;
+  const remote = await kvGetJson<{
+    expiresAt: number;
+    dataUrl: string;
+    provider: TryOnProviderId;
+    model: string;
+    category: TryOnCategory;
+    fallbackUsed: boolean;
+    fallbackReason?: string;
+  }>(`tryon:res:${cacheKey}`);
+  if (remote && Date.now() <= remote.expiresAt) {
+    return remote;
+  }
+  return null;
 }
 
-function storeCachedResult(
+async function storeCachedResult(
   cacheKey: string,
   entry: {
     dataUrl: string;
@@ -446,7 +460,7 @@ function storeCachedResult(
     fallbackUsed: boolean;
     fallbackReason?: string;
   }
-): void {
+): Promise<void> {
   const now = Date.now();
   for (const [key, value] of resultCache.entries()) {
     if (now > value.expiresAt) resultCache.delete(key);
@@ -455,10 +469,15 @@ function storeCachedResult(
     const oldest = resultCache.keys().next().value;
     if (oldest) resultCache.delete(oldest);
   }
-  resultCache.set(cacheKey, {
+  const record = {
     ...entry,
     expiresAt: now + TRYON_CACHE_TTL_MS,
-  });
+  };
+  resultCache.set(cacheKey, record);
+  // Keep distributed KV payloads bounded (skip >2MB base64 blobs)
+  if (record.dataUrl.length <= 2_000_000) {
+    await kvSetJson(`tryon:res:${cacheKey}`, record, Math.floor(TRYON_CACHE_TTL_MS / 1000));
+  }
 }
 
 async function fetchOutputImageAsDataUrl(urlOrData: string, headers?: Record<string, string>): Promise<string> {
@@ -794,14 +813,26 @@ async function runGenlookProvider(
   const ext = (m: ParsedImageInfo['mimeType']) => (m === 'image/png' ? 'png' : m === 'image/webp' ? 'webp' : 'jpg');
   const garmentHash = crypto.createHash('sha256').update(garmentInfo.buffer).digest('hex');
   const cachedGarment = genlookGarmentUrlCache.get(garmentHash);
-  const validGarmentUrl =
+  let validGarmentUrl =
     cachedGarment && Date.now() < cachedGarment.expiresAt ? cachedGarment.imageUrl : null;
+  if (!validGarmentUrl) {
+    const remoteGarment = await kvGetJson<{ imageUrl?: string; expiresAt?: number }>(
+      `tryon:genlook:${garmentHash}`
+    );
+    if (remoteGarment?.imageUrl && (!remoteGarment.expiresAt || Date.now() < remoteGarment.expiresAt)) {
+      validGarmentUrl = remoteGarment.imageUrl;
+      genlookGarmentUrlCache.set(garmentHash, {
+        imageUrl: remoteGarment.imageUrl,
+        expiresAt: remoteGarment.expiresAt ?? Date.now() + GENLOOK_GARMENT_CACHE_TTL_MS,
+      });
+    }
+  }
 
   const [personUpload, garmentUrl] = await Promise.all([
     uploadToGenlook(apiKey, personInfo, `person.${ext(personInfo.mimeType)}`),
     validGarmentUrl
       ? Promise.resolve(validGarmentUrl)
-      : uploadToGenlook(apiKey, garmentInfo, `garment.${ext(garmentInfo.mimeType)}`).then((g) => {
+      : uploadToGenlook(apiKey, garmentInfo, `garment.${ext(garmentInfo.mimeType)}`).then(async (g) => {
           const now = Date.now();
           for (const [k, v] of genlookGarmentUrlCache.entries()) {
             if (now >= v.expiresAt) genlookGarmentUrlCache.delete(k);
@@ -810,10 +841,12 @@ async function runGenlookProvider(
             const oldestKey = genlookGarmentUrlCache.keys().next().value;
             if (oldestKey) genlookGarmentUrlCache.delete(oldestKey);
           }
-          genlookGarmentUrlCache.set(garmentHash, {
+          const rec = {
             imageUrl: g.imageUrl,
             expiresAt: now + GENLOOK_GARMENT_CACHE_TTL_MS,
-          });
+          };
+          genlookGarmentUrlCache.set(garmentHash, rec);
+          await kvSetJson(`tryon:genlook:${garmentHash}`, rec, Math.floor(GENLOOK_GARMENT_CACHE_TTL_MS / 1000));
           return g.imageUrl;
         }),
   ]);
@@ -1005,7 +1038,7 @@ export async function generateVirtualTryOn(
   if (!category) {
     usageStats.failedRequests += 1;
     throw new TryOnServiceError(
-      'Virtual try-on is not supported for this product category.',
+      'Garment-replacement try-on supports apparel only (outerwear, hoodies, tees, and trousers). Footwear and accessories use sizing & dimension previews instead.',
       400,
       'UNSUPPORTED_CATEGORY'
     );
@@ -1035,7 +1068,7 @@ export async function generateVirtualTryOn(
     .update(cfg.provider)
     .digest('hex');
 
-  const cached = getCachedResult(cacheKey);
+  const cached = await getCachedResult(cacheKey);
   if (cached) {
     usageStats.cacheHits += 1;
     return {
@@ -1118,7 +1151,7 @@ export async function generateVirtualTryOn(
         generated = await runCustomProvider(cfg, canonicalPersonDataUrl, canonicalGarmentDataUrl, category, input);
       }
 
-      storeCachedResult(cacheKey, {
+      await storeCachedResult(cacheKey, {
         dataUrl: generated.dataUrl,
         provider: usedProvider,
         model: generated.model,

@@ -418,7 +418,41 @@ export async function removeWishlistEntry(uid: string, productId: string): Promi
 }
 
 // === Orders ===
-function mapOrderDoc(id: string, data: Record<string, unknown>, uid: string): PreviewOrder {
+export function resolveOrderPaymentStatusLabel(
+  order: Pick<
+    PreviewOrder,
+    | 'razorpayOrderId'
+    | 'razorpayPaymentId'
+    | 'paymentMethod'
+    | 'giftCardCode'
+    | 'giftCardAppliedInr'
+    | 'paymentStatusLabel'
+  >,
+  computedTotalInr: number
+): string {
+  if (
+    order.razorpayOrderId &&
+    /^order_[a-zA-Z0-9]+$/.test(order.razorpayOrderId.trim()) &&
+    order.razorpayPaymentId &&
+    /^pay_[a-zA-Z0-9]+$/.test(order.razorpayPaymentId.trim())
+  ) {
+    return `Razorpay Verified (${clip(order.razorpayPaymentId.trim(), 64)})`;
+  }
+  if (
+    order.giftCardCode &&
+    typeof order.giftCardAppliedInr === 'number' &&
+    order.giftCardAppliedInr >= computedTotalInr &&
+    order.paymentStatusLabel === 'Gift Card Settled — Zero Balance Due'
+  ) {
+    return 'Gift Card Settled — Zero Balance Due';
+  }
+  if (order.paymentMethod === 'cod') {
+    return 'Cash on Delivery — Pending Collection';
+  }
+  return 'Demonstration / Unpaid — No Real Payment Processed';
+}
+
+export function mapOrderDoc(id: string, data: Record<string, unknown>, uid: string): PreviewOrder {
   const validStatuses: OrderStatus[] = [
     'placed',
     'confirmed',
@@ -433,29 +467,73 @@ function mapOrderDoc(id: string, data: Record<string, unknown>, uid: string): Pr
     ? (rawStatus as OrderStatus)
     : 'placed';
 
+  const razorpayPaymentId =
+    typeof data.razorpayPaymentId === 'string' && data.razorpayPaymentId.trim()
+      ? data.razorpayPaymentId.trim()
+      : undefined;
+  const refundId =
+    typeof data.refundId === 'string' && data.refundId.trim()
+      ? data.refundId.trim()
+      : undefined;
+  const paymentMethod: PreviewOrder['paymentMethod'] =
+    data.paymentMethod === 'card' || data.paymentMethod === 'cod'
+      ? data.paymentMethod
+      : 'upi';
+
+  const rawUpdated = data.updatedAt as { toDate?: () => Date } | undefined;
+  const updatedAt =
+    rawUpdated && typeof rawUpdated.toDate === 'function'
+      ? rawUpdated.toDate().toLocaleDateString('en-IN', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        })
+      : typeof data.updatedAt === 'string'
+        ? data.updatedAt
+        : undefined;
+
+  let displayStatus = 'Preview Order Recorded';
+  if (orderStatus === 'cancelled') {
+    displayStatus = refundId ? 'Cancelled · Refunded' : 'Cancelled';
+  } else if (razorpayPaymentId) {
+    displayStatus = 'Payment Verified · Placed';
+  } else if (paymentMethod === 'cod') {
+    displayStatus = 'COD Order Recorded';
+  }
+
   return {
     orderRef: String(data.orderRef ?? id),
     userId: String(data.userId ?? uid),
     createdAt: String(data.createdDateDisplay ?? ''),
+    updatedAt,
     itemsCount: Number(data.itemsCount ?? 0),
     totalInr: Number(data.totalInr ?? 0),
     subtotalInr: Number(data.subtotalInr ?? data.totalInr ?? 0),
     shippingInr: Number(data.shippingInr ?? 0),
     discountInr: Number(data.discountInr ?? 0),
+    promoCode: typeof data.promoCode === 'string' ? data.promoCode : undefined,
     orderStatus,
-    status: orderStatus === 'cancelled' ? 'Cancelled' : 'Preview Order Recorded',
+    status: displayStatus,
     deliveryMethod:
       data.deliveryMethod === 'express' ? 'express' : 'standard',
     deliveryLabel: String(data.deliveryLabel ?? 'Standard Courier'),
     deliveryEstimate: String(data.deliveryEstimate ?? '4–6 business days'),
-    paymentMethod:
-      data.paymentMethod === 'card' || data.paymentMethod === 'cod'
-        ? data.paymentMethod
-        : 'upi',
+    paymentMethod,
     paymentLabel: String(data.paymentLabel ?? 'Preview Selection'),
     paymentStatusLabel: String(
       data.paymentStatusLabel ?? 'Demonstration / Unpaid — No Real Payment Processed'
     ),
+    razorpayOrderId:
+      typeof data.razorpayOrderId === 'string' ? data.razorpayOrderId : undefined,
+    razorpayPaymentId,
+    refundId,
+    giftCardCode: typeof data.giftCardCode === 'string' ? data.giftCardCode : undefined,
+    giftCardAppliedInr:
+      typeof data.giftCardAppliedInr === 'number' ? data.giftCardAppliedInr : undefined,
+    loyaltyPointsApplied:
+      typeof data.loyaltyPointsApplied === 'number' ? data.loyaltyPointsApplied : undefined,
+    loyaltyDiscountInr:
+      typeof data.loyaltyDiscountInr === 'number' ? data.loyaltyDiscountInr : undefined,
     customerName: String(data.customerName ?? ''),
     email: String(data.email ?? ''),
     phone: String(data.phone ?? ''),
@@ -464,6 +542,7 @@ function mapOrderDoc(id: string, data: Record<string, unknown>, uid: string): Pr
       ? (data.items as PreviewOrder['items'])
       : [],
     notes: typeof data.notes === 'string' ? data.notes : undefined,
+    adminNotes: typeof data.adminNotes === 'string' ? data.adminNotes : undefined,
     trackingCarrier:
       typeof data.trackingCarrier === 'string' ? data.trackingCarrier : undefined,
     trackingNumber:
@@ -531,6 +610,7 @@ export async function createCustomerOrder(
   const shippingInr = Math.max(0, Math.round(Number(order.shippingInr ?? 0)));
   const discountInr = Math.min(subtotalInr, Math.max(0, Math.round(Number(order.discountInr ?? 0))));
   const computedTotalInr = Math.max(0, subtotalInr - discountInr + shippingInr);
+  const resolvedPaymentStatusLabel = resolveOrderPaymentStatusLabel(order, computedTotalInr);
 
   try {
     const orderRefDoc = doc(db, 'users', uid, 'orders', orderId);
@@ -555,8 +635,20 @@ export async function createCustomerOrder(
         deliveryLabel: clip(order.deliveryLabel ?? 'Standard Courier', 80),
         deliveryEstimate: clip(order.deliveryEstimate ?? '4–6 business days', 80),
         paymentMethod: order.paymentMethod ?? 'upi',
-        paymentLabel: clip(order.paymentLabel ?? 'UPI (Preview Selection)', 80),
-        paymentStatusLabel: 'Demonstration / Unpaid — No Real Payment Processed',
+        paymentLabel: clip(order.paymentLabel ?? 'UPI Selection', 80),
+        paymentStatusLabel: clip(resolvedPaymentStatusLabel, 120),
+        ...(order.razorpayOrderId ? { razorpayOrderId: clip(order.razorpayOrderId, 64) } : {}),
+        ...(order.razorpayPaymentId ? { razorpayPaymentId: clip(order.razorpayPaymentId, 64) } : {}),
+        ...(order.giftCardCode ? { giftCardCode: clip(order.giftCardCode.toUpperCase(), 40) } : {}),
+        ...(typeof order.giftCardAppliedInr === 'number' && order.giftCardAppliedInr > 0
+          ? { giftCardAppliedInr: Math.round(order.giftCardAppliedInr) }
+          : {}),
+        ...(typeof order.loyaltyPointsApplied === 'number' && order.loyaltyPointsApplied > 0
+          ? { loyaltyPointsApplied: Math.floor(order.loyaltyPointsApplied) }
+          : {}),
+        ...(typeof order.loyaltyDiscountInr === 'number' && order.loyaltyDiscountInr > 0
+          ? { loyaltyDiscountInr: Math.round(order.loyaltyDiscountInr) }
+          : {}),
         customerName: clip(order.customerName ?? 'VANTA Client', 100),
         email: clip(order.email ?? '', 160),
         phone: sanitizePhone(order.phone ?? ''),
@@ -575,6 +667,7 @@ export async function createCustomerOrder(
       shippingInr,
       discountInr,
       totalInr: computedTotalInr,
+      paymentStatusLabel: resolvedPaymentStatusLabel,
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);

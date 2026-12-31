@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ArrowLeft, Check, Info } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { ArrowLeft, Check, Copy, ExternalLink, Info, Loader2, RefreshCw, Truck } from 'lucide-react';
 import { OrderStatus, PreviewOrder } from '../types';
 import { formatInr } from '../data/catalog';
 import { ORDER_STATUS_LABELS } from './OrdersPage';
@@ -14,13 +15,13 @@ interface OrderDetailPageProps {
   onCancelOrder: (orderRef: string) => Promise<void>;
 }
 
-const TRACKING_STEPS: { status: OrderStatus; label: string }[] = [
-  { status: 'placed', label: 'Order Placed' },
-  { status: 'confirmed', label: 'Confirmed' },
-  { status: 'processing', label: 'Processing' },
-  { status: 'shipped', label: 'Shipped' },
-  { status: 'out-for-delivery', label: 'Out for Delivery' },
-  { status: 'delivered', label: 'Delivered' },
+const TRACKING_STEPS: { status: OrderStatus; label: string; detail: string }[] = [
+  { status: 'placed', label: 'Order Placed', detail: 'Recorded in your account' },
+  { status: 'confirmed', label: 'Confirmed', detail: 'Verified by studio ops' },
+  { status: 'processing', label: 'Processing', detail: 'Prepared & quality checked' },
+  { status: 'shipped', label: 'Shipped', detail: 'Handed to courier' },
+  { status: 'out-for-delivery', label: 'Out for Delivery', detail: 'With local delivery partner' },
+  { status: 'delivered', label: 'Delivered', detail: 'Signed at destination' },
 ];
 
 export function OrderDetailPage({
@@ -35,6 +36,65 @@ export function OrderDetailPage({
   const [cancelling, setCancelling] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<'ref' | 'tracking' | null>(null);
+  const [liveBusy, setLiveBusy] = useState(false);
+  const [liveError, setLiveError] = useState<string | null>(null);
+  const [liveStatus, setLiveStatus] = useState<{
+    provider: string;
+    courierName: string;
+    currentStatus: string;
+    expectedDelivery?: string;
+    trackingUrl?: string;
+    events: { timestamp: string; location: string; status: string; activity: string }[];
+  } | null>(null);
+
+  const handleCheckLiveTracking = async (trackingNumber: string, carrier?: string) => {
+    setLiveBusy(true);
+    setLiveError(null);
+    try {
+      const resp = await fetch('/api/shipping/track', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trackingNumber, carrier }),
+      });
+      const data = (await resp.json().catch(() => ({}))) as {
+        error?: string;
+        provider?: string;
+        courierName?: string;
+        currentStatus?: string;
+        expectedDelivery?: string;
+        trackingUrl?: string;
+        events?: { timestamp: string; location: string; status: string; activity: string }[];
+      };
+      if (!resp.ok || !data.currentStatus) {
+        setLiveError(data.error || 'Live courier tracking is currently unavailable.');
+        setLiveStatus(null);
+        return;
+      }
+      setLiveStatus({
+        provider: data.provider ?? '',
+        courierName: data.courierName ?? carrier ?? 'Courier',
+        currentStatus: data.currentStatus,
+        expectedDelivery: data.expectedDelivery,
+        trackingUrl: data.trackingUrl,
+        events: Array.isArray(data.events) ? data.events : [],
+      });
+    } catch {
+      setLiveError('Unable to reach live courier tracking right now.');
+    } finally {
+      setLiveBusy(false);
+    }
+  };
+
+  const handleCopy = async (value: string, key: 'ref' | 'tracking') => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000);
+    } catch {
+      // ignore clipboard errors in restricted contexts
+    }
+  };
 
   if (!order) {
     return (
@@ -64,6 +124,8 @@ export function OrderDetailPage({
   const currentStatus: OrderStatus = order.orderStatus ?? 'placed';
   const activeIndex = TRACKING_STEPS.findIndex((s) => s.status === currentStatus);
   const isCancelled = currentStatus === 'cancelled';
+  const progressPct =
+    activeIndex <= 0 ? 0 : (activeIndex / (TRACKING_STEPS.length - 1)) * 100;
 
   const handleConfirmCancel = async () => {
     setActionError(null);
@@ -93,7 +155,15 @@ export function OrderDetailPage({
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Back to Orders</span>
         </button>
-        <span className="border border-[#111111]/25 px-3 py-1 text-[10px] font-medium uppercase tracking-[0.18em] text-[#111111]">
+        <span
+          className={`border px-3 py-1 text-[10px] font-medium uppercase tracking-[0.18em] ${
+            isCancelled
+              ? 'border-[#7A2E2A]/45 text-[#6A2E2A]'
+              : currentStatus === 'delivered'
+                ? 'border-[#1F5A34]/45 text-[#1F5A34]'
+                : 'border-[#111111]/25 text-[#111111]'
+          }`}
+        >
           {ORDER_STATUS_LABELS[currentStatus]}
         </span>
       </div>
@@ -102,14 +172,34 @@ export function OrderDetailPage({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[10px] uppercase tracking-[0.22em] text-[#595651]">
-            Order Reference
+            Order Reference &amp; Tracking
           </p>
-          <h2 className="mt-1 font-mono-tabular text-3xl font-semibold text-[#111111]">
-            {order.orderRef}
-          </h2>
-          <p className="mt-1 text-xs text-[#595651]">
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            <h2 className="font-mono-tabular text-3xl font-semibold text-[#111111]">
+              {order.orderRef}
+            </h2>
+            <button
+              type="button"
+              onClick={() => void handleCopy(order.orderRef, 'ref')}
+              className="inline-flex h-8 items-center gap-1.5 border border-[#111111]/22 px-2.5 text-[10px] font-medium uppercase tracking-[0.14em] text-[#4B4742] transition-colors hover:border-[#111111] hover:text-[#111111]"
+            >
+              {copiedKey === 'ref' ? (
+                <>
+                  <Check className="h-3 w-3" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3 w-3" />
+                  <span>Copy Ref</span>
+                </>
+              )}
+            </button>
+          </div>
+          <p className="mt-1.5 text-xs text-[#595651]">
             Placed {order.createdAt} · {order.itemsCount}{' '}
             {order.itemsCount === 1 ? 'piece' : 'pieces'}
+            {order.updatedAt ? ` · Last updated ${order.updatedAt}` : ''}
           </p>
         </div>
         <p className="font-mono-tabular text-2xl font-semibold text-[#111111]">
@@ -137,67 +227,197 @@ export function OrderDetailPage({
 
       {/* Order Tracking Timeline */}
       <section className="border-t border-b border-[#111111]/14 py-7">
-        <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-[#595651]">
-          Fulfillment & Tracking Status
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.2em] text-[#595651]">
+            <Truck className="h-3.5 w-3.5 text-[#111111]" />
+            <span>Fulfillment &amp; Tracking Status</span>
+          </p>
+          {!isCancelled && (
+            <span className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#4B4742]">
+              Stage {Math.max(1, activeIndex + 1)} / {TRACKING_STEPS.length}
+            </span>
+          )}
+        </div>
 
         {isCancelled ? (
           <div className="mt-4 border border-[#7A2E2A]/30 bg-[#F8EAE8] px-5 py-4 text-xs text-[#6A2E2A]">
             This order has been cancelled. No further fulfillment or delivery steps apply.
           </div>
         ) : (
-          <ol className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-6">
-            {TRACKING_STEPS.map((step, idx) => {
-              const reached = activeIndex >= idx;
-              const isCurrent = activeIndex === idx;
-              return (
-                <li key={step.status} className="space-y-2">
-                  <div
-                    className={`flex h-7 w-7 items-center justify-center border text-[10px] font-medium ${
-                      reached
-                        ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
-                        : 'border-[#111111]/25 text-[#4B4742]'
-                    }`}
+          <div className="mt-6">
+            {/* Animated Progress Rail (Desktop/Tablet) */}
+            <div className="relative mb-5 hidden h-[2px] w-full bg-[#111111]/12 md:block">
+              <motion.div
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: progressPct / 100 }}
+                transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+                className="h-full w-full origin-left bg-[#111111]"
+              />
+            </div>
+
+            <ol className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-6">
+              {TRACKING_STEPS.map((step, idx) => {
+                const reached = activeIndex >= idx;
+                const isCurrent = activeIndex === idx;
+                return (
+                  <motion.li
+                    key={step.status}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.38,
+                      delay: idx * 0.05,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    className="space-y-2"
                   >
-                    {reached ? <Check className="h-3.5 w-3.5" /> : idx + 1}
-                  </div>
-                  <p
-                    className={`text-[11px] uppercase tracking-[0.12em] ${
-                      isCurrent
-                        ? 'font-semibold text-[#111111]'
-                        : reached
-                          ? 'text-[#2F2D29]'
-                          : 'text-[#6B665F]'
-                    }`}
-                  >
-                    {step.label}
-                  </p>
-                </li>
-              );
-            })}
-          </ol>
+                    <div
+                      className={`flex h-7 w-7 items-center justify-center border text-[10px] font-medium transition-colors ${
+                        reached
+                          ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
+                          : 'border-[#111111]/25 text-[#4B4742]'
+                      } ${isCurrent ? 'ring-2 ring-[#111111]/20 ring-offset-2 ring-offset-[#F2F0EB]' : ''}`}
+                    >
+                      {reached ? <Check className="h-3.5 w-3.5" /> : idx + 1}
+                    </div>
+                    <p
+                      className={`text-[11px] uppercase tracking-[0.12em] ${
+                        isCurrent
+                          ? 'font-semibold text-[#111111]'
+                          : reached
+                            ? 'text-[#2F2D29]'
+                            : 'text-[#6B665F]'
+                      }`}
+                    >
+                      {step.label}
+                    </p>
+                    <p className="text-[11px] leading-snug text-[#595651]">
+                      {step.detail}
+                    </p>
+                  </motion.li>
+                );
+              })}
+            </ol>
+          </div>
         )}
 
-        {/* Carrier Details Only When Provided by Backend */}
-        <div className="mt-6 flex items-start gap-2.5 text-xs text-[#595651]">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#111111]" />
-          {order.trackingCarrier || order.trackingNumber ? (
-            <p>
-              Carrier:{' '}
-              <span className="font-medium text-[#111111]">
-                {order.trackingCarrier ?? '—'}
-              </span>{' '}
-              · Tracking:{' '}
-              <span className="font-mono-tabular text-[#111111]">
-                {order.trackingNumber ?? '—'}
-              </span>
-            </p>
-          ) : (
-            <p>
-              Live carrier tracking details will appear here once assigned by fulfillment. No tracking number has been issued for this order yet.
-            </p>
+        {/* Carrier Details Only When Provided by Admin/Backend */}
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border border-[#111111]/12 bg-[#EAE6DE]/60 px-4 py-3 text-xs text-[#3B3935]">
+          <div className="flex items-start gap-2.5">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#111111]" />
+            {order.trackingCarrier || order.trackingNumber ? (
+              <p>
+                Carrier:{' '}
+                <span className="font-medium text-[#111111]">
+                  {order.trackingCarrier || 'Assigned manually'}
+                </span>
+                {' · '}
+                Tracking ID:{' '}
+                <span className="font-mono-tabular font-semibold text-[#111111]">
+                  {order.trackingNumber || 'Pending assignment'}
+                </span>
+              </p>
+            ) : (
+              <p>
+                Courier tracking details will appear here as soon as fulfillment dispatches your package and enters a verified tracking reference.
+              </p>
+            )}
+          </div>
+          {order.trackingNumber && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={liveBusy}
+                onClick={() =>
+                  void handleCheckLiveTracking(order.trackingNumber ?? '', order.trackingCarrier)
+                }
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 border border-[#111111] bg-[#111111] px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A] disabled:opacity-55"
+              >
+                {liveBusy ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3 w-3" />
+                )}
+                <span>Live Status</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleCopy(order.trackingNumber ?? '', 'tracking')}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 border border-[#111111]/25 bg-[#F2F0EB] px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
+              >
+                {copiedKey === 'tracking' ? (
+                  <>
+                    <Check className="h-3 w-3" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" />
+                    <span>Copy Tracking</span>
+                  </>
+                )}
+              </button>
+            </div>
           )}
         </div>
+
+        {liveError && (
+          <div className="mt-3 border border-[#111111]/15 bg-[#F2F0EB] px-4 py-2.5 text-xs text-[#595651]">
+            {liveError}
+          </div>
+        )}
+
+        {liveStatus && (
+          <div className="mt-4 space-y-3 border border-[#111111]/18 bg-[#F2F0EB] p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-semibold text-[#111111]">
+                {liveStatus.courierName} · {liveStatus.currentStatus}
+                {liveStatus.expectedDelivery ? (
+                  <span className="ml-2 font-normal text-[#595651]">
+                    ETA {liveStatus.expectedDelivery}
+                  </span>
+                ) : null}
+              </p>
+              {liveStatus.trackingUrl && liveStatus.trackingUrl.startsWith('https://') && (
+                <a
+                  href={liveStatus.trackingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#111111] underline underline-offset-4"
+                >
+                  <span>Carrier Page</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+            </div>
+            {liveStatus.events.length > 0 ? (
+              <ol className="space-y-2 border-t border-[#111111]/10 pt-3">
+                {liveStatus.events.slice(0, 8).map((ev, idx) => (
+                  <li key={`${ev.timestamp}-${idx}`} className="flex flex-wrap justify-between gap-2">
+                    <span className="text-[#111111]">
+                      {ev.activity || ev.status}
+                      {ev.location ? <span className="text-[#595651]"> — {ev.location}</span> : null}
+                    </span>
+                    <span className="font-mono-tabular text-[10px] text-[#595651]">
+                      {ev.timestamp}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="text-[#595651]">No courier scan events reported yet.</p>
+            )}
+          </div>
+        )}
+
+        {order.notes && (
+          <div className="mt-4 border-l-2 border-[#111111]/35 pl-4 text-xs text-[#3B3935]">
+            <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.16em] text-[#111111]">
+              Order Note:{' '}
+            </span>
+            {order.notes}
+          </div>
+        )}
       </section>
 
       {/* Line Items */}
@@ -279,17 +499,33 @@ export function OrderDetailPage({
 
         <div>
           <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-[#595651]">
-            Payment & Dispatch
+            Payment &amp; Dispatch
           </p>
           <div className="mt-3 space-y-2 text-sm text-[#3B3935]">
             <p>
               <span className="font-medium text-[#111111]">
-                {order.paymentLabel ?? 'Preview Selection'}
+                {order.paymentLabel ?? 'Payment Selection'}
               </span>
               <br />
               <span className="text-xs text-[#595651]">
                 {order.paymentStatusLabel ?? 'Demonstration / Unpaid — No Real Payment Processed'}
               </span>
+              {order.razorpayPaymentId && (
+                <>
+                  <br />
+                  <span className="font-mono-tabular text-[11px] text-[#595651]">
+                    Razorpay Ref: {order.razorpayPaymentId}
+                  </span>
+                </>
+              )}
+              {order.refundId && (
+                <>
+                  <br />
+                  <span className="font-mono-tabular text-[11px] text-[#7A2E2A]">
+                    Refund ID: {order.refundId}
+                  </span>
+                </>
+              )}
             </p>
             <p>
               <span className="font-medium text-[#111111]">
@@ -314,6 +550,16 @@ export function OrderDetailPage({
                 {formatInr(order.subtotalInr ?? order.totalInr)}
               </dd>
             </div>
+            {(order.discountInr ?? 0) > 0 && (
+              <div className="flex justify-between text-[#3B3935]">
+                <dt>
+                  Discount{order.promoCode ? ` (${order.promoCode})` : ''}
+                </dt>
+                <dd className="font-mono-tabular text-[#111111]">
+                  −{formatInr(order.discountInr ?? 0)}
+                </dd>
+              </div>
+            )}
             <div className="flex justify-between text-[#3B3935]">
               <dt>Shipping</dt>
               <dd className="font-mono-tabular text-[#111111]">
@@ -322,6 +568,16 @@ export function OrderDetailPage({
                   : formatInr(order.shippingInr ?? 0)}
               </dd>
             </div>
+            {(order.giftCardAppliedInr ?? 0) > 0 && (
+              <div className="flex justify-between text-[#3B3935]">
+                <dt>
+                  Gift Card{order.giftCardCode ? ` (${order.giftCardCode})` : ''}
+                </dt>
+                <dd className="font-mono-tabular text-[#111111]">
+                  −{formatInr(order.giftCardAppliedInr ?? 0)}
+                </dd>
+              </div>
+            )}
             <div className="flex justify-between border-t border-[#111111]/14 pt-3 font-semibold text-[#111111]">
               <dt>Total (INR)</dt>
               <dd className="font-mono-tabular">{formatInr(order.totalInr)}</dd>

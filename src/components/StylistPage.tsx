@@ -358,8 +358,16 @@ export function StylistPage({
                   <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
                     <div>
                       <div className="text-[10px] uppercase tracking-[0.22em] text-[#B8B2A8]">
-                        Gemini Curated · Grounded in Live Archive 04
+                        {result.fallbackUsed
+                          ? 'Rule-Based Archive Pairing (Gemini Unavailable)'
+                          : 'Gemini Curated · Grounded in Live Archive 04'}
                       </div>
+                      {result.fallbackUsed && result.notice && (
+                        <p className="mt-2 inline-flex items-start gap-2 border border-[#D7B36A]/45 bg-[#D7B36A]/10 px-3 py-2 text-[11px] text-[#F2F0EB]">
+                          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D7B36A]" />
+                          <span>{result.notice}</span>
+                        </p>
+                      )}
                       <h2 className="mt-2 font-display text-3xl font-semibold uppercase tracking-[0.03em] text-[#F2F0EB]">
                         {result.headline}
                       </h2>

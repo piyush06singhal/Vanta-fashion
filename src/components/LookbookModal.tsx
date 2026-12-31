@@ -23,21 +23,34 @@ export function LookbookModal({
   onOpenProduct,
 }: LookbookModalProps) {
   const [index, setIndex] = useState(initialPlateIndex);
+  const [direction, setDirection] = useState(1);
 
   useEffect(() => {
     setIndex(initialPlateIndex);
+    setDirection(1);
   }, [initialPlateIndex, open]);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
-      if (e.key === 'ArrowRight') setIndex((i) => (i + 1) % plates.length);
-      if (e.key === 'ArrowLeft') setIndex((i) => (i - 1 + plates.length) % plates.length);
+      if (e.key === 'ArrowRight') {
+        setDirection(1);
+        setIndex((i) => (i + 1) % plates.length);
+      }
+      if (e.key === 'ArrowLeft') {
+        setDirection(-1);
+        setIndex((i) => (i - 1 + plates.length) % plates.length);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose, plates.length]);
+
+  const jumpToPlate = (targetIndex: number) => {
+    setDirection(targetIndex >= index ? 1 : -1);
+    setIndex(targetIndex);
+  };
 
   const activePlate = plates[index] ?? plates[0];
   const linkedProducts = activePlate.featuredProductIds
@@ -86,13 +99,14 @@ export function LookbookModal({
           <div className="grid flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-12 lg:overflow-hidden">
             <div className="relative flex min-h-[48vh] flex-col justify-between bg-[#0D0D0D] p-5 md:p-8 lg:col-span-8 lg:min-h-0">
               <div className="flex flex-1 items-center justify-center overflow-hidden">
-                <AnimatePresence mode="wait">
+                <AnimatePresence mode="wait" custom={direction}>
                   <motion.div
                     key={activePlate.id}
-                    initial={{ opacity: 0, scale: 0.985 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.99 }}
-                    transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                    custom={direction}
+                    initial={{ opacity: 0, x: direction * 28, scale: 0.985 }}
+                    animate={{ opacity: 1, x: 0, scale: 1 }}
+                    exit={{ opacity: 0, x: direction * -24, scale: 0.99 }}
+                    transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
                     className="h-full max-h-[68vh] w-full overflow-hidden"
                   >
                     <EditorialImage
@@ -116,7 +130,7 @@ export function LookbookModal({
                     <button
                       key={plate.id}
                       type="button"
-                      onClick={() => setIndex(idx)}
+                      onClick={() => jumpToPlate(idx)}
                       aria-label={`View ${plate.plateNumber}: ${plate.title}`}
                       aria-pressed={isActive}
                       className={`group relative h-12 w-9 shrink-0 overflow-hidden border transition-all duration-200 ${
@@ -193,7 +207,10 @@ export function LookbookModal({
               <div className="mt-10 flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setIndex((i) => (i - 1 + plates.length) % plates.length)}
+                  onClick={() => {
+                    setDirection(-1);
+                    setIndex((i) => (i - 1 + plates.length) % plates.length);
+                  }}
                   className="inline-flex h-12 flex-1 items-center justify-center gap-2 border border-[#F2F0EB]/25 text-[11px] font-medium uppercase tracking-[0.18em] text-[#F2F0EB] transition-colors hover:bg-[#F2F0EB] hover:text-[#080808]"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
@@ -201,7 +218,10 @@ export function LookbookModal({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIndex((i) => (i + 1) % plates.length)}
+                  onClick={() => {
+                    setDirection(1);
+                    setIndex((i) => (i + 1) % plates.length);
+                  }}
                   className="inline-flex h-12 flex-1 items-center justify-center gap-2 bg-[#F2F0EB] text-[11px] font-semibold uppercase tracking-[0.18em] text-[#080808] transition-colors hover:bg-[#B6B0A7]"
                 >
                   <span>Next Plate</span>

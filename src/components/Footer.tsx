@@ -1,5 +1,6 @@
 import { ArrowUp, ArrowUpRight } from 'lucide-react';
-import { AudienceSegment } from '../types';
+import { AudienceSegment, StoreSettings } from '../types';
+import { LegalDocumentId } from '../utils/collectionRouting';
 
 export interface FooterInfoNotice {
   title: string;
@@ -13,26 +14,37 @@ export interface FooterInfoNotice {
 interface FooterProps {
   supportEmail?: string;
   headquarters?: string;
+  settings?: StoreSettings;
   onOpenArchive: (segment?: AudienceSegment) => void;
   onOpenLookbook: () => void;
   onOpenStylist: () => void;
   onOpenBag: () => void;
   onOpenAccount: () => void;
+  onTrackOrder?: () => void;
+  onOpenLegal: (docId: LegalDocumentId) => void;
   onScrollToSection: (id: string) => void;
   onShowInfoNotice: (notice: FooterInfoNotice) => void;
 }
 
 export function Footer({
-  supportEmail = 'concierge@vanta-archive.in',
-  headquarters = 'Mumbai, Maharashtra, India',
+  supportEmail = 'piyush.singhal.2004@gmail.com',
+  headquarters = 'Jaipur, Rajasthan',
+  settings,
   onOpenArchive,
   onOpenLookbook,
   onOpenStylist,
   onOpenBag,
   onOpenAccount,
+  onTrackOrder,
+  onOpenLegal,
   onScrollToSection,
   onShowInfoNotice,
 }: FooterProps) {
+  const returnDays = settings?.returnWindowDays ?? 14;
+  const instagramHref =
+    settings?.instagramUrl && settings.instagramUrl.startsWith('https://')
+      ? settings.instagramUrl
+      : undefined;
   return (
     <footer className="border-t border-[#F2F0EB]/12 bg-[#080808] text-[#F2F0EB]">
       <div className="mx-auto w-full max-w-[1600px] px-5 py-16 md:px-10 md:py-20 lg:px-12">
@@ -53,6 +65,20 @@ export function Footer({
                 Atelier &amp; Dispatch
               </p>
               <p className="mt-1.5 text-[#EAE6DE]">{headquarters}</p>
+              {settings?.legalEntityName && (
+                <p className="mt-1 text-[#B8B2A8]">{settings.legalEntityName}</p>
+              )}
+              {settings?.gstin && (
+                <p className="mt-0.5 font-mono-tabular text-[11px] text-[#B8B2A8]">
+                  GSTIN: {settings.gstin}
+                </p>
+              )}
+              {settings?.supportPhone && (
+                <p className="mt-1 font-mono-tabular text-[#EAE6DE]">{settings.supportPhone}</p>
+              )}
+              {settings?.businessHours && (
+                <p className="mt-0.5 text-[#B8B2A8]">{settings.businessHours}</p>
+              )}
             </div>
           </div>
 
@@ -161,10 +187,19 @@ export function Footer({
                 <li>
                   <button
                     type="button"
+                    onClick={onTrackOrder ?? onOpenAccount}
+                    className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
+                  >
+                    Track Order
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
                     onClick={() =>
                       onShowInfoNotice({
                         title: 'Shipping Across India',
-                        body: 'Complimentary insured standard shipping on orders above ₹10,000 (₹450 below threshold). Priority air dispatch is available for ₹750 across metro pin codes with 48-hour dispatch from Mumbai.',
+                        body: `Complimentary insured standard shipping on orders above ₹10,000 (₹450 below threshold). Priority air dispatch is available for ₹750 across metro pin codes with 48-hour dispatch from ${headquarters}.`,
                         actionLabel: 'Open Shopping Bag',
                         onAction: onOpenBag,
                       })
@@ -180,7 +215,7 @@ export function Footer({
                     onClick={() =>
                       onShowInfoNotice({
                         title: 'Returns & Exchanges',
-                        body: 'Unworn garments with original archive seals intact are eligible for complimentary size exchange or return pickup within 14 days of delivery across India. Orders in placed status can also be cancelled directly inside Account → Orders.',
+                        body: `Unworn garments with original archive seals intact are eligible for complimentary size exchange or return pickup within ${returnDays} days of delivery across India. Orders in placed status can also be cancelled directly inside Account → Orders.`,
                         actionLabel: 'Open My Orders',
                         onAction: onOpenAccount,
                       })
@@ -228,7 +263,7 @@ export function Footer({
                     type="button"
                     onClick={() =>
                       onShowInfoNotice({
-                        title: 'Mumbai Showroom & Studio',
+                        title: `${headquarters.split(',')[0].trim() || 'Jaipur'} Studio Appointments`,
                         body: `Private Archive 04 fittings operate by appointment out of ${headquarters}, Tuesday through Sunday (11:00–19:30 IST). Contact Client Concierge at ${supportEmail} for garment measurements or fitting bookings.`,
                         copyValue: supportEmail,
                         copyLabel: 'Copy Concierge Email',
@@ -281,6 +316,19 @@ export function Footer({
                     <ArrowUpRight className="h-3 w-3 shrink-0 opacity-75 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </button>
                 </li>
+                {instagramHref && (
+                  <li>
+                    <a
+                      href={instagramHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group inline-flex items-center gap-1.5 text-xs tracking-[0.04em] text-[#EAE6DE] transition-colors hover:text-[#B6B0A7]"
+                    >
+                      <span>Instagram</span>
+                      <ArrowUpRight className="h-3 w-3 shrink-0 opacity-75 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    </a>
+                  </li>
+                )}
               </ul>
             </div>
           </div>
@@ -290,57 +338,50 @@ export function Footer({
         <div className="mt-14 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-[#F2F0EB]/12 pt-6 text-[11px] uppercase tracking-[0.16em] text-[#B6B0A7]">
           <button
             type="button"
-            onClick={() =>
-              onShowInfoNotice({
-                title: 'Privacy Policy',
-                body: `Signed-in client profiles, saved addresses, wishlists, order history, verified reviews, and loyalty balances are securely persisted in Google Firebase Firestore. Guest bags and display preferences remain in your browser localStorage. Optional AI styling queries send garment metadata only—never personal payment or account credentials. Contact ${supportEmail} for privacy or account export requests.`,
-              })
-            }
-            className="transition-colors hover:text-[#F2F0EB]"
+            onClick={() => onOpenLegal('privacy')}
+            className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
           >
             Privacy Policy
           </button>
           <button
             type="button"
-            onClick={() =>
-              onShowInfoNotice({
-                title: 'Terms & Conditions',
-                body: `All prices on VANTA Archive 04 are listed in Indian Rupees (INR), inclusive of applicable taxes. This storefront operates in Demonstration Checkout Mode: placing an order records a full persisted order reference in your account history without processing any live payment card debit.`,
-              })
-            }
-            className="transition-colors hover:text-[#F2F0EB]"
+            onClick={() => onOpenLegal('terms')}
+            className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
           >
             Terms &amp; Conditions
           </button>
           <button
             type="button"
-            onClick={() =>
-              onShowInfoNotice({
-                title: 'Cancellation & Refunds',
-                body: 'Orders in "placed" status can be cancelled immediately from Account → Orders prior to dispatch. Because Demonstration Checkout Mode does not process monetary charges, cancellation restores order status cleanly without external bank settlement.',
-              })
-            }
-            className="transition-colors hover:text-[#F2F0EB]"
+            onClick={() => onOpenLegal('cancellations-refunds')}
+            className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
           >
             Cancellation &amp; Refunds
           </button>
           <button
             type="button"
-            onClick={() =>
-              onShowInfoNotice({
-                title: 'Cookies & Local Storage',
-                body: 'VANTA uses essential browser localStorage to retain your shopping bag, checkout draft, style profile, and guest wishlist across refreshes. Firebase Authentication stores session tokens strictly for account sign-in. Zero third-party advertising trackers are loaded.',
-              })
-            }
-            className="transition-colors hover:text-[#F2F0EB]"
+            onClick={() => onOpenLegal('cookies')}
+            className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
           >
             Cookies &amp; Storage
           </button>
         </div>
 
+        {(settings?.grievanceOfficerName || settings?.grievanceOfficerEmail) && (
+          <div className="mt-4 text-[11px] text-[#B8B2A8]">
+            Grievance Officer:{' '}
+            <span className="text-[#EAE6DE]">
+              {[settings.grievanceOfficerName, settings.grievanceOfficerEmail]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </div>
+        )}
+
         {/* Bottom Copyright & Region Bar */}
         <div className="mt-6 flex flex-col gap-4 border-t border-[#F2F0EB]/12 pt-6 text-[11px] uppercase tracking-[0.18em] text-[#B8B2A8] sm:flex-row sm:items-center sm:justify-between">
-          <span>© 2026 VANTA Studio · {headquarters}</span>
+          <span>
+            © 2026 {settings?.legalEntityName || 'VANTA Studio'} · {headquarters}
+          </span>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[#C4BEB4]">
             <span>India / INR (₹)</span>
             <span aria-hidden="true" className="text-[#A39D94]">

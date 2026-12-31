@@ -20,6 +20,8 @@ import { AdminConfirmModal } from './AdminConfirmModal';
 interface AdminProductsProps {
   products: Product[];
   isLiveCatalog: boolean;
+  seeding?: boolean;
+  onSeedBaseline?: () => void;
   onChanged: (msg: string) => Promise<void>;
 }
 
@@ -56,7 +58,7 @@ function createEmptyProduct(): Product {
     gsm: '400 GSM',
     fabric: '',
     fit: 'Oversized, dropped shoulder',
-    origin: 'Engineered in Mumbai',
+    origin: 'Engineered in Jaipur',
     description: '',
     details: ['Heavyweight custom-milled textile'],
     care: ['Dry clean or cold gentle wash'],
@@ -83,6 +85,8 @@ function createEmptyProduct(): Product {
 export function AdminProducts({
   products,
   isLiveCatalog,
+  seeding = false,
+  onSeedBaseline,
   onChanged,
 }: AdminProductsProps) {
   const [search, setSearch] = useState('');
@@ -274,8 +278,20 @@ export function AdminProducts({
   return (
     <div className="space-y-6">
       {!isLiveCatalog && (
-        <div className="border border-[#111111]/20 bg-[#EAE6DE] px-4 py-3 text-xs text-[#3B3935]">
-          Seed the baseline catalog from the Dashboard first so edits replace the bundled fallback cleanly on the storefront.
+        <div className="flex flex-col justify-between gap-3 border border-[#111111]/25 bg-[#080808] px-5 py-4 text-xs text-[#E4DFD6] sm:flex-row sm:items-center">
+          <span>
+            Seed the Archive 04 baseline catalog to Firestore first so product edits and stock updates replace the bundled fallback cleanly on the storefront.
+          </span>
+          {onSeedBaseline && (
+            <button
+              type="button"
+              disabled={seeding}
+              onClick={onSeedBaseline}
+              className="h-9 shrink-0 bg-[#F2F0EB] px-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#080808] transition-colors hover:bg-[#DDD8CE] disabled:opacity-50"
+            >
+              {seeding ? 'Seeding…' : 'Seed Baseline Catalog'}
+            </button>
+          )}
         </div>
       )}
 

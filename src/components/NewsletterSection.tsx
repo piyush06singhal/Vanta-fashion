@@ -1,9 +1,10 @@
 import { FormEvent, useState } from 'react';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, Loader2 } from 'lucide-react';
+import { subscribeToNewsletter } from '../lib/newsletterStore';
 
 interface NewsletterSectionProps {
   subscribedEmail: string | null;
-  onSubscribe: (email: string) => void;
+  onSubscribe: (email: string, status: 'subscribed' | 'already-subscribed') => void;
   onResetSubscription?: () => void;
 }
 
@@ -16,10 +17,11 @@ export function NewsletterSection({
 }: NewsletterSectionProps) {
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const cleaned = email.trim();
+    const cleaned = email.trim().toLowerCase();
     if (!cleaned) {
       setError('Please enter your email address.');
       return;
@@ -29,8 +31,27 @@ export function NewsletterSection({
       return;
     }
     setError('');
-    onSubscribe(cleaned);
-    setEmail('');
+    setSubmitting(true);
+    try {
+      const result = await subscribeToNewsletter(cleaned, 'homepage');
+      if (result.status === 'subscribed') {
+        void fetch('/api/newsletter/welcome', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: result.email }),
+        }).catch(() => undefined);
+      }
+      onSubscribe(result.email, result.status);
+      setEmail('');
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to save your subscription right now. Please try again.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -72,8 +93,9 @@ export function NewsletterSection({
                       You are on the list.
                     </p>
                     <p className="mt-1.5 text-sm text-[#B6B0A7]">
-                      Early access dispatches for Archive 04 and upcoming drops will be sent to{' '}
-                      <span className="text-[#F2F0EB]">{subscribedEmail}</span>.
+                      Your preference for{' '}
+                      <span className="text-[#F2F0EB]">{subscribedEmail}</span> is saved in our
+                      subscriber registry for upcoming seasonal drops.
                     </p>
                     {onResetSubscription && (
                       <button
@@ -84,14 +106,14 @@ export function NewsletterSection({
                         }}
                         className="mt-3 text-[11px] font-medium uppercase tracking-[0.16em] text-[#B6B0A7] underline underline-offset-4 transition-colors hover:text-[#F2F0EB]"
                       >
-                        Update Email Address
+                        Subscribe Another Email
                       </button>
                     )}
                   </div>
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} noValidate className="space-y-4">
+              <form onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-4">
                 <label
                   htmlFor="vanta-newsletter-email"
                   className="block text-[11px] uppercase tracking-[0.2em] text-[#B6B0A7]"
@@ -104,6 +126,7 @@ export function NewsletterSection({
                       id="vanta-newsletter-email"
                       type="email"
                       value={email}
+                      disabled={submitting}
                       onChange={(e) => {
                         setEmail(e.target.value);
                         if (error) setError('');
@@ -112,26 +135,36 @@ export function NewsletterSection({
                       autoComplete="email"
                       aria-invalid={Boolean(error)}
                       aria-describedby={error ? 'newsletter-error' : undefined}
-                      className="w-full bg-transparent text-base text-[#F2F0EB] placeholder-[#A39D94] outline-none"
+                      className="w-full bg-transparent text-base text-[#F2F0EB] placeholder-[#A39D94] outline-none disabled:opacity-60"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="group inline-flex h-12 items-center justify-center gap-3 bg-[#F2F0EB] px-7 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#080808] whitespace-nowrap shrink-0 transition-colors hover:bg-[#B6B0A7]"
+                    disabled={submitting}
+                    className="group inline-flex h-12 shrink-0 items-center justify-center gap-3 whitespace-nowrap bg-[#F2F0EB] px-7 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#080808] transition-colors hover:bg-[#B6B0A7] disabled:opacity-60"
                   >
-                    <span>Subscribe</span>
-                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+                    {submitting ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <span>Saving…</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Subscribe</span>
+                        <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+                      </>
+                    )}
                   </button>
                 </div>
 
                 {error && (
-                  <p id="newsletter-error" role="alert" className="text-xs text-[#F2F0EB]">
+                  <p id="newsletter-error" role="alert" className="text-xs text-[#E6A29E]">
                     {error}
                   </p>
                 )}
 
                 <p className="text-[11px] text-[#B8B2A8]">
-                  By subscribing, you receive seasonal release alerts only. Unsubscribe anytime.
+                  Saved securely in our database for seasonal release alerts only. Email broadcasts activate once a mailing provider is connected.
                 </p>
               </form>
             )}

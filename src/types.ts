@@ -244,6 +244,13 @@ export interface PreviewOrder {
   paymentMethod?: PaymentMethodId;
   paymentLabel?: string;
   paymentStatusLabel?: string;
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
+  refundId?: string;
+  giftCardCode?: string;
+  giftCardAppliedInr?: number;
+  loyaltyPointsApplied?: number;
+  loyaltyDiscountInr?: number;
   customerName?: string;
   email?: string;
   phone?: string;
@@ -340,6 +347,28 @@ export interface StoreSettings {
   taxRatePercent: number;
   taxInclusive: boolean;
   lowStockDefaultThreshold: number;
+  legalEntityName?: string;
+  gstin?: string;
+  grievanceOfficerName?: string;
+  grievanceOfficerEmail?: string;
+  supportPhone?: string;
+  businessHours?: string;
+  instagramUrl?: string;
+  returnWindowDays?: number;
+  updatedAt?: string;
+}
+
+export type NewsletterSource = 'homepage' | 'footer' | 'account';
+export type NewsletterStatus = 'subscribed' | 'unsubscribed';
+
+export interface NewsletterSubscriber {
+  id: string;
+  email: string;
+  status: NewsletterStatus;
+  source: NewsletterSource;
+  consent: boolean;
+  subscribedAt?: string;
+  subscribedAtMs?: number;
   updatedAt?: string;
 }
 

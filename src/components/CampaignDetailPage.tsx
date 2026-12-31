@@ -5,6 +5,7 @@ import { CampaignPlate, CampaignRecord } from '../data/campaigns';
 import { Product } from '../types';
 import { formatInr } from '../data/catalog';
 import { EditorialImage } from './EditorialImage';
+import { ArchivePlateFrame } from './ArchivePlateFrame';
 
 interface CampaignDetailPageProps {
   campaign: CampaignRecord;
@@ -167,17 +168,24 @@ export function CampaignDetailPage({
                 transition={{ duration: 0.7, delay: idx === 0 ? 0 : 0.05, ease: [0.16, 1, 0.3, 1] }}
                 className={`group flex flex-col ${getPlateSpan(plate.layout)}`}
               >
-                <div className={`relative overflow-hidden border border-[#111111]/10 bg-[#DDD9D0] ${getPlateAspect(plate.layout)}`}>
-                  <EditorialImage
-                    src={plate.image}
-                    alt={`${campaign.title} — ${plate.title}`}
-                    objectPosition={plate.objectPosition}
-                    scale={plate.scale ?? 1}
-                    monochrome={plate.monochrome}
+                <div className="relative border border-[#111111]/10 bg-[#DDD9D0]">
+                  <ArchivePlateFrame
+                    aspectClassName={getPlateAspect(plate.layout)}
+                    delay={idx === 0 ? 0 : 0.05}
+                    parallaxOffset={plate.layout === 'full' ? 28 : 20}
                     priority={idx === 0}
-                    className="h-full w-full"
-                    imgClassName="group-hover:scale-[1.02]"
-                  />
+                  >
+                    <EditorialImage
+                      src={plate.image}
+                      alt={`${campaign.title} — ${plate.title}`}
+                      objectPosition={plate.objectPosition}
+                      scale={plate.scale ?? 1}
+                      monochrome={plate.monochrome}
+                      priority={idx === 0}
+                      className="h-full w-full"
+                      imgClassName="group-hover:scale-[1.02]"
+                    />
+                  </ArchivePlateFrame>
 
                   <button
                     type="button"

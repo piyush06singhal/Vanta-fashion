@@ -151,7 +151,12 @@ export function OutfitBuilder({
       });
       setSuggestions(res.suggestions);
       setSuggestSummary(res.summary);
-      setSuggestSource('ai');
+      if (res.fallbackUsed) {
+        setSuggestSource('catalog');
+        setSuggestError(res.notice || 'Showing rule-based pairing suggestions while Gemini AI is unavailable.');
+      } else {
+        setSuggestSource('ai');
+      }
     } catch (err) {
       const msg =
         err instanceof AiClientError

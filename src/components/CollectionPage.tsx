@@ -989,7 +989,7 @@ export function CollectionPage({
         {/* Quiet closing line */}
         <div className="mt-20 flex flex-col gap-3 border-t border-[#111111]/14 pt-6 text-[11px] uppercase tracking-[0.18em] text-[#595651] sm:flex-row sm:items-center sm:justify-between">
           <span>
-            Displaying {results.length} of {products.length} pieces · Archive 04
+            Displaying {results.length} of {products.length} pieces
           </span>
           <button
             type="button"

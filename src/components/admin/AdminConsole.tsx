@@ -39,6 +39,7 @@ import {
   fetchLoyaltyTransactions,
   fetchReferralRules,
 } from '../../lib/growthStore';
+import { fetchNewsletterSubscribersAdmin } from '../../lib/newsletterStore';
 import {
   AbandonedCartRecord,
   ActivityLogEntry,
@@ -51,6 +52,7 @@ import {
   LoyaltyReward,
   LoyaltyRuleConfig,
   LoyaltyTransaction,
+  NewsletterSubscriber,
   PreviewOrder,
   Product,
   ProductReview,
@@ -115,6 +117,7 @@ export function AdminConsole({
   );
   const [orders, setOrders] = useState<PreviewOrder[]>([]);
   const [customers, setCustomers] = useState<UserProfile[]>([]);
+  const [subscribers, setSubscribers] = useState<NewsletterSubscriber[]>([]);
   const [promotions, setPromotions] = useState<PromotionRecord[]>([]);
   const [inventoryLogs, setInventoryLogs] = useState<InventoryLogEntry[]>([]);
   const [activityLogs, setActivityLogs] = useState<ActivityLogEntry[]>([]);
@@ -186,6 +189,7 @@ export function AdminConsole({
         liveReferrals,
         liveAbandonedCarts,
         liveRecoveryCampaigns,
+        liveSubscribers,
       ] = await Promise.all([
         fetchAllProductsAdmin().catch(() => [] as Product[]),
         fetchAllCollectionsAdmin().catch(() => [] as StoreCollection[]),
@@ -209,6 +213,7 @@ export function AdminConsole({
         fetchAllReferralsAdmin(),
         fetchAllAbandonedCartsAdmin(),
         fetchCartRecoveryCampaignsAdmin(),
+        fetchNewsletterSubscribersAdmin().catch(() => [] as NewsletterSubscriber[]),
       ]);
 
       if (liveProducts.length > 0) {
@@ -243,6 +248,7 @@ export function AdminConsole({
       setReferrals(liveReferrals);
       setAbandonedCarts(liveAbandonedCarts);
       setRecoveryCampaigns(liveRecoveryCampaigns);
+      setSubscribers(liveSubscribers);
     } catch (err) {
       setLoadError(
         err instanceof Error ? err.message : 'Unable to load admin operations data.'
@@ -398,6 +404,8 @@ export function AdminConsole({
         <AdminProducts
           products={products}
           isLiveCatalog={isLiveCatalog}
+          seeding={seeding}
+          onSeedBaseline={() => void handleSeedBaseline()}
           onChanged={handleDataChanged}
         />
       )}
@@ -421,6 +429,8 @@ export function AdminConsole({
           inventoryLogs={inventoryLogs}
           settings={settings}
           isLiveCatalog={isLiveCatalog}
+          seeding={seeding}
+          onSeedBaseline={() => void handleSeedBaseline()}
           onChanged={handleDataChanged}
         />
       )}
@@ -428,7 +438,12 @@ export function AdminConsole({
         <AdminOrders orders={orders} onChanged={handleDataChanged} />
       )}
       {section === 'customers' && (
-        <AdminCustomers customers={customers} orders={orders} />
+        <AdminCustomers
+          customers={customers}
+          orders={orders}
+          subscribers={subscribers}
+          onChanged={handleDataChanged}
+        />
       )}
       {section === 'engagement' && (
         <AdminEngagement

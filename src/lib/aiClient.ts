@@ -1,5 +1,6 @@
 import { Product, ProductSizeMeasurement, StylePreferences } from '../types';
 import { getProductStockSummary } from '../utils/recommendations';
+import { auth } from './firebase';
 
 export class AiClientError extends Error {
   status: number;
@@ -30,7 +31,14 @@ export interface AiOutfit {
   items: AiOutfitItem[];
 }
 
-export interface AiStylistResponse {
+export interface AiFallbackMeta {
+  source?: 'gemini' | 'catalog-fallback';
+  fallbackUsed?: boolean;
+  fallbackReason?: string;
+  notice?: string;
+}
+
+export interface AiStylistResponse extends AiFallbackMeta {
   headline: string;
   stylingNote: string;
   budgetNote: string;
@@ -39,7 +47,7 @@ export interface AiStylistResponse {
   model: string;
 }
 
-export interface AiSearchResponse {
+export interface AiSearchResponse extends AiFallbackMeta {
   interpretation: string;
   matchedIds: string[];
   refinements: string[];
@@ -48,14 +56,14 @@ export interface AiSearchResponse {
   model: string;
 }
 
-export interface AiOutfitSuggestResponse {
+export interface AiOutfitSuggestResponse extends AiFallbackMeta {
   summary: string;
   suggestions: { productId: string; role: string; reason: string }[];
   provider: string;
   model: string;
 }
 
-export interface AiProductAssistResponse {
+export interface AiProductAssistResponse extends AiFallbackMeta {
   answer: string;
   stylingTips: string[];
   fitGuidance: string;
@@ -170,9 +178,19 @@ async function postJson<T>(
   useCache = true,
   callerSignal?: AbortSignal
 ): Promise<T> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new AiClientError(
+      'Please sign in with a verified account to use Gemini AI features.',
+      401,
+      'AUTH_REQUIRED'
+    );
+  }
+  const idToken = await user.getIdToken();
   const cacheKey = `${endpoint}:${JSON.stringify(payload)}`;
+  const uidCacheKey = `${user.uid}:${cacheKey}`;
   if (useCache) {
-    const hit = getCached<T>(cacheKey);
+    const hit = getCached<T>(uidCacheKey);
     if (hit) return hit;
   }
 
@@ -192,7 +210,10 @@ async function postJson<T>(
   try {
     const res = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
       body: JSON.stringify(payload),
       signal: controller.signal,
     });
@@ -210,7 +231,7 @@ async function postJson<T>(
       );
     }
 
-    if (useCache) setCached(cacheKey, body);
+    if (useCache) setCached(uidCacheKey, body);
     return body as T;
   } catch (err: unknown) {
     if (err instanceof AiClientError) throw err;

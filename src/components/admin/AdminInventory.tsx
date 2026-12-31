@@ -17,6 +17,8 @@ interface AdminInventoryProps {
   inventoryLogs: InventoryLogEntry[];
   settings: StoreSettings;
   isLiveCatalog: boolean;
+  seeding?: boolean;
+  onSeedBaseline?: () => void;
   onChanged: (msg: string) => Promise<void>;
 }
 
@@ -37,6 +39,8 @@ export function AdminInventory({
   inventoryLogs,
   settings,
   isLiveCatalog,
+  seeding = false,
+  onSeedBaseline,
   onChanged,
 }: AdminInventoryProps) {
   const [search, setSearch] = useState('');
@@ -137,8 +141,20 @@ export function AdminInventory({
   return (
     <div className="space-y-8">
       {!isLiveCatalog && (
-        <div className="border border-[#111111]/20 bg-[#EAE6DE] px-4 py-3 text-xs text-[#3B3935]">
-          Stock tracking requires seeding the catalog to Firestore from the Dashboard. Adjustments use atomic Firestore transactions and write an immutable audit log entry.
+        <div className="flex flex-col justify-between gap-3 border border-[#111111]/25 bg-[#080808] px-5 py-4 text-xs text-[#E4DFD6] sm:flex-row sm:items-center">
+          <span>
+            Stock tracking requires seeding the Archive 04 baseline catalog to Firestore. Adjustments use atomic Firestore transactions and write an immutable audit log entry.
+          </span>
+          {onSeedBaseline && (
+            <button
+              type="button"
+              disabled={seeding}
+              onClick={onSeedBaseline}
+              className="h-9 shrink-0 bg-[#F2F0EB] px-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#080808] transition-colors hover:bg-[#DDD8CE] disabled:opacity-50"
+            >
+              {seeding ? 'Seeding…' : 'Seed Baseline Catalog'}
+            </button>
+          )}
         </div>
       )}
 

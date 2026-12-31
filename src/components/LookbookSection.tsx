@@ -3,6 +3,7 @@ import { motion, useScroll, useTransform } from 'framer-motion';
 import { ArrowUpRight } from 'lucide-react';
 import { LookbookPlate, Product } from '../types';
 import { EditorialImage } from './EditorialImage';
+import { ArchivePlateFrame } from './ArchivePlateFrame';
 
 interface LookbookSectionProps {
   plates: LookbookPlate[];
@@ -115,24 +116,25 @@ export function LookbookSection({
             </div>
 
             {secondaryPlates[0] && (
-              <motion.button
+              <button
                 type="button"
-                initial={{ opacity: 0, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
                 onClick={() => onExploreCampaign(1)}
                 className="group block w-full text-left"
               >
-                <div className="relative aspect-[3/4] w-full overflow-hidden border border-[#111111]/10 bg-[#CFCAC0]">
-                  <EditorialImage
-                    src={secondaryPlates[0].image}
-                    alt={secondaryPlates[0].title}
-                    objectPosition={secondaryPlates[0].objectPosition}
-                    monochrome={secondaryPlates[0].monochrome}
-                    className="h-full w-full"
-                    imgClassName="group-hover:scale-[1.04]"
-                  />
+                <div className="relative w-full border border-[#111111]/10 bg-[#CFCAC0]">
+                  <ArchivePlateFrame
+                    aspectClassName="aspect-[3/4] w-full"
+                    parallaxOffset={22}
+                  >
+                    <EditorialImage
+                      src={secondaryPlates[0].image}
+                      alt={secondaryPlates[0].title}
+                      objectPosition={secondaryPlates[0].objectPosition}
+                      monochrome={secondaryPlates[0].monochrome}
+                      className="h-full w-full"
+                      imgClassName="group-hover:scale-[1.04]"
+                    />
+                  </ArchivePlateFrame>
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-[#080808]/88 via-[#080808]/40 to-transparent px-4 pb-3 pt-12 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
                     <span className="font-mono-tabular text-[10px] uppercase tracking-[0.2em] text-[#F2F0EB]">
                       {secondaryPlates[0].location}
@@ -140,7 +142,14 @@ export function LookbookSection({
                     <ArrowUpRight className="h-3.5 w-3.5 text-[#F2F0EB]" />
                   </div>
                 </div>
-                <div className="mt-3 flex items-baseline justify-between gap-4 border-t border-[#111111]/16 pt-3">
+                <motion.div
+                  initial={{ scaleX: 0 }}
+                  whileInView={{ scaleX: 1 }}
+                  viewport={{ once: true, amount: 0.4 }}
+                  transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+                  className="mt-3 origin-left border-t border-[#111111]/20"
+                />
+                <div className="flex items-baseline justify-between gap-4 pt-3">
                   <span className="text-xs font-medium uppercase tracking-[0.16em] text-[#111111]">
                     {secondaryPlates[0].plateNumber} · {secondaryPlates[0].title}
                   </span>
@@ -149,31 +158,33 @@ export function LookbookSection({
                     <ArrowUpRight className="h-3 w-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </span>
                 </div>
-              </motion.button>
+              </button>
             )}
           </div>
 
           {/* Right staggered editorial diptych */}
           <div className="grid grid-cols-1 gap-8 md:col-span-6 md:col-start-7 sm:grid-cols-2">
             {secondaryPlates[1] && (
-              <motion.button
+              <button
                 type="button"
-                initial={{ opacity: 0, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.7, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                 onClick={() => onExploreCampaign(2)}
                 className="group block w-full text-left sm:col-span-2"
               >
-                <div className="relative aspect-[4/3] w-full overflow-hidden border border-[#111111]/10 bg-[#CFCAC0]">
-                  <EditorialImage
-                    src={secondaryPlates[1].image}
-                    alt={secondaryPlates[1].title}
-                    objectPosition="50% 22%"
-                    scale={1.03}
-                    className="h-full w-full"
-                    imgClassName="group-hover:scale-[1.08]"
-                  />
+                <div className="relative w-full border border-[#111111]/10 bg-[#CFCAC0]">
+                  <ArchivePlateFrame
+                    aspectClassName="aspect-[4/3] w-full"
+                    delay={0.08}
+                    parallaxOffset={18}
+                  >
+                    <EditorialImage
+                      src={secondaryPlates[1].image}
+                      alt={secondaryPlates[1].title}
+                      objectPosition="50% 22%"
+                      scale={1.03}
+                      className="h-full w-full"
+                      imgClassName="group-hover:scale-[1.08]"
+                    />
+                  </ArchivePlateFrame>
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-[#080808]/88 via-[#080808]/40 to-transparent px-4 pb-3 pt-12 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
                     <span className="font-mono-tabular text-[10px] uppercase tracking-[0.2em] text-[#F2F0EB]">
                       {secondaryPlates[1].location}
@@ -181,7 +192,14 @@ export function LookbookSection({
                     <ArrowUpRight className="h-3.5 w-3.5 text-[#F2F0EB]" />
                   </div>
                 </div>
-                <div className="mt-3 flex items-baseline justify-between gap-4 border-t border-[#111111]/16 pt-3">
+                <motion.div
+                  initial={{ scaleX: 0 }}
+                  whileInView={{ scaleX: 1 }}
+                  viewport={{ once: true, amount: 0.4 }}
+                  transition={{ duration: 0.65, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="mt-3 origin-left border-t border-[#111111]/20"
+                />
+                <div className="flex items-baseline justify-between gap-4 pt-3">
                   <span className="text-xs font-medium uppercase tracking-[0.16em] text-[#111111]">
                     {secondaryPlates[1].plateNumber} · {secondaryPlates[1].title}
                   </span>
@@ -190,28 +208,30 @@ export function LookbookSection({
                     <ArrowUpRight className="h-3 w-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </span>
                 </div>
-              </motion.button>
+              </button>
             )}
 
             {secondaryPlates.slice(2, 4).map((plate, i) => (
-              <motion.button
+              <button
                 key={plate.id}
                 type="button"
-                initial={{ opacity: 0, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.65, delay: 0.12 + i * 0.08, ease: [0.16, 1, 0.3, 1] }}
                 onClick={() => onExploreCampaign(i + 3)}
                 className={`group block w-full text-left ${i === 1 ? 'sm:mt-14' : ''}`}
               >
-                <div className="relative aspect-[3/4] w-full overflow-hidden border border-[#111111]/10 bg-[#CFCAC0]">
-                  <EditorialImage
-                    src={plate.image}
-                    alt={plate.title}
-                    objectPosition={plate.objectPosition}
-                    className="h-full w-full"
-                    imgClassName="group-hover:scale-[1.04]"
-                  />
+                <div className="relative w-full border border-[#111111]/10 bg-[#CFCAC0]">
+                  <ArchivePlateFrame
+                    aspectClassName="aspect-[3/4] w-full"
+                    delay={0.1 + i * 0.08}
+                    parallaxOffset={i === 0 ? 18 : 26}
+                  >
+                    <EditorialImage
+                      src={plate.image}
+                      alt={plate.title}
+                      objectPosition={plate.objectPosition}
+                      className="h-full w-full"
+                      imgClassName="group-hover:scale-[1.04]"
+                    />
+                  </ArchivePlateFrame>
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-[#080808]/88 via-[#080808]/40 to-transparent px-4 pb-3 pt-12 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
                     <span className="font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#F2F0EB]">
                       Open Study
@@ -219,7 +239,14 @@ export function LookbookSection({
                     <ArrowUpRight className="h-3.5 w-3.5 text-[#F2F0EB]" />
                   </div>
                 </div>
-                <div className="mt-3 border-t border-[#111111]/16 pt-3">
+                <motion.div
+                  initial={{ scaleX: 0 }}
+                  whileInView={{ scaleX: 1 }}
+                  viewport={{ once: true, amount: 0.4 }}
+                  transition={{ duration: 0.6, delay: 0.12 + i * 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  className="mt-3 origin-left border-t border-[#111111]/20"
+                />
+                <div className="pt-3">
                   <span className="block font-mono-tabular text-[11px] font-medium uppercase tracking-[0.16em] text-[#111111]">
                     {plate.plateNumber}
                   </span>
@@ -227,7 +254,7 @@ export function LookbookSection({
                     {plate.title}
                   </span>
                 </div>
-              </motion.button>
+              </button>
             ))}
           </div>
         </div>

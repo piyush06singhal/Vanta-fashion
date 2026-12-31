@@ -28,7 +28,7 @@ import { ProductReviewsSection } from './ProductReviewsSection';
 import { ProductAiAssistant } from './ProductAiAssistant';
 import { VirtualTryOnModal } from './VirtualTryOnModal';
 import { TurntableViewer } from './TurntableViewer';
-import { isTryOnEligible } from '../lib/tryOnClient';
+import { isGarmentTryOnSupported } from '../lib/tryOnClient';
 import {
   getCompleteTheLook,
   getFirstAvailableVariant,
@@ -196,7 +196,8 @@ export function ProductPage({
 
   const activeColor =
     product.colors.find((c) => c.id === selectedColorId) ?? product.colors[0];
-  const tryOnEligible = isTryOnEligible(product);
+  const garmentTryOnSupported = isGarmentTryOnSupported(product.category);
+  const tryOnEligible = (product.status ?? 'published') === 'published';
   const activeColorFilter = product.colorImages?.[activeColor.id] ? undefined : activeColor.filterClass;
   const activeStock = getVariantStockCount(product, activeColor.id, selectedSize);
   const isVariantOutOfStock = activeStock !== null && activeStock <= 0;
@@ -752,7 +753,11 @@ export function ProductPage({
                   className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 border border-[#111111] bg-transparent px-5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
                 >
                   <ScanEye className="h-4 w-4 stroke-[1.7]" />
-                  <span>Virtual Try-On · {activeColor.name}</span>
+                  <span>
+                    {garmentTryOnSupported
+                      ? `Virtual Try-On · ${activeColor.name}`
+                      : `Fit & Dimension Preview · ${activeColor.name}`}
+                  </span>
                 </button>
               )}
 
@@ -818,7 +823,7 @@ export function ProductPage({
                       <div className="space-y-2 pb-5 text-xs leading-relaxed text-[#3B3935]">
                         <p>
                           Complimentary express air shipping across India on orders above{' '}
-                          {formatInr(freeShippingThreshold)}. Dispatched within 48 hours from Mumbai.
+                          {formatInr(freeShippingThreshold)}. Dispatched within 48 hours from Jaipur, Rajasthan.
                         </p>
                         <p>
                           Unworn garments with original archive tags may be exchanged or returned
@@ -883,7 +888,7 @@ export function ProductPage({
           <div className="mt-8 flex flex-col gap-5 border-t border-b border-[#F2F0EB]/14 py-8 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <span className="text-[11px] uppercase tracking-[0.22em] text-[#B6B0A7]">
-                Curated Styling · Archive 04
+                Curated Styling
               </span>
               <h2
                 id="uniform-pairings-heading"

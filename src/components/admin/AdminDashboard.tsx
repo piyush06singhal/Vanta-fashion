@@ -101,6 +101,16 @@ export function AdminDashboard({
     return counts;
   }, [orders]);
 
+  const paidOrdersCount = useMemo(
+    () =>
+      activeOrders.filter(
+        (o) =>
+          Boolean(o.razorpayPaymentId) ||
+          o.paymentStatusLabel === 'Gift Card Settled — Zero Balance Due'
+      ).length,
+    [activeOrders]
+  );
+
   const maxStatusCount = Math.max(1, ...Object.values(statusBreakdown));
 
   const kpis = [
@@ -112,7 +122,12 @@ export function AdminDashboard({
     {
       label: 'Recorded Revenue',
       value: formatInr(totalRevenue),
-      sub: 'Demonstration orders (unpaid)',
+      sub:
+        activeOrders.length === 0
+          ? 'No active orders yet'
+          : paidOrdersCount > 0
+            ? `${paidOrdersCount} Razorpay / gift settled · ${activeOrders.length - paidOrdersCount} COD / preview`
+            : `${activeOrders.length} COD / preview order${activeOrders.length === 1 ? '' : 's'}`,
     },
     {
       label: 'Products',
@@ -176,6 +191,36 @@ export function AdminDashboard({
           >
             {seeding ? 'Syncing…' : `Sync ${missingBaselineCount} New Pieces`}
           </button>
+        </div>
+      )}
+
+      {isLiveCatalog && missingBaselineCount === 0 && (
+        <div className="flex flex-col justify-between gap-3 border border-[#111111]/16 bg-[#EAE6DE] px-5 py-4 text-[#111111] md:flex-row md:items-center">
+          <div>
+            <p className="flex items-center gap-2 font-mono-tabular text-[10px] uppercase tracking-[0.2em] text-[#14532D]">
+              <Database className="h-3.5 w-3.5" />
+              <span>Baseline Catalog Seeded &amp; Live in Firestore</span>
+            </p>
+            <p className="mt-1 text-xs text-[#3B3935]">
+              All {products.length} Archive 04 garments, collections, campaigns, and store settings are active in Firestore.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigate('products')}
+              className="h-9 border border-[#111111]/25 px-4 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
+            >
+              Manage Products
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('inventory')}
+              className="h-9 border border-[#111111]/25 px-4 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
+            >
+              View Inventory
+            </button>
+          </div>
         </div>
       )}
 

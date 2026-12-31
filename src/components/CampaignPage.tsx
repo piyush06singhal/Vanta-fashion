@@ -5,6 +5,7 @@ import { CampaignRecord } from '../data/campaigns';
 import { Product } from '../types';
 import { formatInr } from '../data/catalog';
 import { EditorialImage } from './EditorialImage';
+import { ArchivePlateFrame } from './ArchivePlateFrame';
 
 interface CampaignPageProps {
   campaigns: CampaignRecord[];
@@ -263,17 +264,25 @@ export function CampaignPage({
                       type="button"
                       onClick={() => onOpenCampaign(campaign.slug)}
                       aria-label={`Open ${campaign.title} campaign`}
-                      className={`group relative block w-full overflow-hidden border border-[#111111]/10 bg-[#DDD9D0] text-left ${
-                        campaign.coverAspect === 'wide' ? 'aspect-[16/10]' : 'aspect-[4/4.6] sm:aspect-[4/4]'
-                      }`}
+                      className="group relative block w-full border border-[#111111]/10 bg-[#DDD9D0] text-left"
                     >
-                      <EditorialImage
-                        src={campaign.heroImage}
-                        alt={campaign.title}
-                        objectPosition={campaign.heroObjectPosition}
-                        className="h-full w-full"
-                        imgClassName="group-hover:scale-[1.03]"
-                      />
+                      <ArchivePlateFrame
+                        aspectClassName={
+                          campaign.coverAspect === 'wide'
+                            ? 'aspect-[16/10] w-full'
+                            : 'aspect-[4/4.6] sm:aspect-[4/4] w-full'
+                        }
+                        delay={0.04}
+                        parallaxOffset={22}
+                      >
+                        <EditorialImage
+                          src={campaign.heroImage}
+                          alt={campaign.title}
+                          objectPosition={campaign.heroObjectPosition}
+                          className="h-full w-full"
+                          imgClassName="group-hover:scale-[1.03]"
+                        />
+                      </ArchivePlateFrame>
                       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-[#080808]/72 via-[#080808]/20 to-transparent px-5 pb-4 pt-12 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
                         <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-[#F2F0EB]">
                           Open Campaign {campaign.number}

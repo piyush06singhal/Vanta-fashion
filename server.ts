@@ -12,6 +12,52 @@ import {
   isTryOnConfigured,
   isTryOnFallbackConfigured,
 } from './server/tryOnService';
+import {
+  ShippingProviderId,
+  ShippingServiceError,
+  createShiprocketShipment,
+  getShippingStatus,
+  isShippingConfigured,
+  trackShipment,
+} from './server/shippingService';
+import {
+  PaymentServiceError,
+  computeAuthoritativeOrderQuote,
+  createRazorpayPaymentOrder,
+  getPaymentGatewayStatus,
+  isPaymentGatewayConfigured,
+  isWebhookConfigured,
+  issueRazorpayRefund,
+  signPaymentReceipt,
+  verifyAndProcessRazorpayWebhook,
+  verifyRazorpayCheckoutSignature,
+} from './server/paymentService';
+import {
+  getReservationStats,
+  releaseOrderReservation,
+  reserveOrderResources,
+} from './server/inventoryReservation';
+import {
+  isEmailServiceConfigured,
+  sendNewsletterWelcomeEmail,
+  sendOrderConfirmationEmail,
+  sendResendEmail,
+  verifyUnsubscribeToken,
+} from './server/emailService';
+import {
+  getSchedulerStatus,
+  isSchedulerConfigured,
+  runAbandonedCartRecoveryBatch,
+  verifyCronSecretHeader,
+} from './server/schedulerService';
+import {
+  getKvStoreStatus,
+  isDistributedKvConfigured,
+  kvIncrementRateLimit,
+  suppressNewsletterEmail,
+} from './server/kvStore';
+import { PRODUCTS as BUNDLED_PRODUCTS } from './src/data/catalog';
+import { CAMPAIGNS as BUNDLED_CAMPAIGNS } from './src/data/campaigns';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -165,6 +211,37 @@ async function requireVerifiedAdmin(req: Request, res: Response, next: NextFunct
   }
 }
 
+async function requireVerifiedUser(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const authHeader = req.get('authorization') || '';
+  const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+  if (!match) {
+    res.status(401).json({
+      error: 'Please sign in to continue.',
+      code: 'AUTH_REQUIRED',
+    });
+    return;
+  }
+  try {
+    const claims = await verifyFirebaseIdToken(match[1]);
+    if (!claims.email_verified) {
+      res.status(403).json({
+        error: 'Please verify your email address before continuing.',
+        code: 'EMAIL_NOT_VERIFIED',
+      });
+      return;
+    }
+    const enriched = req as Request & { userClaims?: VerifiedFirebaseClaims; userBearerToken?: string };
+    enriched.userClaims = claims;
+    enriched.userBearerToken = match[1];
+    next();
+  } catch {
+    res.status(401).json({
+      error: 'Invalid or expired authentication token.',
+      code: 'INVALID_TOKEN',
+    });
+  }
+}
+
 function escapeXml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -208,31 +285,23 @@ interface SanitizedStylePreferences {
   budgetMaxInr?: number | null;
 }
 
-// === Lightweight per-IP rate limiters (bounded cleanup) ===
-const rateBuckets = new Map<string, { count: number; resetAt: number }>();
-
+// === Distributed-ready per-user / per-IP rate limiters (Upstash Redis REST or bounded in-memory) ===
 function createRateLimiter(bucketName: string, maxRequests: number, windowMs: number, message: string) {
-  return (req: Request, res: Response, next: NextFunction): void => {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const claims = (req as Request & { userClaims?: VerifiedFirebaseClaims }).userClaims;
     const ip = req.ip || req.socket.remoteAddress || 'unknown';
-    const key = `${bucketName}:${ip}`;
-    const now = Date.now();
-    const bucket = rateBuckets.get(key);
-    if (!bucket || now >= bucket.resetAt) {
-      rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
-      next();
-      return;
-    }
-    if (bucket.count >= maxRequests) {
-      const retryAfterSec = Math.ceil((bucket.resetAt - now) / 1000);
-      res.setHeader('Retry-After', String(retryAfterSec));
+    const subject = claims?.sub ? `u:${claims.sub}` : `ip:${ip}`;
+    const key = `${bucketName}:${subject}`;
+    const result = await kvIncrementRateLimit(key, maxRequests, windowMs);
+    if (!result.allowed) {
+      res.setHeader('Retry-After', String(result.retryAfterSec));
       res.status(429).json({
         error: message,
         code: 'RATE_LIMITED',
-        retryAfterSec,
+        retryAfterSec: result.retryAfterSec,
       });
       return;
     }
-    bucket.count += 1;
     next();
   };
 }
@@ -267,14 +336,32 @@ const tryOnRateLimit = createRateLimiter(
   RATE_LIMIT_WINDOW_MS,
   'Too many virtual try-on requests. Please wait a minute and retry.'
 );
+const shippingRateLimit = createRateLimiter(
+  'shipping',
+  20,
+  RATE_LIMIT_WINDOW_MS,
+  'Too many shipping API requests. Please wait a minute and retry.'
+);
+const paymentRateLimit = createRateLimiter(
+  'payment',
+  20,
+  RATE_LIMIT_WINDOW_MS,
+  'Too many payment requests. Please wait briefly and retry.'
+);
+const newsletterRateLimit = createRateLimiter(
+  'newsletter',
+  10,
+  RATE_LIMIT_WINDOW_MS,
+  'Too many newsletter requests. Please wait briefly and retry.'
+);
 
-// Periodic cleanup to avoid unbounded memory growth
-setInterval(() => {
-  const now = Date.now();
-  for (const [k, v] of rateBuckets.entries()) {
-    if (now >= v.resetAt) rateBuckets.delete(k);
-  }
-}, 120_000).unref();
+// Outer IP guard applied before auth verification on expensive endpoints
+const ipOuterGuard = createRateLimiter(
+  'outer',
+  60,
+  RATE_LIMIT_WINDOW_MS,
+  'Too many requests from this network. Please slow down.'
+);
 
 const SERVER_STARTED_AT = Date.now();
 
@@ -962,6 +1049,34 @@ async function startServer(): Promise<void> {
     next();
   });
 
+  // Razorpay webhook MUST receive exact raw request Buffer BEFORE express.json()
+  app.post(
+    '/api/payments/webhook',
+    express.raw({ type: 'application/json', limit: '256kb' }),
+    (req, res) => {
+      try {
+        const signature = req.get('x-razorpay-signature') || '';
+        const eventId = req.get('x-razorpay-event-id') || undefined;
+        const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.from(String(req.body ?? ''), 'utf8');
+        const result = verifyAndProcessRazorpayWebhook(rawBody, signature, eventId);
+        logEvent('info', 'razorpay_webhook_processed', {
+          event: result.event,
+          duplicate: result.duplicate,
+          status: result.status,
+        });
+        res.status(200).json({ received: true, ...result });
+      } catch (err) {
+        if (err instanceof PaymentServiceError) {
+          logEvent('warn', 'razorpay_webhook_rejected', { code: err.code, status: err.status });
+          res.status(err.status).json({ error: err.message, code: err.code });
+          return;
+        }
+        logEvent('error', 'razorpay_webhook_error', {});
+        res.status(400).json({ error: 'Invalid webhook payload.', code: 'INVALID_WEBHOOK' });
+      }
+    }
+  );
+
   app.use('/api', enforceSameOriginOnMutations);
   const standardJsonParser = express.json({ limit: '128kb' });
   const tryOnJsonParser = express.json({ limit: '10mb' });
@@ -983,6 +1098,10 @@ async function startServer(): Promise<void> {
         'User-agent: *',
         'Allow: /',
         'Disallow: /api/',
+        'Disallow: /admin',
+        'Disallow: /checkout',
+        'Disallow: /account',
+        'Disallow: /bag',
         `Sitemap: ${base}/sitemap.xml`,
         '',
       ].join('\n')
@@ -992,14 +1111,50 @@ async function startServer(): Promise<void> {
   app.get('/sitemap.xml', (req, res) => {
     const base = escapeXml(resolveBaseUrl(req));
     const nowDate = new Date().toISOString().slice(0, 10);
+    const staticEntries: { loc: string; changefreq: string; priority: string }[] = [
+      { loc: '/', changefreq: 'weekly', priority: '1.0' },
+      { loc: '/collections', changefreq: 'daily', priority: '0.9' },
+      { loc: '/lookbook', changefreq: 'weekly', priority: '0.8' },
+      { loc: '/stylist', changefreq: 'weekly', priority: '0.8' },
+      { loc: '/collection/outerwear', changefreq: 'weekly', priority: '0.8' },
+      { loc: '/collection/hoodies', changefreq: 'weekly', priority: '0.8' },
+      { loc: '/collection/essential-tees', changefreq: 'weekly', priority: '0.8' },
+      { loc: '/collection/trousers', changefreq: 'weekly', priority: '0.8' },
+      { loc: '/collection/footwear', changefreq: 'weekly', priority: '0.8' },
+      { loc: '/collection/accessories', changefreq: 'weekly', priority: '0.8' },
+      { loc: '/legal/privacy', changefreq: 'monthly', priority: '0.5' },
+      { loc: '/legal/terms', changefreq: 'monthly', priority: '0.5' },
+      { loc: '/legal/cancellations-refunds', changefreq: 'monthly', priority: '0.5' },
+      { loc: '/legal/cookies', changefreq: 'monthly', priority: '0.5' },
+    ];
+    const productEntries = BUNDLED_PRODUCTS
+      .filter((p) => (p.status ?? 'published') === 'published')
+      .map((p) => ({
+        loc: `/product/${encodeURIComponent(p.id)}`,
+        changefreq: 'weekly',
+        priority: '0.8',
+      }));
+    const campaignEntries = BUNDLED_CAMPAIGNS
+      .filter((c) => c.published !== false)
+      .map((c) => ({
+        loc: `/campaign/${encodeURIComponent(c.slug)}`,
+        changefreq: 'monthly',
+        priority: '0.7',
+      }));
+    const allEntries = [...staticEntries, ...productEntries, ...campaignEntries];
+    const urlNodes = allEntries
+      .map(
+        (entry) => `  <url>
+    <loc>${base}${escapeXml(entry.loc)}</loc>
+    <lastmod>${nowDate}</lastmod>
+    <changefreq>${entry.changefreq}</changefreq>
+    <priority>${entry.priority}</priority>
+  </url>`
+      )
+      .join('\n');
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>${base}/</loc>
-    <lastmod>${nowDate}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
-  </url>
+${urlNodes}
 </urlset>`;
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600');
@@ -1013,6 +1168,7 @@ async function startServer(): Promise<void> {
     const recoverySecretPersistent = Boolean(
       process.env.CART_RECOVERY_SECRET && process.env.CART_RECOVERY_SECRET.trim().length >= 16
     );
+    const kvStatus = getKvStoreStatus();
     res.json({
       status: 'ok',
       mode: isProd ? 'production' : 'development',
@@ -1021,11 +1177,15 @@ async function startServer(): Promise<void> {
       services: {
         ai: isGeminiConfigured(),
         email: emailReady,
-        paymentGateway: false,
-        scheduler: false,
+        paymentGateway: isPaymentGatewayConfigured(),
+        paymentWebhook: isWebhookConfigured(),
+        scheduler: isSchedulerConfigured(),
+        distributedCache: kvStatus.configured,
+        cacheBackend: kvStatus.backend,
         firebaseAuthCheck: Boolean(FIREBASE_PROJECT_ID),
         cartRecoverySecretPersistent: recoverySecretPersistent,
         virtualTryOn: isTryOnConfigured(),
+        shipping: isShippingConfigured(),
       },
     });
   });
@@ -1048,8 +1208,8 @@ async function startServer(): Promise<void> {
     });
   });
 
-  // === 1. AI Personal Stylist ===
-  app.post('/api/ai/stylist', aiRateLimit, async (req, res) => {
+  // === 1. AI Personal Stylist (Auth-gated to prevent anonymous bill abuse) ===
+  app.post('/api/ai/stylist', ipOuterGuard, requireVerifiedUser, aiRateLimit, async (req, res) => {
     try {
       const prompt = clipStr(req.body?.prompt, 600);
       const catalog = sanitizeCatalog(req.body?.catalog);
@@ -1117,6 +1277,7 @@ async function startServer(): Promise<void> {
         outfits?: { title?: string; rationale?: string; items?: { productId?: string; reason?: string }[] }[];
       } | null = null;
 
+      let stylistFallbackReason = '';
       try {
         result = await callGeminiJson<{
           headline?: string;
@@ -1130,9 +1291,16 @@ async function startServer(): Promise<void> {
           timeoutMs: 12000,
         });
       } catch (aiErr) {
+        stylistFallbackReason =
+          (aiErr as { code?: string })?.code === 'AI_UNCONFIGURED'
+            ? 'Gemini AI is not configured on this server yet'
+            : (aiErr as { code?: string })?.code === 'AI_TIMEOUT'
+            ? 'Gemini AI timed out'
+            : (aiErr as { code?: string })?.code === 'AI_QUOTA_EXCEEDED'
+            ? 'Gemini AI rate limit reached'
+            : 'Gemini AI was temporarily unavailable';
         logEvent('warn', 'ai_stylist_fallback', {
-          reason: (aiErr as Error)?.message || 'AI timeout or upstream issue',
-          prompt,
+          reason: stylistFallbackReason,
         });
       }
 
@@ -1168,13 +1336,16 @@ async function startServer(): Promise<void> {
             outfits,
             provider: 'gemini',
             model: MODEL_NAME,
+            source: 'gemini',
+            fallbackUsed: false,
           });
           return;
         }
       }
 
-      // Seamless fallback: creates cohesive head-to-toe uniform from catalog
+      // Transparent fallback: creates cohesive head-to-toe uniform from catalog with honest notice
       const fallback = executeFallbackStylist(prompt, catalog, preferences);
+      const reason = stylistFallbackReason || 'Gemini AI returned no valid catalog outfits';
       res.json({
         headline: fallback.headline,
         stylingNote: fallback.stylingNote,
@@ -1182,14 +1353,18 @@ async function startServer(): Promise<void> {
         outfits: fallback.outfits,
         provider: 'vanta-stylist-engine',
         model: 'editorial-curator',
+        source: 'catalog-fallback',
+        fallbackUsed: true,
+        fallbackReason: reason,
+        notice: `Showing rule-based archive styling because ${reason.toLowerCase()}.`,
       });
     } catch (err) {
       sendAiError(res, err);
     }
   });
 
-  // === 2. AI Natural-Language Product Search ===
-  app.post('/api/ai/search', aiRateLimit, async (req, res) => {
+  // === 2. AI Natural-Language Product Search (Auth-gated to prevent anonymous bill abuse) ===
+  app.post('/api/ai/search', ipOuterGuard, requireVerifiedUser, aiRateLimit, async (req, res) => {
     try {
       const queryText = clipStr(req.body?.query, 300);
       const catalog = sanitizeCatalog(req.body?.catalog);
@@ -1232,6 +1407,7 @@ async function startServer(): Promise<void> {
         noMatchReason?: string;
       } | null = null;
 
+      let searchFallbackReason = '';
       try {
         result = await callGeminiJson<{
           interpretation?: string;
@@ -1246,9 +1422,16 @@ async function startServer(): Promise<void> {
           timeoutMs: 8000,
         });
       } catch (aiErr) {
+        searchFallbackReason =
+          (aiErr as { code?: string })?.code === 'AI_UNCONFIGURED'
+            ? 'Gemini AI is not configured on this server yet'
+            : (aiErr as { code?: string })?.code === 'AI_TIMEOUT'
+            ? 'Gemini AI timed out'
+            : (aiErr as { code?: string })?.code === 'AI_QUOTA_EXCEEDED'
+            ? 'Gemini AI rate limit reached'
+            : 'Gemini AI was temporarily unavailable';
         logEvent('warn', 'ai_search_fallback', {
-          reason: (aiErr as Error)?.message || 'AI timeout or upstream issue',
-          query: queryText,
+          reason: searchFallbackReason,
         });
       }
 
@@ -1270,12 +1453,15 @@ async function startServer(): Promise<void> {
           noMatchReason: clipStr(result.noMatchReason, 240),
           provider: 'gemini',
           model: MODEL_NAME,
+          source: 'gemini',
+          fallbackUsed: false,
         });
         return;
       }
 
-      // Seamless fallback: accurately ranks catalog snapshot items by intent/keywords
+      // Transparent fallback: ranks catalog snapshot items by intent/keywords with clear notice
       const fallback = executeFallbackSearch(queryText, catalog, preferences);
+      const reason = searchFallbackReason || 'Gemini AI returned no direct catalog matches';
       res.json({
         interpretation: result?.interpretation ? clipStr(result.interpretation, 240) : fallback.interpretation,
         matchedIds: fallback.matchedIds,
@@ -1285,14 +1471,18 @@ async function startServer(): Promise<void> {
         noMatchReason: fallback.noMatchReason,
         provider: 'vanta-semantic-matcher',
         model: 'catalog-matcher',
+        source: 'catalog-fallback',
+        fallbackUsed: true,
+        fallbackReason: reason,
+        notice: `Showing fast catalog keyword matches because ${reason.toLowerCase()}.`,
       });
     } catch (err) {
       sendAiError(res, err);
     }
   });
 
-  // === 3. AI Complementary Outfit Suggestions ===
-  app.post('/api/ai/outfit-suggest', aiRateLimit, async (req, res) => {
+  // === 3. AI Complementary Outfit Suggestions (Auth-gated to prevent anonymous bill abuse) ===
+  app.post('/api/ai/outfit-suggest', ipOuterGuard, requireVerifiedUser, aiRateLimit, async (req, res) => {
     try {
       const selectedProductIds = sanitizeStringArray(req.body?.selectedProductIds, 6, 100);
       const catalog = sanitizeCatalog(req.body?.catalog);
@@ -1341,6 +1531,7 @@ async function startServer(): Promise<void> {
         suggestions?: { productId?: string; role?: string; reason?: string }[];
       } | null = null;
 
+      let outfitFallbackReason = '';
       try {
         result = await callGeminiJson<{
           summary?: string;
@@ -1353,8 +1544,16 @@ async function startServer(): Promise<void> {
           timeoutMs: 10000,
         });
       } catch (aiErr) {
+        outfitFallbackReason =
+          (aiErr as { code?: string })?.code === 'AI_UNCONFIGURED'
+            ? 'Gemini AI is not configured on this server yet'
+            : (aiErr as { code?: string })?.code === 'AI_TIMEOUT'
+            ? 'Gemini AI timed out'
+            : (aiErr as { code?: string })?.code === 'AI_QUOTA_EXCEEDED'
+            ? 'Gemini AI rate limit reached'
+            : 'Gemini AI was temporarily unavailable';
         logEvent('warn', 'ai_outfit_suggest_fallback', {
-          reason: (aiErr as Error)?.message || 'AI timeout or upstream issue',
+          reason: outfitFallbackReason,
         });
       }
 
@@ -1381,26 +1580,33 @@ async function startServer(): Promise<void> {
             suggestions,
             provider: 'gemini',
             model: MODEL_NAME,
+            source: 'gemini',
+            fallbackUsed: false,
           });
           return;
         }
       }
 
-      // Seamless fallback: suggests missing category pieces from catalog
+      // Transparent fallback: suggests missing category pieces from catalog with honest notice
       const fallback = executeFallbackOutfitSuggestions(selectedProductIds, catalog);
+      const reason = outfitFallbackReason || 'Gemini AI returned no valid pairing suggestions';
       res.json({
         summary: fallback.summary,
         suggestions: fallback.suggestions,
         provider: 'vanta-stylist-engine',
         model: 'catalog-matcher',
+        source: 'catalog-fallback',
+        fallbackUsed: true,
+        fallbackReason: reason,
+        notice: `Showing rule-based pairing suggestions because ${reason.toLowerCase()}.`,
       });
     } catch (err) {
       sendAiError(res, err);
     }
   });
 
-  // === 4. Product-Level AI Styling & Fit Assistant ===
-  app.post('/api/ai/product-assist', aiRateLimit, async (req, res) => {
+  // === 4. Product-Level AI Styling & Fit Assistant (Auth-gated to prevent anonymous bill abuse) ===
+  app.post('/api/ai/product-assist', ipOuterGuard, requireVerifiedUser, aiRateLimit, async (req, res) => {
     try {
       const productId = clipStr(req.body?.productId, 100);
       const question = clipStr(req.body?.question, 300);
@@ -1446,6 +1652,7 @@ async function startServer(): Promise<void> {
         limitationNote?: string;
       } | null = null;
 
+      let productFallbackReason = '';
       try {
         result = await callGeminiJson<{
           answer?: string;
@@ -1460,8 +1667,16 @@ async function startServer(): Promise<void> {
           timeoutMs: 10000,
         });
       } catch (aiErr) {
+        productFallbackReason =
+          (aiErr as { code?: string })?.code === 'AI_UNCONFIGURED'
+            ? 'Gemini AI is not configured on this server yet'
+            : (aiErr as { code?: string })?.code === 'AI_TIMEOUT'
+            ? 'Gemini AI timed out'
+            : (aiErr as { code?: string })?.code === 'AI_QUOTA_EXCEEDED'
+            ? 'Gemini AI rate limit reached'
+            : 'Gemini AI was temporarily unavailable';
         logEvent('warn', 'ai_product_assist_fallback', {
-          reason: (aiErr as Error)?.message || 'AI timeout or upstream issue',
+          reason: productFallbackReason,
           productId,
         });
       }
@@ -1485,12 +1700,15 @@ async function startServer(): Promise<void> {
           limitationNote: clipStr(result.limitationNote, 260),
           provider: 'gemini',
           model: MODEL_NAME,
+          source: 'gemini',
+          fallbackUsed: false,
         });
         return;
       }
 
-      // Seamless fallback: ground guidance in target garment cut, fabric, and measurements
+      // Transparent fallback: ground guidance in target garment cut, fabric, and measurements
       const fallback = executeFallbackProductAssist(target, question, catalog);
+      const reason = productFallbackReason || 'Gemini AI returned an empty styling response';
       res.json({
         answer: fallback.answer,
         stylingTips: fallback.stylingTips,
@@ -1499,6 +1717,10 @@ async function startServer(): Promise<void> {
         limitationNote: fallback.limitationNote,
         provider: 'vanta-stylist-engine',
         model: 'catalog-matcher',
+        source: 'catalog-fallback',
+        fallbackUsed: true,
+        fallbackReason: reason,
+        notice: `Showing spec-based garment guidance because ${reason.toLowerCase()}.`,
       });
     } catch (err) {
       sendAiError(res, err);
@@ -1513,22 +1735,26 @@ async function startServer(): Promise<void> {
   }
 
   function isEmailConfigured(): boolean {
-    const key = process.env.RESEND_API_KEY?.trim();
-    const from = process.env.RESEND_FROM_EMAIL?.trim();
-    return Boolean(key && from);
+    return isEmailServiceConfigured();
   }
 
   app.get('/api/growth/status', (_req, res) => {
+    const pgStatus = getPaymentGatewayStatus();
+    const schedStatus = getSchedulerStatus();
     res.json({
       aiConfigured: isGeminiConfigured(),
       emailConfigured: isEmailConfigured(),
       emailProvider: isEmailConfigured() ? 'resend' : 'none',
-      paymentGatewayConfigured: false,
-      paymentGatewayNote:
-        'Orders are recorded as Demonstration / Unpaid — live gift card purchases and atomic payment-time redemptions require a configured payment gateway.',
-      schedulerConfigured: false,
-      schedulerNote:
-        'Automated abandoned cart follow-ups require an external cron/Cloud Scheduler plus a configured email provider.',
+      paymentGatewayConfigured: pgStatus.configured,
+      paymentGatewayMode: pgStatus.mode,
+      paymentWebhookConfigured: pgStatus.webhookConfigured,
+      paymentGatewayNote: pgStatus.configured
+        ? `Razorpay (${pgStatus.mode} mode) is active for verified INR payments.`
+        : 'Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to enable live Razorpay payments. Unpaid demonstration reservations remain active.',
+      schedulerConfigured: schedStatus.configured,
+      schedulerNote: schedStatus.configured
+        ? 'Abandoned cart recovery scheduler is ready (authenticated via CRON_SECRET).'
+        : 'Set CRON_SECRET (>= 16 chars) plus Resend email keys to activate automated abandoned cart recovery.',
       cartRecoverySecretPersistent: Boolean(
         process.env.CART_RECOVERY_SECRET && process.env.CART_RECOVERY_SECRET.trim().length >= 16
       ),
@@ -1635,50 +1861,427 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10_000);
-    try {
-      const apiKey = process.env.RESEND_API_KEY!.trim();
-      const from = process.env.RESEND_FROM_EMAIL!.trim();
-      const resp = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        signal: controller.signal,
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from,
-          to: [to],
-          subject,
-          text: message,
-        }),
+    const result = await sendResendEmail({ to, subject, text: message });
+    if (result.status === 'not-configured') {
+      res.status(200).json(result);
+      return;
+    }
+    if (!result.delivered) {
+      logEvent('warn', 'email_provider_rejected', { provider: result.provider });
+      res.status(502).json(result);
+      return;
+    }
+    res.json(result);
+  });
+
+  // === Newsletter Welcome & Signed One-Click Unsubscribe ===
+  app.post('/api/newsletter/welcome', newsletterRateLimit, async (req, res) => {
+    const email = clipStr(req.body?.email, 160).toLowerCase();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      res.status(400).json({ status: 'failed', delivered: false, error: 'Valid email address required.' });
+      return;
+    }
+    const result = await sendNewsletterWelcomeEmail({
+      email,
+      baseUrl: resolveBaseUrl(req),
+      secret: getRecoverySecret(),
+    });
+    logEvent('info', 'newsletter_welcome_attempted', {
+      status: result.status,
+      delivered: result.delivered,
+    });
+    res.status(200).json(result);
+  });
+
+  app.get('/api/newsletter/unsubscribe', newsletterRateLimit, async (req, res) => {
+    const token = clipStr(req.query?.token, 1000);
+    const email = verifyUnsubscribeToken(token, getRecoverySecret());
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    if (!email) {
+      res.status(400).send(
+        `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Unsubscribe — VANTA</title></head>
+        <body style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:48px 24px;background:#F2F0EB;color:#111111;">
+          <div style="max-width:520px;margin:0 auto;border:1px solid #11111120;background:#FFFFFF;padding:36px;">
+            <p style="margin:0 0 12px;letter-spacing:0.22em;font-weight:700;font-size:14px;">VANTA</p>
+            <h1 style="margin:0 0 12px;font-size:22px;">Invalid or expired unsubscribe link.</h1>
+            <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#595651;">Please use the latest link from your email footer or reach out to support to opt out.</p>
+            <a href="/" style="display:inline-block;background:#111111;color:#F2F0EB;text-decoration:none;padding:12px 22px;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;">Return to VANTA</a>
+          </div>
+        </body></html>`
+      );
+      return;
+    }
+    await suppressNewsletterEmail(email);
+    logEvent('info', 'newsletter_unsubscribe_suppressed', {
+      distributed: isDistributedKvConfigured(),
+    });
+    res.status(200).send(
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Unsubscribed — VANTA</title></head>
+      <body style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:48px 24px;background:#F2F0EB;color:#111111;">
+        <div style="max-width:520px;margin:0 auto;border:1px solid #11111120;background:#FFFFFF;padding:36px;">
+          <p style="margin:0 0 12px;letter-spacing:0.22em;font-weight:700;font-size:14px;">VANTA</p>
+          <h1 style="margin:0 0 12px;font-size:22px;">You have been unsubscribed.</h1>
+          <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#595651;">This address has been added to our immediate suppression list and will no longer receive welcome or cart-recovery emails from VANTA.</p>
+          <a href="/" style="display:inline-block;background:#111111;color:#F2F0EB;text-decoration:none;padding:12px 22px;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;">Return to Storefront</a>
+        </div>
+      </body></html>`
+    );
+  });
+
+  // RFC 8058 One-Click Unsubscribe POST endpoint for Gmail / Apple Mail clients
+  app.post('/api/newsletter/unsubscribe', newsletterRateLimit, async (req, res) => {
+    const token = clipStr(req.query?.token, 1000) || clipStr(req.body?.token, 1000);
+    const email = verifyUnsubscribeToken(token, getRecoverySecret());
+    if (!email) {
+      res.status(400).json({ unsubscribed: false, error: 'Invalid or expired unsubscribe token.' });
+      return;
+    }
+    await suppressNewsletterEmail(email);
+    logEvent('info', 'newsletter_one_click_unsubscribed', {
+      distributed: isDistributedKvConfigured(),
+    });
+    res.status(200).json({ unsubscribed: true });
+  });
+
+  // === Order Confirmation Email (Authenticated Owner) ===
+  app.post('/api/orders/notify-confirmation', emailRateLimit, requireVerifiedUser, async (req, res) => {
+    const claims = (req as Request & { userClaims?: VerifiedFirebaseClaims }).userClaims;
+    const orderRef = clipStr(req.body?.orderRef, 64);
+    const totalInr = Math.max(0, Math.round(Number(req.body?.totalInr ?? 0)));
+    const paymentStatusLabel = clipStr(req.body?.paymentStatusLabel, 120) || 'Order Recorded';
+    const customerName = clipStr(req.body?.customerName, 120) || 'Client';
+    const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
+    const items = rawItems.slice(0, 20).map((it: Record<string, unknown>) => ({
+      name: clipStr(it?.name, 120),
+      colorName: clipStr(it?.colorName, 60),
+      size: clipStr(it?.size, 16),
+      quantity: Math.max(1, Math.min(50, Math.round(Number(it?.quantity ?? 1)))),
+      unitPriceInr: Math.max(0, Math.round(Number(it?.unitPriceInr ?? 0))),
+    }));
+
+    if (!claims?.email || !orderRef || items.length === 0) {
+      res.status(400).json({ status: 'failed', delivered: false, error: 'Order reference and items required.' });
+      return;
+    }
+
+    const result = await sendOrderConfirmationEmail({
+      to: claims.email,
+      customerName,
+      orderRef,
+      totalInr,
+      paymentStatusLabel,
+      items,
+      baseUrl: resolveBaseUrl(req),
+    });
+    res.status(200).json(result);
+  });
+
+  // === Scheduler Endpoints (Abandoned Cart Automation) ===
+  app.get('/api/scheduler/status', (_req, res) => {
+    res.json({
+      ...getSchedulerStatus(),
+      reservations: getReservationStats(),
+    });
+  });
+
+  app.post('/api/scheduler/abandoned-carts', emailRateLimit, async (req, res) => {
+    const cronHeader = req.get('x-cron-secret');
+    let authorized = verifyCronSecretHeader(cronHeader);
+    if (!authorized) {
+      // Allow verified admin bearer token fallback for manual admin runs
+      const authHeader = req.get('authorization') || '';
+      const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+      if (match) {
+        try {
+          const claims = await verifyFirebaseIdToken(match[1]);
+          if (claims.email_verified && getAllowedAdminEmails().has(claims.email)) {
+            authorized = true;
+          }
+        } catch {
+          authorized = false;
+        }
+      }
+    }
+    if (!authorized) {
+      res.status(401).json({
+        error: 'Valid X-Cron-Secret or verified administrator token is required.',
+        code: 'SCHEDULER_AUTH_REQUIRED',
       });
-      if (!resp.ok) {
-        logEvent('warn', 'email_provider_rejected', { status: resp.status, provider: 'resend' });
-        res.status(502).json({
-          status: 'failed',
-          delivered: false,
-          provider: 'resend',
-          error: `Email provider rejected request (HTTP ${resp.status}).`,
-        });
+      return;
+    }
+
+    const rawCarts = Array.isArray(req.body?.carts) ? req.body.carts : [];
+    const carts = rawCarts
+      .slice(0, 100)
+      .filter((c: unknown) => c && typeof c === 'object')
+      .map((c: Record<string, unknown>) => ({
+        id: clipStr(c.id, 120),
+        email: clipStr(c.email, 160),
+        customerName: clipStr(c.customerName, 120),
+        items: Array.isArray(c.items)
+          ? (c.items as Record<string, unknown>[]).slice(0, 20).map((it) => ({
+              key: clipStr(it?.key, 120),
+              productId: clipStr(it?.productId, 100),
+              colorId: clipStr(it?.colorId, 60),
+              size: clipStr(it?.size, 16),
+              quantity: Math.max(1, Math.min(20, Math.round(Number(it?.quantity ?? 1)))),
+            }))
+          : [],
+        subtotalInr: Math.max(0, Math.round(Number(c.subtotalInr ?? 0))),
+        marketingConsent: Boolean(c.marketingConsent),
+        converted: Boolean(c.converted),
+        lastActiveMs: Number(c.lastActiveMs ?? 0),
+        promoCode: clipStr(c.promoCode, 40) || undefined,
+      }))
+      .filter((c: { id: string; items: unknown[] }) => Boolean(c.id && c.items.length > 0));
+
+    const summary = await runAbandonedCartRecoveryBatch({
+      carts,
+      inactiveAfterHours: Number(req.body?.inactiveAfterHours ?? 24),
+      baseUrl: resolveBaseUrl(req),
+      recoverySecret: getRecoverySecret(),
+      dryRun: Boolean(req.body?.dryRun),
+    });
+    logEvent('info', 'scheduler_abandoned_carts_run', {
+      dryRun: summary.dryRun,
+      evaluated: summary.evaluated,
+      eligible: summary.eligible,
+      sent: summary.sent,
+      failed: summary.failed,
+    });
+    res.json(summary);
+  });
+
+  // === Server-Side Authoritative Pricing, Stock Reservation & Razorpay Payments ===
+  const bundledCatalogMinimal = BUNDLED_PRODUCTS.map((p) => ({
+    id: p.id,
+    sku: p.sku,
+    name: p.name,
+    priceInr: p.priceInr,
+    sizes: p.sizes,
+    colors: p.colors.map((c) => ({
+      id: c.id,
+      name: c.name,
+      hex: c.hex,
+      filterClass: c.filterClass,
+    })),
+    collectionIds: p.collectionIds,
+    primaryImage: p.primaryImage,
+    primaryObjectPosition: p.primaryObjectPosition,
+    variantStock: p.variantStock,
+  }));
+
+  function parseQuoteBody(body: Record<string, unknown>, userClaims?: VerifiedFirebaseClaims, userBearerToken?: string) {
+    const rawItems = Array.isArray(body?.items) ? body.items : [];
+    const items = rawItems
+      .filter((it: unknown) => it && typeof it === 'object')
+      .slice(0, 20)
+      .map((it: Record<string, unknown>) => ({
+        productId: clipStr(it.productId, 128),
+        colorId: clipStr(it.colorId, 64),
+        size: clipStr(it.size, 16),
+        quantity: Math.floor(Number(it.quantity ?? 1)),
+      }));
+    return {
+      items,
+      deliveryMethod: (body?.deliveryMethod === 'express' ? 'express' : 'standard') as 'standard' | 'express',
+      promoCode: clipStr(body?.promoCode, 40) || undefined,
+      giftCardCode: clipStr(body?.giftCardCode, 40) || undefined,
+      loyaltyPointsToRedeem: Math.max(0, Math.floor(Number(body?.loyaltyPointsToRedeem ?? 0))),
+      userId: userClaims?.sub,
+      userBearerToken,
+    };
+  }
+
+  app.get('/api/payments/status', (_req, res) => {
+    res.json(getPaymentGatewayStatus());
+  });
+
+  app.post('/api/payments/quote', paymentRateLimit, requireVerifiedUser, async (req, res) => {
+    try {
+      const enriched = req as Request & { userClaims?: VerifiedFirebaseClaims; userBearerToken?: string };
+      const quote = await computeAuthoritativeOrderQuote(
+        parseQuoteBody(req.body ?? {}, enriched.userClaims, enriched.userBearerToken),
+        bundledCatalogMinimal
+      );
+      res.json(quote);
+    } catch (err) {
+      if (err instanceof PaymentServiceError) {
+        res.status(err.status).json({ error: err.message, code: err.code });
         return;
       }
-      const data = (await resp.json().catch(() => ({}))) as { id?: string };
-      res.json({ status: 'sent', delivered: true, provider: 'resend', id: data.id });
-    } catch (err) {
-      const isAbort = err instanceof Error && err.name === 'AbortError';
-      logEvent('error', 'email_provider_error', { timeout: isAbort, provider: 'resend' });
-      res.status(isAbort ? 504 : 502).json({
-        status: 'failed',
-        delivered: false,
-        provider: 'resend',
-        error: isAbort
-          ? 'Email provider request timed out.'
-          : 'Unable to reach email provider right now.',
+      logEvent('error', 'payment_quote_error', {});
+      res.status(500).json({ error: 'Unable to calculate server-verified order quote.', code: 'QUOTE_ERROR' });
+    }
+  });
+
+  app.post('/api/orders/reserve-stock', paymentRateLimit, requireVerifiedUser, async (req, res) => {
+    try {
+      const enriched = req as Request & { userClaims?: VerifiedFirebaseClaims; userBearerToken?: string };
+      const orderRef = clipStr(req.body?.orderRef, 64);
+      if (!orderRef || !enriched.userClaims?.sub) {
+        res.status(400).json({ error: 'Valid orderRef is required.', code: 'INVALID_ORDER_REF' });
+        return;
+      }
+      const quote = await computeAuthoritativeOrderQuote(
+        parseQuoteBody(req.body ?? {}, enriched.userClaims, enriched.userBearerToken),
+        bundledCatalogMinimal
+      );
+      const reserved = reserveOrderResources({
+        orderRef,
+        userId: enriched.userClaims.sub,
+        items: quote.stockLines,
+        giftCardCode: quote.giftCardCode,
+        giftCardAvailableInr: quote.giftCardAvailableInr,
+        giftCardHoldInr: quote.giftCardAppliedInr,
+        loyaltyAvailablePoints: quote.loyaltyAvailablePoints,
+        loyaltyPointsHold: quote.loyaltyPointsApplied,
       });
-    } finally {
-      clearTimeout(timer);
+      if (!reserved.ok) {
+        res.status(409).json({ error: reserved.error, code: reserved.code });
+        return;
+      }
+      res.json({ reserved: true, orderRef, quote });
+    } catch (err) {
+      if (err instanceof PaymentServiceError) {
+        res.status(err.status).json({ error: err.message, code: err.code });
+        return;
+      }
+      res.status(500).json({ error: 'Unable to reserve inventory right now.', code: 'RESERVE_ERROR' });
+    }
+  });
+
+  app.post('/api/orders/release-stock', paymentRateLimit, requireVerifiedUser, (req, res) => {
+    const claims = (req as Request & { userClaims?: VerifiedFirebaseClaims }).userClaims;
+    const orderRef = clipStr(req.body?.orderRef, 64);
+    if (!orderRef || !claims?.sub) {
+      res.status(400).json({ error: 'Valid orderRef is required.' });
+      return;
+    }
+    const released = releaseOrderReservation(orderRef, claims.sub);
+    res.json({ released, orderRef });
+  });
+
+  app.post('/api/payments/create-order', paymentRateLimit, requireVerifiedUser, async (req, res) => {
+    try {
+      const enriched = req as Request & { userClaims?: VerifiedFirebaseClaims; userBearerToken?: string };
+      const orderRef = clipStr(req.body?.orderRef, 64);
+      if (!orderRef || !enriched.userClaims?.sub) {
+        res.status(400).json({ error: 'Valid orderRef is required.', code: 'INVALID_ORDER_REF' });
+        return;
+      }
+      const quote = await computeAuthoritativeOrderQuote(
+        parseQuoteBody(req.body ?? {}, enriched.userClaims, enriched.userBearerToken),
+        bundledCatalogMinimal
+      );
+      const rpOrder = await createRazorpayPaymentOrder({
+        orderRef,
+        userId: enriched.userClaims.sub,
+        userEmail: enriched.userClaims.email,
+        quote,
+      });
+      logEvent('info', 'razorpay_order_created', {
+        mode: rpOrder.mode,
+        amountPaise: rpOrder.amountPaise,
+      });
+      res.status(201).json({ ...rpOrder, orderRef, quote });
+    } catch (err) {
+      if (err instanceof PaymentServiceError) {
+        logEvent(err.status >= 500 ? 'warn' : 'info', 'payment_create_error', {
+          code: err.code,
+          status: err.status,
+        });
+        res.status(err.status).json({ error: err.message, code: err.code });
+        return;
+      }
+      logEvent('error', 'payment_create_unexpected_error', {});
+      res.status(502).json({ error: 'Unable to initiate payment order.', code: 'PAYMENT_CREATE_ERROR' });
+    }
+  });
+
+  app.post('/api/payments/verify', paymentRateLimit, requireVerifiedUser, async (req, res) => {
+    try {
+      const claims = (req as Request & { userClaims?: VerifiedFirebaseClaims }).userClaims;
+      const razorpayOrderId = clipStr(req.body?.razorpay_order_id, 64);
+      const razorpayPaymentId = clipStr(req.body?.razorpay_payment_id, 64);
+      const razorpaySignature = clipStr(req.body?.razorpay_signature, 256);
+
+      if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature || !claims?.sub) {
+        res.status(400).json({ error: 'Incomplete payment verification payload.', code: 'INVALID_PAYLOAD' });
+        return;
+      }
+
+      const intent = verifyRazorpayCheckoutSignature({
+        razorpayOrderId,
+        razorpayPaymentId,
+        razorpaySignature,
+        userId: claims.sub,
+      });
+
+      const receiptToken = signPaymentReceipt(intent, getRecoverySecret());
+      logEvent('info', 'razorpay_payment_verified', {
+        orderRef: intent.orderRef,
+        amountPaise: intent.amountPaise,
+      });
+
+      // Best-effort confirmation email if Resend is configured
+      if (isEmailServiceConfigured() && intent.userEmail) {
+        void sendOrderConfirmationEmail({
+          to: intent.userEmail,
+          customerName: clipStr(req.body?.customerName, 120) || 'Client',
+          orderRef: intent.orderRef,
+          totalInr: intent.orderTotalInr,
+          paymentStatusLabel: `Paid via Razorpay (${razorpayPaymentId})`,
+          items: Array.isArray(req.body?.items)
+            ? (req.body.items as Record<string, unknown>[]).slice(0, 20).map((it) => ({
+                name: clipStr(it?.name, 120),
+                colorName: clipStr(it?.colorName, 60),
+                size: clipStr(it?.size, 16),
+                quantity: Math.max(1, Number(it?.quantity ?? 1)),
+                unitPriceInr: Math.max(0, Number(it?.unitPriceInr ?? 0)),
+              }))
+            : [],
+          baseUrl: resolveBaseUrl(req),
+        });
+      }
+
+      res.json({
+        verified: true,
+        orderRef: intent.orderRef,
+        razorpayOrderId: intent.razorpayOrderId,
+        razorpayPaymentId: intent.razorpayPaymentId,
+        amountPaise: intent.amountPaise,
+        payableInr: intent.payableInr,
+        status: intent.status,
+        receiptToken,
+      });
+    } catch (err) {
+      if (err instanceof PaymentServiceError) {
+        logEvent('warn', 'razorpay_verify_failed', { code: err.code, status: err.status });
+        res.status(err.status).json({ error: err.message, code: err.code });
+        return;
+      }
+      res.status(500).json({ error: 'Unable to verify payment right now.', code: 'VERIFY_ERROR' });
+    }
+  });
+
+  app.post('/api/payments/refund', paymentRateLimit, requireVerifiedAdmin, async (req, res) => {
+    try {
+      const paymentId = clipStr(req.body?.paymentId, 64);
+      const amountInr = req.body?.amountInr !== undefined ? Number(req.body.amountInr) : undefined;
+      const reason = clipStr(req.body?.reason, 120) || undefined;
+      const result = await issueRazorpayRefund({ paymentId, amountInr, reason });
+      logEvent('info', 'razorpay_refund_issued', {
+        status: result.status,
+        amountInr: result.amountInr,
+      });
+      res.json(result);
+    } catch (err) {
+      if (err instanceof PaymentServiceError) {
+        res.status(err.status).json({ error: err.message, code: err.code });
+        return;
+      }
+      res.status(502).json({ error: 'Unable to process refund right now.', code: 'REFUND_ERROR' });
     }
   });
 
@@ -1687,7 +2290,7 @@ async function startServer(): Promise<void> {
     res.json(getTryOnStatus());
   });
 
-  app.post('/api/tryon/generate', tryOnRateLimit, async (req, res) => {
+  app.post('/api/tryon/generate', ipOuterGuard, requireVerifiedUser, tryOnRateLimit, async (req, res) => {
     try {
       const result = await generateVirtualTryOn(
         {
@@ -1728,6 +2331,106 @@ async function startServer(): Promise<void> {
       res.status(502).json({
         error: 'Unable to complete virtual try-on request right now.',
         code: 'TRYON_UPSTREAM_ERROR',
+      });
+    }
+  });
+
+  // === Live Shipping Aggregator (Shiprocket / Delhivery / Blue Dart — zero fake AWBs) ===
+  app.get('/api/shipping/status', (_req, res) => {
+    res.json(getShippingStatus());
+  });
+
+  app.post(
+    '/api/shipping/create-shipment',
+    shippingRateLimit,
+    requireVerifiedAdmin,
+    async (req, res) => {
+      try {
+        const b = req.body ?? {};
+        const rawItems = Array.isArray(b.items) ? b.items : [];
+        const items = rawItems
+          .filter((item: unknown) => item && typeof item === 'object')
+          .slice(0, 50)
+          .map((item: Record<string, unknown>) => ({
+            sku: clipStr(item.sku, 50),
+            name: clipStr(item.name, 120),
+            units: Math.max(1, Math.round(Number(item.units || 1))),
+            sellingPriceInr: Math.max(1, Number(item.sellingPriceInr || 0)),
+          }));
+        const paymentMethod =
+          b.paymentMethod === 'cod' || b.paymentMethod === 'card' ? b.paymentMethod : 'upi';
+
+        const result = await createShiprocketShipment({
+          orderRef: clipStr(b.orderRef, 64),
+          orderDateIso: typeof b.orderDateIso === 'string' ? b.orderDateIso : undefined,
+          customerName: clipStr(b.customerName, 120),
+          email: clipStr(b.email, 160),
+          phone: clipStr(b.phone, 24),
+          addressLine1: clipStr(b.addressLine1, 200),
+          addressLine2: clipStr(b.addressLine2, 200),
+          city: clipStr(b.city, 80),
+          state: clipStr(b.state, 80),
+          postalCode: clipStr(b.postalCode, 16),
+          country: clipStr(b.country, 40) || 'India',
+          paymentMethod,
+          subtotalInr: Number(b.subtotalInr || 0),
+          lengthCm: b.lengthCm !== undefined ? Number(b.lengthCm) : undefined,
+          breadthCm: b.breadthCm !== undefined ? Number(b.breadthCm) : undefined,
+          heightCm: b.heightCm !== undefined ? Number(b.heightCm) : undefined,
+          weightKg: b.weightKg !== undefined ? Number(b.weightKg) : undefined,
+          items,
+        });
+        logEvent('info', 'shipping_shipment_created', {
+          provider: result.provider,
+          awbAssigned: result.awbAssigned,
+        });
+        res.status(201).json(result);
+      } catch (err) {
+        if (err instanceof ShippingServiceError) {
+          logEvent(err.status >= 500 ? 'warn' : 'info', 'shipping_create_error', {
+            code: err.code,
+            status: err.status,
+          });
+          res.status(err.status).json({ error: err.message, code: err.code });
+          return;
+        }
+        logEvent('error', 'shipping_create_unexpected_error', {});
+        res.status(502).json({
+          error: 'Unable to create courier shipment right now.',
+          code: 'SHIPPING_UPSTREAM_ERROR',
+        });
+      }
+    }
+  );
+
+  app.post('/api/shipping/track', shippingRateLimit, async (req, res) => {
+    try {
+      const trackingNumber = clipStr(req.body?.trackingNumber, 48);
+      const rawProvider = clipStr(req.body?.provider, 24).toLowerCase();
+      const provider: ShippingProviderId | undefined =
+        rawProvider === 'shiprocket' || rawProvider === 'delhivery' || rawProvider === 'bluedart'
+          ? rawProvider
+          : undefined;
+      const carrier = clipStr(req.body?.carrier, 80);
+      const result = await trackShipment({ trackingNumber, provider, carrier });
+      logEvent('info', 'shipping_tracking_fetched', {
+        provider: result.provider,
+        eventsCount: result.events.length,
+      });
+      res.json(result);
+    } catch (err) {
+      if (err instanceof ShippingServiceError) {
+        logEvent(err.status >= 500 ? 'warn' : 'info', 'shipping_track_error', {
+          code: err.code,
+          status: err.status,
+        });
+        res.status(err.status).json({ error: err.message, code: err.code });
+        return;
+      }
+      logEvent('error', 'shipping_track_unexpected_error', {});
+      res.status(502).json({
+        error: 'Unable to fetch live courier tracking right now.',
+        code: 'SHIPPING_UPSTREAM_ERROR',
       });
     }
   });
@@ -1826,9 +2529,13 @@ async function startServer(): Promise<void> {
     emailConfigured,
     cartRecoverySecretPersistent: recoverySecretPersistent,
     appUrlConfigured,
-    paymentGatewayConfigured: false,
+    paymentGatewayConfigured: isPaymentGatewayConfigured(),
+    paymentWebhookConfigured: isWebhookConfigured(),
+    schedulerConfigured: isSchedulerConfigured(),
+    distributedCacheConfigured: isDistributedKvConfigured(),
     virtualTryOnConfigured: isTryOnConfigured(),
     virtualTryOnFallbackConfigured: isTryOnFallbackConfigured(),
+    shippingConfigured: isShippingConfigured(),
   });
   if (isProd && !recoverySecretPersistent) {
     logEvent('warn', 'env_warning_ephemeral_recovery_secret', {

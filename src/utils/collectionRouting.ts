@@ -189,6 +189,11 @@ export type AccountSection =
   | 'preferences';
 export type StylistTab = 'stylist' | 'builder' | 'profile';
 export type AuthMode = 'login' | 'register' | 'forgot-password';
+export type LegalDocumentId =
+  | 'privacy'
+  | 'terms'
+  | 'cancellations-refunds'
+  | 'cookies';
 export type AdminSection =
   | 'overview'
   | 'engagement'
@@ -223,6 +228,7 @@ export interface ParsedRoute {
     | 'order-confirmation'
     | 'account'
     | 'auth'
+    | 'legal'
     | 'admin';
   filters: CollectionFilterState;
   section?: string;
@@ -234,6 +240,7 @@ export interface ParsedRoute {
   orderRef?: string;
   accountSection?: AccountSection;
   authMode?: AuthMode;
+  legalDocument?: LegalDocumentId;
   adminSection?: AdminSection;
   recoverToken?: string;
   referralCode?: string;
@@ -278,6 +285,10 @@ export function buildAuthHash(mode: AuthMode = 'login'): string {
 
 export function buildAdminHash(section: AdminSection = 'overview'): string {
   return section === 'overview' ? '#admin' : `#admin/${section}`;
+}
+
+export function buildLegalHash(doc: LegalDocumentId = 'privacy'): string {
+  return `#legal/${doc}`;
 }
 
 export function buildStylistHash(tab: StylistTab = 'stylist', prompt?: string): string {
@@ -333,6 +344,36 @@ export function parseHashRoute(hash: string): ParsedRoute {
     return {
       view: 'auth',
       authMode: path,
+      filters: { ...DEFAULT_COLLECTION_FILTERS },
+    };
+  }
+
+  if (
+    path === 'legal' ||
+    path.startsWith('legal/') ||
+    path === 'privacy' ||
+    path === 'privacy-policy' ||
+    path === 'terms' ||
+    path === 'terms-and-conditions' ||
+    path === 'cancellations-refunds' ||
+    path === 'refund-policy' ||
+    path === 'returns-policy' ||
+    path === 'cookies' ||
+    path === 'cookie-policy' ||
+    path === 'cookies-policy'
+  ) {
+    const sub = path.startsWith('legal/') ? path.slice('legal/'.length) : path;
+    const legalDocument: LegalDocumentId =
+      sub === 'terms' || sub === 'terms-and-conditions'
+        ? 'terms'
+        : sub === 'cancellations-refunds' || sub === 'refund-policy' || sub === 'returns-policy'
+          ? 'cancellations-refunds'
+          : sub === 'cookies' || sub === 'cookie-policy' || sub === 'cookies-policy'
+            ? 'cookies'
+            : 'privacy';
+    return {
+      view: 'legal',
+      legalDocument,
       filters: { ...DEFAULT_COLLECTION_FILTERS },
     };
   }
@@ -600,4 +641,35 @@ export function countActiveFilters(filters: CollectionFilterState): number {
   count += filters.colors.length;
   if (filters.minPrice !== null || filters.maxPrice !== null) count += 1;
   return count;
+}
+
+/**
+ * Converts a legacy hash route (e.g. "#product/coat?color=obsidian") into a
+ * clean History API path (e.g. "/product/coat?color=obsidian").
+ */
+export function hashToCleanPath(hash: string): string {
+  const cleaned = hash.replace(/^#\/?/, '').trim();
+  if (!cleaned) return '/';
+  return `/${cleaned}`;
+}
+
+/**
+ * Parses either a clean History API URL (pathname + search) or a legacy
+ * hash route (#...), prioritizing non-empty legacy hash routes so old
+ * bookmarks and email links continue working seamlessly.
+ */
+export function parseLocationRoute(
+  pathname: string,
+  search = '',
+  hash = ''
+): ParsedRoute {
+  const trimmedHash = hash.replace(/^#\/?/, '').trim();
+  if (trimmedHash) {
+    return parseHashRoute(hash);
+  }
+  const cleanPath = pathname.replace(/^\/+/, '').trim();
+  if (!cleanPath || cleanPath === 'index.html') {
+    return { view: 'home', filters: { ...DEFAULT_COLLECTION_FILTERS } };
+  }
+  return parseHashRoute(`#${cleanPath}${search || ''}`);
 }

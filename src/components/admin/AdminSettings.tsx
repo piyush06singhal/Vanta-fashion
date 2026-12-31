@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { ShieldCheck, Trash2 } from 'lucide-react';
 import { AdminUserRecord, StoreSettings } from '../../types';
 import {
   removeAdminUser,
@@ -8,6 +8,25 @@ import {
 } from '../../lib/adminStore';
 import { BOOTSTRAP_ADMIN_EMAIL } from '../../data/storeDefaults';
 import { AdminConfirmModal } from './AdminConfirmModal';
+
+interface ReadinessSnapshot {
+  health?: {
+    services?: {
+      ai?: boolean;
+      email?: boolean;
+      paymentGateway?: boolean;
+      shipping?: boolean;
+      virtualTryOn?: boolean;
+      firebaseAuthCheck?: boolean;
+      cartRecoverySecretPersistent?: boolean;
+    };
+  };
+  tryOn?: {
+    provider?: string;
+    commercialReady?: boolean;
+    fallbackConfigured?: boolean;
+  };
+}
 
 interface AdminSettingsProps {
   settings: StoreSettings;
@@ -35,10 +54,24 @@ export function AdminSettings({
   const [newName, setNewName] = useState('');
   const [newRole, setNewRole] = useState<'manager' | 'staff'>('manager');
   const [revokeTarget, setRevokeTarget] = useState<AdminUserRecord | null>(null);
+  const [readiness, setReadiness] = useState<ReadinessSnapshot>({});
 
   useEffect(() => {
     setDraft(settings);
   }, [settings]);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([
+      fetch('/api/health').then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined),
+      fetch('/api/tryon/status').then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined),
+    ]).then(([health, tryOn]) => {
+      if (active) setReadiness({ health, tryOn });
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSaveSettings = async (e: FormEvent) => {
     e.preventDefault();
@@ -250,6 +283,112 @@ export function AdminSettings({
           </div>
         </div>
 
+        <div className="mt-8 border-t border-[#111111]/12 pt-5">
+          <h3 className="font-display text-xl font-bold uppercase leading-none">
+            Legal, Compliance &amp; Public Contact Details
+          </h3>
+          <p className="mt-1 text-[#595651]">
+            Leave fields blank until verified. Only populated details are shown in the storefront footer.
+          </p>
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                Registered Legal Entity Name
+              </label>
+              <input
+                value={draft.legalEntityName ?? ''}
+                onChange={(e) => setDraft({ ...draft, legalEntityName: e.target.value })}
+                placeholder="Enter registered Pvt Ltd / LLP name"
+                className="mt-1 h-9 w-full border border-[#111111]/20 bg-transparent px-3 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                GSTIN
+              </label>
+              <input
+                value={draft.gstin ?? ''}
+                onChange={(e) => setDraft({ ...draft, gstin: e.target.value.toUpperCase() })}
+                placeholder="15-character verified GSTIN"
+                maxLength={20}
+                className="mt-1 h-9 w-full border border-[#111111]/20 bg-transparent px-3 font-mono-tabular uppercase outline-none"
+              />
+            </div>
+            <div>
+              <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                Grievance Officer Name
+              </label>
+              <input
+                value={draft.grievanceOfficerName ?? ''}
+                onChange={(e) => setDraft({ ...draft, grievanceOfficerName: e.target.value })}
+                placeholder="Mandatory for India e-commerce launch"
+                className="mt-1 h-9 w-full border border-[#111111]/20 bg-transparent px-3 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                Grievance Officer Email
+              </label>
+              <input
+                type="email"
+                value={draft.grievanceOfficerEmail ?? ''}
+                onChange={(e) => setDraft({ ...draft, grievanceOfficerEmail: e.target.value })}
+                placeholder="grievance@yourdomain.in"
+                className="mt-1 h-9 w-full border border-[#111111]/20 bg-transparent px-3 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                Support Phone
+              </label>
+              <input
+                value={draft.supportPhone ?? ''}
+                onChange={(e) => setDraft({ ...draft, supportPhone: e.target.value })}
+                placeholder="+91 …"
+                className="mt-1 h-9 w-full border border-[#111111]/20 bg-transparent px-3 font-mono-tabular outline-none"
+              />
+            </div>
+            <div>
+              <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                Business / Studio Hours
+              </label>
+              <input
+                value={draft.businessHours ?? ''}
+                onChange={(e) => setDraft({ ...draft, businessHours: e.target.value })}
+                placeholder="e.g. Tue–Sun, 11:00–19:30 IST"
+                className="mt-1 h-9 w-full border border-[#111111]/20 bg-transparent px-3 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                Verified Instagram URL (https://)
+              </label>
+              <input
+                type="url"
+                value={draft.instagramUrl ?? ''}
+                onChange={(e) => setDraft({ ...draft, instagramUrl: e.target.value })}
+                placeholder="https://instagram.com/…"
+                className="mt-1 h-9 w-full border border-[#111111]/20 bg-transparent px-3 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                Return / Exchange Window (Days)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={90}
+                value={draft.returnWindowDays ?? 14}
+                onChange={(e) =>
+                  setDraft({ ...draft, returnWindowDays: Number(e.target.value) })
+                }
+                className="mt-1 h-9 w-full border border-[#111111]/20 bg-transparent px-3 font-mono-tabular outline-none"
+              />
+            </div>
+          </div>
+        </div>
+
         <button
           type="submit"
           disabled={saving}
@@ -258,6 +397,48 @@ export function AdminSettings({
           {saving ? 'Saving…' : 'Save Store Settings'}
         </button>
       </form>
+
+      {/* Infrastructure, Backups & IAM Readiness */}
+      <section className="border border-[#111111]/12 p-6 text-xs">
+        <div className="flex items-start gap-3 border-b border-[#111111]/12 pb-3">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
+          <div>
+            <h2 className="font-display text-2xl font-bold uppercase leading-none">
+              Backups, Server Admin IAM &amp; Readiness
+            </h2>
+            <p className="mt-1 text-[#595651]">
+              Live status reported directly by <span className="font-mono-tabular">/api/health</span> and <span className="font-mono-tabular">/api/tryon/status</span>.
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-px border border-[#111111]/12 bg-[#111111]/12 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { label: 'Shipping API', ok: Boolean(readiness.health?.services?.shipping), detail: 'Shiprocket / Delhivery / Blue Dart' },
+            { label: 'Email Provider', ok: Boolean(readiness.health?.services?.email), detail: 'Resend transactional API' },
+            { label: 'Commercial Try-On', ok: Boolean(readiness.tryOn?.commercialReady), detail: readiness.tryOn?.provider || 'unknown' },
+            {
+              label: 'Live Payments',
+              ok: Boolean(readiness.health?.services?.paymentGateway),
+              detail: readiness.health?.services?.paymentGateway
+                ? 'Razorpay Test / Live checkout active'
+                : 'Razorpay credentials not configured',
+            },
+          ].map((item) => (
+            <div key={item.label} className="bg-[#F2F0EB] p-3.5">
+              <p className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[#595651]">
+                {item.label}
+              </p>
+              <p className={`mt-1 text-xs font-semibold ${item.ok ? 'text-[#1F5A34]' : 'text-[#7A2E2A]'}`}>
+                {item.ok ? 'Configured' : 'Pending Setup'}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#595651]">{item.detail}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-[11px] leading-relaxed text-[#595651]">
+          <strong>Database Backups (PITR) &amp; Server Admin IAM:</strong> Because this project currently runs on Starter Tier, privileged <span className="font-mono-tabular">firebase-admin</span> Firestore access and automated PITR/GCS exports require upgrading to a billed GCP/Blaze project in Firebase Console. Until upgraded, all data security is enforced client-side via Firebase Auth + hardened <span className="font-mono-tabular">firestore.rules</span>. See <span className="font-mono-tabular">PRODUCTION_READINESS.md</span> for exact upgrade commands.
+        </p>
+      </section>
 
       {/* Admin Account & Team */}
       <section className="border border-[#111111]/12 p-6 text-xs">

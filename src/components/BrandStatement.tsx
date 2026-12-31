@@ -11,15 +11,10 @@ export function BrandStatement() {
       <div className="editorial-grain pointer-events-none absolute inset-0 opacity-45" />
 
       <div className="relative mx-auto w-full max-w-[1600px] px-5 md:px-10 lg:px-12">
-        <div className="mb-10 flex items-center justify-between gap-4 text-[11px] uppercase tracking-[0.24em] text-[#C4BEB4]">
-          <div className="flex items-center gap-3">
-            <span>Philosophy</span>
-            <span aria-hidden="true">/</span>
-            <span>Wear Your Identity</span>
-          </div>
-          <span className="hidden font-mono-tabular text-[10px] tracking-[0.2em] text-[#B8B2A8] sm:inline">
-            ARCHIVE 04 MANIFESTO
-          </span>
+        <div className="mb-10 flex items-center gap-3 text-[11px] uppercase tracking-[0.24em] text-[#C4BEB4]">
+          <span>Philosophy</span>
+          <span aria-hidden="true">/</span>
+          <span>Wear Your Identity</span>
         </div>
 
         {/* Monumental Statement Typography */}

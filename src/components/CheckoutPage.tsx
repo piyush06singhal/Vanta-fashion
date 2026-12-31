@@ -21,6 +21,18 @@ import {
 import { formatInr } from '../data/catalog';
 import { lookupGiftCardByCode } from '../lib/growthStore';
 import {
+  PaymentGatewayStatusResponse,
+  ServerOrderQuote,
+  createRazorpayOrderOnServer,
+  fetchPaymentGatewayStatus,
+  fetchServerOrderQuote,
+  openRazorpayCheckoutModal,
+  releaseOrderStockOnServer,
+  reserveOrderStockOnServer,
+  sendOrderConfirmationEmailClient,
+  verifyRazorpayPaymentOnServer,
+} from '../lib/paymentClient';
+import {
   CheckoutFieldErrors,
   DELIVERY_OPTIONS,
   FREE_SHIPPING_THRESHOLD,
@@ -78,10 +90,28 @@ export function CheckoutPage({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
   const [giftCodeInput, setGiftCodeInput] = useState('');
+  const [appliedGiftCode, setAppliedGiftCode] = useState('');
   const [giftFeedback, setGiftFeedback] = useState<string | null>(null);
   const [checkingGift, setCheckingGift] = useState(false);
+  const [loyaltyInput, setLoyaltyInput] = useState('');
+  const [appliedLoyaltyPts, setAppliedLoyaltyPts] = useState(0);
+  const [loyaltyFeedback, setLoyaltyFeedback] = useState<string | null>(null);
+  const [paymentStatus, setPaymentStatus] = useState<PaymentGatewayStatusResponse | null>(null);
+  const [serverQuote, setServerQuote] = useState<ServerOrderQuote | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
   const submittingRef = useRef(false);
   const prefilledRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    void fetchPaymentGatewayStatus().then((st) => {
+      if (active) setPaymentStatus(st);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (prefilledRef.current) return;
@@ -128,10 +158,54 @@ export function CheckoutPage({
     expressShippingInr: settings?.expressShippingInr,
   });
 
+  useEffect(() => {
+    if (items.length === 0) {
+      setServerQuote(null);
+      return;
+    }
+    let cancelled = false;
+    setQuoteLoading(true);
+    setQuoteError(null);
+    const timer = setTimeout(() => {
+      void fetchServerOrderQuote({
+        items,
+        deliveryMethod: draft.deliveryMethod,
+        promoCode: appliedPromo?.code,
+        giftCardCode: appliedGiftCode || undefined,
+        loyaltyPointsToRedeem: appliedLoyaltyPts || 0,
+      })
+        .then((q) => {
+          if (cancelled) return;
+          setServerQuote(q);
+          if (appliedGiftCode && q.giftCardMessage) setGiftFeedback(q.giftCardMessage);
+          if (appliedLoyaltyPts > 0 && q.loyaltyMessage) setLoyaltyFeedback(q.loyaltyMessage);
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setQuoteError(err instanceof Error ? err.message : 'Unable to verify pricing.');
+        })
+        .finally(() => {
+          if (!cancelled) setQuoteLoading(false);
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [items, draft.deliveryMethod, appliedPromo?.code, appliedGiftCode, appliedLoyaltyPts]);
+
+  const effectiveSubtotal = serverQuote ? serverQuote.subtotalInr : summary.subtotalInr;
+  const effectiveShipping = serverQuote ? serverQuote.shippingInr : summary.shippingInr;
+  const effectiveDiscount = serverQuote ? serverQuote.discountInr : summary.discountInr;
+  const effectiveOrderTotal = serverQuote ? serverQuote.orderTotalInr : summary.grandTotalInr;
+  const effectiveGiftApplied = serverQuote ? serverQuote.giftCardAppliedInr : 0;
+  const effectivePayable = serverQuote ? serverQuote.payableInr : summary.grandTotalInr;
+
   const handleVerifyGiftCard = async () => {
     const code = giftCodeInput.trim().toUpperCase();
     if (!code) {
-      setGiftFeedback('Enter a gift card code to verify its balance.');
+      setAppliedGiftCode('');
+      setGiftFeedback('Enter a gift card code to apply its balance.');
       return;
     }
     setCheckingGift(true);
@@ -139,18 +213,33 @@ export function CheckoutPage({
     try {
       const card = await lookupGiftCardByCode(code);
       if (!card) {
+        setAppliedGiftCode('');
         setGiftFeedback('Gift card code not found.');
       } else if (card.status !== 'active' || card.currentBalanceInr <= 0) {
+        setAppliedGiftCode('');
         setGiftFeedback(`Card ${card.code} is ${card.status} (balance ${formatInr(card.currentBalanceInr)}).`);
       } else {
+        setAppliedGiftCode(card.code);
         setGiftFeedback(
-          `Verified ${card.code}: available balance ${formatInr(card.currentBalanceInr)}. Atomic payment-time deduction is disabled until a live payment gateway is connected.`
+          `Applied ${card.code} (available ${formatInr(card.currentBalanceInr)}). Exact deduction verified with server.`
         );
       }
     } finally {
       setCheckingGift(false);
     }
   };
+
+  const handleApplyLoyaltyPoints = () => {
+    const parsed = Math.max(0, Math.floor(Number(loyaltyInput.trim())));
+    if (!parsed) {
+      setAppliedLoyaltyPts(0);
+      setLoyaltyFeedback('Cleared loyalty redemption.');
+      return;
+    }
+    setAppliedLoyaltyPts(parsed);
+    setLoyaltyFeedback('Verifying loyalty balance with server…');
+  };
+
   const selectedPayment =
     PAYMENT_OPTIONS.find((p) => p.id === draft.paymentMethod) ?? PAYMENT_OPTIONS[0];
 
@@ -185,46 +274,170 @@ export function CheckoutPage({
 
     submittingRef.current = true;
     setIsSubmitting(true);
+    setFormErrorMessage(null);
 
-    const order: PreviewOrder = {
-      orderRef: generateOrderReference(),
-      createdAt: new Date().toLocaleDateString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      }),
-      itemsCount: summary.totalUnits,
-      totalInr: summary.grandTotalInr,
-      status: 'Preview Order Recorded',
-      subtotalInr: summary.subtotalInr,
-      shippingInr: summary.shippingInr,
-      discountInr: summary.discountInr,
-      ...(summary.discountInr > 0 && appliedPromo ? { promoCode: appliedPromo.code } : {}),
+    const orderRef = generateOrderReference();
+    const quoteParams = {
+      items,
       deliveryMethod: draft.deliveryMethod,
-      deliveryLabel: summary.deliveryOption.label,
-      deliveryEstimate: summary.deliveryOption.estimate,
-      paymentMethod: draft.paymentMethod,
-      paymentLabel: selectedPayment.label,
-      paymentStatusLabel: 'Demonstration / Unpaid — No Real Payment Processed',
-      customerName: draft.fullName.trim(),
-      email: draft.email.trim(),
-      phone: draft.phone.trim(),
-      shippingAddress: {
-        line1: draft.line1.trim(),
-        line2: draft.line2.trim() || undefined,
-        city: draft.city.trim(),
-        state: draft.state.trim(),
-        postalCode: draft.postalCode.trim(),
-        country: draft.country.trim() || 'India',
-      },
-      items: toOrderItems(summary.enrichedItems),
-      notes: draft.notes.trim() || undefined,
+      promoCode: appliedPromo?.code,
+      giftCardCode: appliedGiftCode || undefined,
+      loyaltyPointsToRedeem: appliedLoyaltyPts || 0,
     };
 
     void (async () => {
+      let stockReserved = false;
       try {
-        await onCompleteOrder(order);
+        // Step 1: Server-verified pricing quote + atomic stock/gift-card/loyalty reservation
+        const verifiedQuote = await reserveOrderStockOnServer(orderRef, quoteParams);
+        stockReserved = true;
+        setServerQuote(verifiedQuote);
+
+        const orderItems =
+          verifiedQuote.items.length > 0
+            ? verifiedQuote.items.map((qi) => ({
+                productId: qi.productId,
+                sku: qi.sku,
+                name: qi.name,
+                colorId: qi.colorId,
+                colorName: qi.colorName,
+                size: qi.size as NonNullable<PreviewOrder['items']>[number]['size'],
+                unitPriceInr: qi.unitPriceInr,
+                quantity: qi.quantity,
+                image: qi.image,
+                objectPosition: qi.objectPosition,
+                filterClass: qi.filterClass,
+              }))
+            : toOrderItems(summary.enrichedItems);
+
+        let razorpayOrderId: string | undefined;
+        let razorpayPaymentId: string | undefined;
+        const shouldUseRazorpay =
+          Boolean(paymentStatus?.configured) &&
+          draft.paymentMethod !== 'cod' &&
+          verifiedQuote.payablePaise >= 100;
+
+        // Step 2: Live Razorpay Checkout + server HMAC verification (when configured)
+        if (shouldUseRazorpay) {
+          const rpOrder = await createRazorpayOrderOnServer(orderRef, quoteParams);
+          const rpResp = await openRazorpayCheckoutModal({
+            keyId: rpOrder.keyId,
+            razorpayOrderId: rpOrder.razorpayOrderId,
+            amountPaise: rpOrder.amountPaise,
+            orderRef,
+            customerName: draft.fullName.trim(),
+            customerEmail: draft.email.trim(),
+            customerPhone: draft.phone.trim(),
+          });
+          const verified = await verifyRazorpayPaymentOnServer({
+            ...rpResp,
+            customerName: draft.fullName.trim(),
+            items: orderItems,
+          });
+          razorpayOrderId = verified.razorpayOrderId;
+          razorpayPaymentId = verified.razorpayPaymentId;
+        }
+
+        const isGiftSettled =
+          Boolean(verifiedQuote.giftCardCode) &&
+          verifiedQuote.giftCardAppliedInr >= verifiedQuote.orderTotalInr &&
+          verifiedQuote.payablePaise < 100;
+
+        let paymentStatusLabel = 'Demonstration / Unpaid — No Real Payment Processed';
+        let orderStatusText = 'Preview Order Recorded';
+        let paymentLabel = selectedPayment.label;
+
+        if (razorpayPaymentId) {
+          paymentStatusLabel = `Razorpay Verified (${razorpayPaymentId})`;
+          orderStatusText = 'Payment Verified · Placed';
+          paymentLabel = `${selectedPayment.label} · Razorpay (${razorpayPaymentId})`;
+        } else if (isGiftSettled) {
+          paymentStatusLabel = 'Gift Card Settled — Zero Balance Due';
+          orderStatusText = 'Gift Card Settled · Placed';
+          paymentLabel = `Gift Card (${verifiedQuote.giftCardCode})`;
+        } else if (draft.paymentMethod === 'cod') {
+          paymentStatusLabel = 'Cash on Delivery — Pending Collection';
+          orderStatusText = 'COD Order Recorded';
+          paymentLabel = 'Cash on Delivery';
+        }
+
+        const order: PreviewOrder = {
+          orderRef,
+          createdAt: new Date().toLocaleDateString('en-IN', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+          }),
+          itemsCount: verifiedQuote.totalUnits,
+          totalInr: verifiedQuote.orderTotalInr,
+          status: orderStatusText,
+          subtotalInr: verifiedQuote.subtotalInr,
+          shippingInr: verifiedQuote.shippingInr,
+          discountInr: verifiedQuote.discountInr,
+          ...(verifiedQuote.promoCode && verifiedQuote.promoDiscountInr > 0
+            ? { promoCode: verifiedQuote.promoCode }
+            : {}),
+          ...(razorpayOrderId ? { razorpayOrderId } : {}),
+          ...(razorpayPaymentId ? { razorpayPaymentId } : {}),
+          ...(verifiedQuote.giftCardCode && verifiedQuote.giftCardAppliedInr > 0
+            ? {
+                giftCardCode: verifiedQuote.giftCardCode,
+                giftCardAppliedInr: verifiedQuote.giftCardAppliedInr,
+              }
+            : {}),
+          ...(verifiedQuote.loyaltyPointsApplied > 0
+            ? {
+                loyaltyPointsApplied: verifiedQuote.loyaltyPointsApplied,
+                loyaltyDiscountInr: verifiedQuote.loyaltyDiscountInr,
+              }
+            : {}),
+          deliveryMethod: draft.deliveryMethod,
+          deliveryLabel: summary.deliveryOption.label,
+          deliveryEstimate: summary.deliveryOption.estimate,
+          paymentMethod: draft.paymentMethod,
+          paymentLabel,
+          paymentStatusLabel,
+          customerName: draft.fullName.trim(),
+          email: draft.email.trim(),
+          phone: draft.phone.trim(),
+          shippingAddress: {
+            line1: draft.line1.trim(),
+            line2: draft.line2.trim() || undefined,
+            city: draft.city.trim(),
+            state: draft.state.trim(),
+            postalCode: draft.postalCode.trim(),
+            country: draft.country.trim() || 'India',
+          },
+          items: orderItems,
+          notes: draft.notes.trim() || undefined,
+        };
+
+        try {
+          await onCompleteOrder(order);
+        } catch (persistErr) {
+          if (razorpayPaymentId) {
+            throw new Error(
+              `Your Razorpay payment (${razorpayPaymentId}) was verified for order ${orderRef}, but saving to your account hit an issue: ${
+                persistErr instanceof Error ? persistErr.message : 'database unavailable'
+              }. Please save your payment ID and contact support.`
+            );
+          }
+          throw persistErr;
+        }
+
+        if (!razorpayPaymentId) {
+          void sendOrderConfirmationEmailClient({
+            orderRef: order.orderRef,
+            customerName: order.customerName || 'Client',
+            totalInr: order.totalInr,
+            paymentStatusLabel: order.paymentStatusLabel || 'Order Recorded',
+            items: orderItems,
+          });
+        }
       } catch (err) {
+        if (stockReserved && !(err instanceof Error && err.message.includes('Your Razorpay payment ('))) {
+          void releaseOrderStockOnServer(orderRef);
+        }
         setFormErrorMessage(
           err instanceof Error
             ? err.message
@@ -270,7 +483,11 @@ export function CheckoutPage({
             </div>
             <div className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-[#B6B0A7]">
               <Lock className="h-3.5 w-3.5 stroke-[1.6]" />
-              <span>Demonstration Flow · Local Session Only</span>
+              <span>
+                {paymentStatus?.configured
+                  ? 'Secure Checkout · Verified Account'
+                  : 'Demonstration Flow · Saved to Account'}
+              </span>
             </div>
           </motion.div>
         </div>
@@ -299,14 +516,34 @@ export function CheckoutPage({
           </div>
         ) : (
           <>
-            {/* Demonstration Notice Strip */}
+            {/* Payment & Persistence Notice Strip */}
             <div className="mb-10 flex items-start gap-3 border border-[#111111]/18 bg-[#EAE6DE] px-5 py-4 text-xs leading-relaxed text-[#2C2A27]">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
               <div>
-                <span className="font-semibold uppercase tracking-[0.14em] text-[#111111]">
-                  Frontend Demonstration Mode:
-                </span>{' '}
-                No live payment gateway is connected. Submitting this form records a local preview order reference in your browser and does not charge any card or UPI account.
+                {paymentStatus?.configured ? (
+                  paymentStatus.mode === 'live' ? (
+                    <>
+                      <span className="font-semibold uppercase tracking-[0.14em] text-[#111111]">
+                        Razorpay Live Checkout Active:
+                      </span>{' '}
+                      Your order is verified server-side, settled via Razorpay, and stored permanently in your VANTA account.
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-semibold uppercase tracking-[0.14em] text-[#111111]">
+                        Razorpay Test Mode Active:
+                      </span>{' '}
+                      UPI and card selections open official Razorpay Test Checkout with server-side signature verification and save orders to your VANTA Cloud Firestore account (test credentials only; no real bank charge occurs).
+                    </>
+                  )
+                ) : (
+                  <>
+                    <span className="font-semibold uppercase tracking-[0.14em] text-[#111111]">
+                      Account Preview Checkout:
+                    </span>{' '}
+                    Submitting this form records an unpaid order to your VANTA account in Cloud Firestore. Online payment prompts are disabled until Razorpay credentials are active.
+                  </>
+                )}
               </div>
             </div>
 
@@ -757,16 +994,42 @@ export function CheckoutPage({
                   className="border-t border-[#111111]/18 pt-6"
                 >
                   <legend className="pr-4 font-mono-tabular text-[11px] font-medium uppercase tracking-[0.2em] text-[#111111]">
-                    04 — Payment Method (Preview)
+                    04 — Payment Method {paymentStatus?.configured ? `(${paymentStatus.mode.toUpperCase()})` : '(Awaiting Keys)'}
                   </legend>
 
                   <p className="mt-4 text-xs leading-relaxed text-[#595651]">
-                    Select a preferred method for the preview order record. No live payment gateway is active and no financial information is requested.
+                    {paymentStatus?.configured
+                      ? `Razorpay ${paymentStatus.mode === 'live' ? 'Live' : 'Test'} Mode is active. UPI and card selections launch secure Razorpay Checkout with server-side signature verification.`
+                      : 'Select a preferred method for your reservation. Once RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET are added on the server, UPI and card selections will automatically launch Razorpay Checkout.'}
                   </p>
 
                   <div className="mt-5 space-y-3">
                     {PAYMENT_OPTIONS.map((option) => {
                       const active = draft.paymentMethod === option.id;
+                      const rpReady = Boolean(paymentStatus?.configured);
+                      const badge =
+                        option.id === 'cod'
+                          ? 'Pay at Delivery'
+                          : rpReady
+                            ? paymentStatus?.mode === 'live'
+                              ? 'Razorpay Live'
+                              : 'Razorpay Test'
+                            : 'Preview Selection';
+                      const subtitle =
+                        option.id === 'upi' && rpReady
+                          ? 'UPI QR, GPay, PhonePe, Paytm via Razorpay'
+                          : option.id === 'card' && rpReady
+                            ? 'Visa, Mastercard, RuPay via Razorpay'
+                            : option.id === 'cod'
+                              ? 'Pay upon courier delivery (no online capture)'
+                              : option.subtitle;
+                      const note =
+                        option.id === 'cod'
+                          ? 'Order is recorded to your account immediately; payment is collected at delivery.'
+                          : rpReady
+                            ? `Launches Razorpay ${paymentStatus?.mode === 'live' ? 'Live' : 'Test'} modal and verifies the payment signature on the server before saving your order.`
+                            : option.previewNote;
+
                       return (
                         <label
                           key={option.id}
@@ -790,13 +1053,13 @@ export function CheckoutPage({
                                 {option.label}
                               </span>
                               <span className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[#595651]">
-                                Demo Selection
+                                {badge}
                               </span>
                             </div>
-                            <p className="mt-0.5 text-xs text-[#3B3935]">{option.subtitle}</p>
+                            <p className="mt-0.5 text-xs text-[#3B3935]">{subtitle}</p>
                             {active && (
                               <p className="mt-2 border-t border-[#111111]/10 pt-2 text-[11px] text-[#595651]">
-                                {option.previewNote}
+                                {note}
                               </p>
                             )}
                           </div>
@@ -844,26 +1107,42 @@ export function CheckoutPage({
                   <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <p className="text-[10px] uppercase tracking-[0.18em] text-[#595651]">
-                        Total Due (Demonstration)
+                        {draft.paymentMethod === 'cod'
+                          ? 'Cash on Delivery Payable Total'
+                          : effectivePayable === 0
+                            ? 'Gift Card Settled Total'
+                            : paymentStatus?.configured
+                              ? 'Server-Verified Payable Total'
+                              : 'Total Due (Preview)'}
+                        {quoteLoading ? ' · Verifying…' : ''}
                       </p>
                       <p className="font-mono-tabular text-2xl font-semibold text-[#111111]">
-                        {formatInr(summary.grandTotalInr)}
+                        {formatInr(effectivePayable)}
                       </p>
+                      {quoteError && (
+                        <p className="mt-1 text-xs text-[#7A2E2A]">{quoteError}</p>
+                      )}
                     </div>
 
                     <button
                       type="submit"
-                      disabled={isSubmitting}
+                      disabled={isSubmitting || quoteLoading}
                       className="inline-flex h-12 w-full items-center justify-center gap-2.5 bg-[#111111] px-8 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2F0EB] transition-colors hover:bg-[#2A2A2A] disabled:cursor-wait disabled:opacity-60 sm:w-auto sm:min-w-[260px]"
                     >
                       <span>
-                        {isSubmitting ? 'Recording Preview…' : 'Place Preview Order'}
+                        {isSubmitting
+                          ? 'Processing…'
+                          : paymentStatus?.configured && draft.paymentMethod !== 'cod' && effectivePayable >= 1
+                            ? `Pay ${formatInr(effectivePayable)}`
+                            : draft.paymentMethod === 'cod'
+                              ? 'Place COD Order'
+                              : 'Place Order'}
                       </span>
                       {!isSubmitting && <ArrowRight className="h-3.5 w-3.5" />}
                     </button>
                   </div>
                   <p className="mt-3 text-[11px] text-[#595651]">
-                    By placing this preview order, your bag selection and contact details are stored locally in your browser. No real payment is taken or shipped.
+                    Pricing, inventory availability, promos, gift cards, and loyalty redemptions are verified server-side before order confirmation.
                   </p>
                 </motion.fieldset>
               </div>
@@ -926,39 +1205,54 @@ export function CheckoutPage({
 
                   <dl className="space-y-3 border-t border-[#111111]/14 pt-5 text-sm">
                     <div className="flex justify-between text-[#3B3935]">
-                      <dt>Subtotal</dt>
+                      <dt>Subtotal {serverQuote ? '(Server Verified)' : ''}</dt>
                       <dd className="font-mono-tabular text-[#111111]">
-                        {formatInr(summary.subtotalInr)}
+                        {formatInr(effectiveSubtotal)}
                       </dd>
                     </div>
                     <div className="flex justify-between text-[#3B3935]">
                       <dt>{summary.deliveryOption.label}</dt>
                       <dd className="font-mono-tabular text-[#111111]">
-                        {summary.shippingInr === 0
+                        {effectiveShipping === 0
                           ? 'Complimentary'
-                          : formatInr(summary.shippingInr)}
+                          : formatInr(effectiveShipping)}
                       </dd>
                     </div>
-                    {summary.discountInr > 0 && appliedPromo && (
+                    {effectiveDiscount > 0 && (
                       <div className="flex justify-between text-[#1F5A34]">
-                        <dt>Promo ({appliedPromo.code})</dt>
+                        <dt>
+                          Discount
+                          {serverQuote?.promoCode
+                            ? ` (${serverQuote.promoCode})`
+                            : appliedPromo
+                              ? ` (${appliedPromo.code})`
+                              : ''}
+                        </dt>
                         <dd className="font-mono-tabular">
-                          −{formatInr(summary.discountInr)}
+                          −{formatInr(effectiveDiscount)}
+                        </dd>
+                      </div>
+                    )}
+                    {effectiveGiftApplied > 0 && (
+                      <div className="flex justify-between text-[#1F5A34]">
+                        <dt>Gift Card ({serverQuote?.giftCardCode})</dt>
+                        <dd className="font-mono-tabular">
+                          −{formatInr(effectiveGiftApplied)}
                         </dd>
                       </div>
                     )}
                     <div className="flex justify-between border-t border-[#111111]/14 pt-4 text-base font-semibold text-[#111111]">
-                      <dt>Estimated Total</dt>
+                      <dt>{effectiveGiftApplied > 0 ? 'Payable Total' : 'Order Total'}</dt>
                       <dd className="font-mono-tabular">
-                        {formatInr(summary.grandTotalInr)}
+                        {formatInr(effectiveGiftApplied > 0 ? effectivePayable : effectiveOrderTotal)}
                       </dd>
                     </div>
                   </dl>
 
-                  {/* Gift Card Balance Check (Honest Gateway Gating) */}
+                  {/* Gift Card Redemption (Server-Verified Hold) */}
                   <div className="mt-5 border-t border-[#111111]/14 pt-4">
                     <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
-                      Gift Card Balance Check
+                      Apply Gift Card
                     </label>
                     <div className="mt-2 flex gap-2">
                       <input
@@ -977,12 +1271,44 @@ export function CheckoutPage({
                         onClick={() => void handleVerifyGiftCard()}
                         className="border border-[#111111]/30 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] hover:bg-[#111111] hover:text-[#F2F0EB] disabled:opacity-50"
                       >
-                        {checkingGift ? '…' : 'Check'}
+                        {checkingGift ? '…' : 'Apply'}
                       </button>
                     </div>
                     {giftFeedback && (
                       <p className="mt-2 text-[11px] leading-relaxed text-[#3B3935]">
                         {giftFeedback}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Loyalty Points Redemption */}
+                  <div className="mt-4 border-t border-[#111111]/12 pt-4">
+                    <label className="block font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                      Redeem Loyalty Points
+                      {serverQuote && serverQuote.loyaltyAvailablePoints > 0
+                        ? ` (${serverQuote.loyaltyAvailablePoints} avail.)`
+                        : ''}
+                    </label>
+                    <div className="mt-2 flex gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        value={loyaltyInput}
+                        onChange={(e) => setLoyaltyInput(e.target.value)}
+                        placeholder="e.g. 100"
+                        className="min-w-0 flex-1 border-b border-[#111111]/30 bg-transparent py-1.5 font-mono-tabular text-xs outline-none focus:border-[#111111]"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleApplyLoyaltyPoints}
+                        className="border border-[#111111]/30 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] hover:bg-[#111111] hover:text-[#F2F0EB]"
+                      >
+                        Apply
+                      </button>
+                    </div>
+                    {loyaltyFeedback && (
+                      <p className="mt-2 text-[11px] leading-relaxed text-[#3B3935]">
+                        {loyaltyFeedback}
                       </p>
                     )}
                   </div>

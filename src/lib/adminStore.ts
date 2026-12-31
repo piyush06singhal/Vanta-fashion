@@ -791,6 +791,16 @@ function mapAdminOrderDoc(id: string, data: Record<string, unknown>): PreviewOrd
     paymentStatusLabel: String(
       data.paymentStatusLabel ?? 'Demonstration / Unpaid — No Real Payment Processed'
     ),
+    razorpayOrderId: typeof data.razorpayOrderId === 'string' ? data.razorpayOrderId : undefined,
+    razorpayPaymentId: typeof data.razorpayPaymentId === 'string' ? data.razorpayPaymentId : undefined,
+    refundId: typeof data.refundId === 'string' ? data.refundId : undefined,
+    giftCardCode: typeof data.giftCardCode === 'string' ? data.giftCardCode : undefined,
+    giftCardAppliedInr:
+      typeof data.giftCardAppliedInr === 'number' ? data.giftCardAppliedInr : undefined,
+    loyaltyPointsApplied:
+      typeof data.loyaltyPointsApplied === 'number' ? data.loyaltyPointsApplied : undefined,
+    loyaltyDiscountInr:
+      typeof data.loyaltyDiscountInr === 'number' ? data.loyaltyDiscountInr : undefined,
     customerName: String(data.customerName ?? ''),
     email: String(data.email ?? ''),
     phone: String(data.phone ?? ''),
@@ -824,6 +834,8 @@ export async function updateOrderStatusAdmin(params: {
   trackingCarrier?: string;
   trackingNumber?: string;
   adminNotes?: string;
+  paymentStatusLabel?: string;
+  refundId?: string;
 }): Promise<void> {
   getActorInfo();
   const path = `users/${params.userId}/orders/${params.orderRef}`;
@@ -839,6 +851,12 @@ export async function updateOrderStatusAdmin(params: {
   }
   if (params.adminNotes !== undefined) {
     patch.adminNotes = clip(params.adminNotes, 500);
+  }
+  if (params.paymentStatusLabel !== undefined) {
+    patch.paymentStatusLabel = clip(params.paymentStatusLabel, 120);
+  }
+  if (params.refundId !== undefined) {
+    patch.refundId = clip(params.refundId, 64);
   }
 
   try {
@@ -1056,6 +1074,17 @@ export async function fetchStoreSettings(): Promise<StoreSettings | null> {
       lowStockDefaultThreshold: Number(
         d.lowStockDefaultThreshold ?? DEFAULT_STORE_SETTINGS.lowStockDefaultThreshold
       ),
+      legalEntityName: typeof d.legalEntityName === 'string' ? d.legalEntityName : undefined,
+      gstin: typeof d.gstin === 'string' ? d.gstin : undefined,
+      grievanceOfficerName:
+        typeof d.grievanceOfficerName === 'string' ? d.grievanceOfficerName : undefined,
+      grievanceOfficerEmail:
+        typeof d.grievanceOfficerEmail === 'string' ? d.grievanceOfficerEmail : undefined,
+      supportPhone: typeof d.supportPhone === 'string' ? d.supportPhone : undefined,
+      businessHours: typeof d.businessHours === 'string' ? d.businessHours : undefined,
+      instagramUrl: typeof d.instagramUrl === 'string' ? d.instagramUrl : undefined,
+      returnWindowDays:
+        typeof d.returnWindowDays === 'number' ? d.returnWindowDays : undefined,
       updatedAt: ts.label,
     };
   } catch {
@@ -1065,7 +1094,26 @@ export async function fetchStoreSettings(): Promise<StoreSettings | null> {
 
 export async function saveStoreSettingsAdmin(settings: StoreSettings): Promise<StoreSettings> {
   getActorInfo();
-  const payload = {
+  const legalEntityName = clip(settings.legalEntityName ?? '', 140);
+  const gstin = clip((settings.gstin ?? '').toUpperCase(), 20);
+  const grievanceOfficerName = clip(settings.grievanceOfficerName ?? '', 100);
+  const grievanceOfficerEmail = clip(settings.grievanceOfficerEmail ?? '', 160);
+  const supportPhone = clip(settings.supportPhone ?? '', 30);
+  const businessHours = clip(settings.businessHours ?? '', 120);
+  const instagramUrl = clip(settings.instagramUrl ?? '', 200);
+  const returnWindowDays =
+    typeof settings.returnWindowDays === 'number' && Number.isFinite(settings.returnWindowDays)
+      ? Math.max(0, Math.min(90, Math.round(settings.returnWindowDays)))
+      : undefined;
+
+  if (instagramUrl && !instagramUrl.startsWith('https://')) {
+    throw new Error('Instagram URL must start with https:// (leave blank if unverified).');
+  }
+  if (grievanceOfficerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(grievanceOfficerEmail)) {
+    throw new Error('Grievance Officer email must be a valid email address (or leave blank).');
+  }
+
+  const payload: Record<string, unknown> = {
     storeName: clip(settings.storeName, 80) || 'VANTA',
     tagline: clip(settings.tagline, 140),
     supportEmail: clip(settings.supportEmail, 160),
@@ -1083,6 +1131,15 @@ export async function saveStoreSettingsAdmin(settings: StoreSettings): Promise<S
     updatedAt: serverTimestamp(),
   };
 
+  if (legalEntityName) payload.legalEntityName = legalEntityName;
+  if (gstin) payload.gstin = gstin;
+  if (grievanceOfficerName) payload.grievanceOfficerName = grievanceOfficerName;
+  if (grievanceOfficerEmail) payload.grievanceOfficerEmail = grievanceOfficerEmail;
+  if (supportPhone) payload.supportPhone = supportPhone;
+  if (businessHours) payload.businessHours = businessHours;
+  if (instagramUrl) payload.instagramUrl = instagramUrl;
+  if (returnWindowDays !== undefined) payload.returnWindowDays = returnWindowDays;
+
   try {
     await setDoc(doc(db, 'store_settings', 'public'), payload);
     await writeActivityLog({
@@ -1091,7 +1148,28 @@ export async function saveStoreSettingsAdmin(settings: StoreSettings): Promise<S
       entityId: 'public',
       summary: `Updated store settings (Free ship ≥ ₹${payload.freeShippingThresholdInr}, Standard ₹${payload.standardShippingInr}, Express ₹${payload.expressShippingInr})`,
     });
-    return { ...payload, updatedAt: new Date().toLocaleDateString('en-IN') };
+    return {
+      storeName: String(payload.storeName),
+      tagline: String(payload.tagline),
+      supportEmail: String(payload.supportEmail),
+      headquarters: String(payload.headquarters),
+      currency: 'INR',
+      freeShippingThresholdInr: Number(payload.freeShippingThresholdInr),
+      standardShippingInr: Number(payload.standardShippingInr),
+      expressShippingInr: Number(payload.expressShippingInr),
+      taxRatePercent: Number(payload.taxRatePercent),
+      taxInclusive: Boolean(payload.taxInclusive),
+      lowStockDefaultThreshold: Number(payload.lowStockDefaultThreshold),
+      legalEntityName: legalEntityName || undefined,
+      gstin: gstin || undefined,
+      grievanceOfficerName: grievanceOfficerName || undefined,
+      grievanceOfficerEmail: grievanceOfficerEmail || undefined,
+      supportPhone: supportPhone || undefined,
+      businessHours: businessHours || undefined,
+      instagramUrl: instagramUrl || undefined,
+      returnWindowDays,
+      updatedAt: new Date().toLocaleDateString('en-IN'),
+    };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'store_settings/public');
   }

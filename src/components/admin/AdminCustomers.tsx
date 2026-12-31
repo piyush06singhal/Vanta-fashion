@@ -1,11 +1,17 @@
 import { useMemo, useState } from 'react';
-import { Eye, X } from 'lucide-react';
+import { Download, Eye, Trash2, X } from 'lucide-react';
 import { formatInr } from '../../data/catalog';
-import { PreviewOrder, UserProfile } from '../../types';
+import { NewsletterSubscriber, PreviewOrder, UserProfile } from '../../types';
+import {
+  deleteNewsletterSubscriberAdmin,
+  updateNewsletterSubscriberStatusAdmin,
+} from '../../lib/newsletterStore';
 
 interface AdminCustomersProps {
   customers: UserProfile[];
   orders: PreviewOrder[];
+  subscribers: NewsletterSubscriber[];
+  onChanged: (msg: string) => Promise<void>;
 }
 
 interface CustomerRow extends UserProfile {
@@ -14,9 +20,17 @@ interface CustomerRow extends UserProfile {
   customerOrders: PreviewOrder[];
 }
 
-export function AdminCustomers({ customers, orders }: AdminCustomersProps) {
+export function AdminCustomers({
+  customers,
+  orders,
+  subscribers,
+  onChanged,
+}: AdminCustomersProps) {
+  const [tab, setTab] = useState<'accounts' | 'newsletter'>('accounts');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<CustomerRow | null>(null);
+  const [busySubId, setBusySubId] = useState<string | null>(null);
+  const [subError, setSubError] = useState<string | null>(null);
 
   const enriched = useMemo<CustomerRow[]>(() => {
     return customers.map((c) => {
@@ -44,22 +58,203 @@ export function AdminCustomers({ customers, orders }: AdminCustomersProps) {
     );
   }, [enriched, search]);
 
+  const filteredSubscribers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return subscribers;
+    return subscribers.filter(
+      (s) => s.email.toLowerCase().includes(q) || s.source.toLowerCase().includes(q)
+    );
+  }, [subscribers, search]);
+
+  const activeSubscriberCount = subscribers.filter((s) => s.status === 'subscribed').length;
+
+  const handleToggleSubscriberStatus = async (sub: NewsletterSubscriber) => {
+    setBusySubId(sub.id);
+    setSubError(null);
+    const next = sub.status === 'subscribed' ? 'unsubscribed' : 'subscribed';
+    try {
+      await updateNewsletterSubscriberStatusAdmin(sub.id, next);
+      await onChanged(`Updated ${sub.email} to ${next}.`);
+    } catch (err) {
+      setSubError(err instanceof Error ? err.message : 'Unable to update subscriber.');
+    } finally {
+      setBusySubId(null);
+    }
+  };
+
+  const handleDeleteSubscriber = async (sub: NewsletterSubscriber) => {
+    setBusySubId(sub.id);
+    setSubError(null);
+    try {
+      await deleteNewsletterSubscriberAdmin(sub.id);
+      await onChanged(`Removed newsletter subscriber ${sub.email}.`);
+    } catch (err) {
+      setSubError(err instanceof Error ? err.message : 'Unable to delete subscriber.');
+    } finally {
+      setBusySubId(null);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const header = ['email', 'status', 'source', 'consent', 'subscribedAt'];
+    const rows = filteredSubscribers.map((s) => [
+      s.email,
+      s.status,
+      s.source,
+      s.consent ? 'true' : 'false',
+      s.subscribedAt ?? '',
+    ]);
+    const csv = [header, ...rows]
+      .map((line) => line.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `vanta-newsletter-subscribers-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#111111]/12 pb-4">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setTab('accounts');
+              setSearch('');
+            }}
+            className={`h-9 border px-4 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors ${
+              tab === 'accounts'
+                ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
+                : 'border-[#111111]/20 text-[#595651] hover:text-[#111111]'
+            }`}
+          >
+            Registered Accounts ({customers.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTab('newsletter');
+              setSearch('');
+            }}
+            className={`h-9 border px-4 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors ${
+              tab === 'newsletter'
+                ? 'border-[#111111] bg-[#111111] text-[#F2F0EB]'
+                : 'border-[#111111]/20 text-[#595651] hover:text-[#111111]'
+            }`}
+          >
+            Newsletter Subscribers ({activeSubscriberCount}/{subscribers.length})
+          </button>
+        </div>
+
+        {tab === 'newsletter' && filteredSubscribers.length > 0 && (
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex h-9 items-center gap-1.5 border border-[#111111]/25 px-3.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#111111] hover:bg-[#111111] hover:text-[#F2F0EB]"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Export CSV</span>
+          </button>
+        )}
+      </div>
+
       <div className="flex flex-col gap-3 border-b border-[#111111]/12 pb-5 sm:flex-row sm:items-center sm:justify-between">
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search customer name, email, or phone…"
+          placeholder={
+            tab === 'accounts'
+              ? 'Search customer name, email, or phone…'
+              : 'Search subscriber email or source…'
+          }
           className="h-10 max-w-md flex-1 border border-[#111111]/20 bg-transparent px-3 text-sm outline-none focus:border-[#111111]"
         />
         <span className="font-mono-tabular text-[11px] uppercase tracking-[0.16em] text-[#595651]">
-          {filtered.length} registered {filtered.length === 1 ? 'account' : 'accounts'}
+          {tab === 'accounts'
+            ? `${filtered.length} registered ${filtered.length === 1 ? 'account' : 'accounts'}`
+            : `${filteredSubscribers.length} saved in Firestore`}
         </span>
       </div>
 
-      {filtered.length === 0 ? (
+      {subError && (
+        <div className="border border-[#7A2E2A]/40 bg-[#7A2E2A]/10 px-4 py-3 text-xs text-[#7A2E2A]">
+          {subError}
+        </div>
+      )}
+
+      {tab === 'newsletter' ? (
+        filteredSubscribers.length === 0 ? (
+          <div className="border border-[#111111]/12 py-14 text-center text-sm text-[#595651]">
+            No newsletter subscribers recorded in Firestore yet.
+          </div>
+        ) : (
+          <div className="overflow-x-auto border border-[#111111]/12">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#111111]/12 bg-[#EAE6DE] font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-[#595651]">
+                <tr>
+                  <th className="px-4 py-3">Email</th>
+                  <th className="px-4 py-3">Source</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Subscribed</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#111111]/8">
+                {filteredSubscribers.map((sub) => (
+                  <tr key={sub.id}>
+                    <td className="px-4 py-3 font-medium text-[#111111]">{sub.email}</td>
+                    <td className="px-4 py-3 font-mono-tabular uppercase text-[10px] text-[#595651]">
+                      {sub.source}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`border px-2 py-0.5 font-mono-tabular text-[10px] uppercase ${
+                          sub.status === 'subscribed'
+                            ? 'border-[#1F5A34]/45 text-[#1F5A34]'
+                            : 'border-[#111111]/20 text-[#595651]'
+                        }`}
+                      >
+                        {sub.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 font-mono-tabular text-[11px] text-[#595651]">
+                      {sub.subscribedAt || '—'}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={busySubId === sub.id}
+                          onClick={() => void handleToggleSubscriberStatus(sub)}
+                          className="h-7 border border-[#111111]/20 px-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] hover:bg-[#111111] hover:text-[#F2F0EB] disabled:opacity-40"
+                        >
+                          {sub.status === 'subscribed' ? 'Unsubscribe' : 'Resubscribe'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busySubId === sub.id}
+                          onClick={() => void handleDeleteSubscriber(sub)}
+                          aria-label={`Delete ${sub.email}`}
+                          className="border border-[#7A2E2A]/30 p-1.5 text-[#7A2E2A] hover:bg-[#7A2E2A] hover:text-[#F2F0EB] disabled:opacity-40"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      ) : filtered.length === 0 ? (
         <div className="border border-[#111111]/12 py-14 text-center text-sm text-[#595651]">
           No customer profiles found.
         </div>

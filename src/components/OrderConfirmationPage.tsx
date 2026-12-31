@@ -24,7 +24,11 @@ export function OrderConfirmationPage({
         <div className="mx-auto w-full max-w-[1600px] px-5 md:px-10 lg:px-12">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#F2F0EB]/14 pb-6">
             <span className="text-[11px] uppercase tracking-[0.18em] text-[#B6B0A7]">
-              Demonstration Confirmation
+              {order?.razorpayPaymentId ||
+              order?.paymentMethod === 'cod' ||
+              order?.paymentStatusLabel === 'Gift Card Settled — Zero Balance Due'
+                ? 'Order Confirmation'
+                : 'Preview Confirmation'}
             </span>
           </div>
 
@@ -39,21 +43,31 @@ export function OrderConfirmationPage({
                 <Check className="h-5 w-5 stroke-[2]" />
               </span>
               <h1 className="mt-6 font-display text-[clamp(2.8rem,6vw,5.4rem)] font-bold uppercase leading-[0.88] text-[#F2F0EB]">
-                {order ? 'Order Preview Recorded.' : 'Order Not Found.'}
+                {order
+                  ? order.razorpayPaymentId ||
+                    order.paymentMethod === 'cod' ||
+                    order.paymentStatusLabel === 'Gift Card Settled — Zero Balance Due'
+                    ? 'Order Confirmed.'
+                    : 'Order Preview Recorded.'
+                  : 'Order Not Found.'}
               </h1>
               <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#B6B0A7]">
                 {order
-                  ? `Reference ${order.orderRef} has been saved to your local studio session on ${order.createdAt}.`
+                  ? `Reference ${order.orderRef} has been saved to your VANTA account on ${order.createdAt}.`
                   : orderRef
-                    ? `We could not find a saved preview order matching reference "${orderRef}" on this device.`
-                    : 'No recent preview order was found in this browser session.'}
+                    ? `We could not find a saved order matching reference "${orderRef}" in your account.`
+                    : 'No recent order was found in your account.'}
               </p>
             </div>
 
             {order && (
               <div className="border border-[#F2F0EB]/22 px-6 py-4">
                 <p className="text-[10px] uppercase tracking-[0.2em] text-[#B6B0A7]">
-                  Preview Reference
+                  {order.razorpayPaymentId ||
+                  order.paymentMethod === 'cod' ||
+                  order.paymentStatusLabel === 'Gift Card Settled — Zero Balance Due'
+                    ? 'Order Reference'
+                    : 'Preview Reference'}
                 </p>
                 <p className="font-mono-tabular mt-1 text-xl font-medium tracking-[0.06em] text-[#F2F0EB]">
                   {order.orderRef}
@@ -68,7 +82,7 @@ export function OrderConfirmationPage({
         {!order ? (
           <div className="border-t border-b border-[#111111]/15 py-16">
             <p className="max-w-md text-sm leading-relaxed text-[#595651]">
-              Preview order records are stored locally in your browser. Open your Account drawer to view previously recorded reservations or continue exploring Archive 04.
+              Order records are saved securely to your VANTA account. Open your account orders to view previously recorded purchases or continue exploring Archive 04.
             </p>
             <div className="mt-8 flex flex-wrap gap-4">
               <button
@@ -99,7 +113,13 @@ export function OrderConfirmationPage({
                     'Demonstration Order — Payment Not Processed'}
                 </p>
                 <p className="mt-1">
-                  This confirmation represents a frontend preview checkout. No real payment has been charged and no shipment has been dispatched.
+                  {order.razorpayPaymentId
+                    ? 'Your payment has been verified via Razorpay and your order is recorded in your account.'
+                    : order.paymentStatusLabel === 'Gift Card Settled — Zero Balance Due'
+                      ? 'Your gift card balance covered the full order total and your order has been recorded in your account.'
+                      : order.paymentMethod === 'cod'
+                        ? 'Your Cash on Delivery order has been recorded in your account. Payment will be collected upon courier arrival.'
+                        : 'This confirmation represents a preview checkout saved to your account. No real payment has been charged.'}
                 </p>
               </div>
             </div>
@@ -164,16 +184,22 @@ export function OrderConfirmationPage({
                         </span>
                         <br />
                         <span className="text-xs">
-                          Est. {order.deliveryEstimate ?? '4–6 business days'} (demo)
+                          Est. {order.deliveryEstimate ?? '4–6 business days'}
                         </span>
                       </p>
                       <p>
                         <span className="font-medium text-[#111111]">
-                          {order.paymentLabel ?? 'No payment collected'}
+                          {order.paymentLabel ?? 'Payment Selection'}
                         </span>
                         <br />
                         <span className="text-[10px] uppercase tracking-[0.14em] text-[#595651]">
-                          Unpaid / Preview Only
+                          {order.razorpayPaymentId
+                            ? 'Paid · Verified'
+                            : order.paymentStatusLabel === 'Gift Card Settled — Zero Balance Due'
+                              ? 'Gift Card Settled'
+                              : order.paymentMethod === 'cod'
+                                ? 'COD · Pay on Delivery'
+                                : 'Unpaid / Preview Only'}
                         </span>
                       </p>
                     </div>
@@ -268,6 +294,17 @@ export function OrderConfirmationPage({
                         {formatInr(order.subtotalInr ?? order.totalInr)}
                       </dd>
                     </div>
+                    {(order.discountInr ?? 0) > 0 && (
+                      <div className="flex justify-between text-[#3B3935]">
+                        <dt>
+                          Discount
+                          {order.promoCode ? ` (${order.promoCode})` : ''}
+                        </dt>
+                        <dd className="font-mono-tabular text-[#111111]">
+                          −{formatInr(order.discountInr ?? 0)}
+                        </dd>
+                      </div>
+                    )}
                     <div className="flex justify-between text-[#3B3935]">
                       <dt>Shipping</dt>
                       <dd className="font-mono-tabular text-[#111111]">
@@ -276,8 +313,18 @@ export function OrderConfirmationPage({
                           : formatInr(order.shippingInr ?? 0)}
                       </dd>
                     </div>
+                    {(order.giftCardAppliedInr ?? 0) > 0 && (
+                      <div className="flex justify-between text-[#3B3935]">
+                        <dt>
+                          Gift Card{order.giftCardCode ? ` (${order.giftCardCode})` : ''}
+                        </dt>
+                        <dd className="font-mono-tabular text-[#111111]">
+                          −{formatInr(order.giftCardAppliedInr ?? 0)}
+                        </dd>
+                      </div>
+                    )}
                     <div className="flex justify-between border-t border-[#111111]/12 pt-4 text-base font-semibold text-[#111111]">
-                      <dt>Recorded Total</dt>
+                      <dt>Order Total</dt>
                       <dd className="font-mono-tabular">{formatInr(order.totalInr)}</dd>
                     </div>
                   </dl>
@@ -287,7 +334,11 @@ export function OrderConfirmationPage({
                     <span className="font-medium text-[#111111]">
                       {order.deliveryEstimate ?? '4–6 business days'}
                     </span>{' '}
-                    (indicative only — demonstration order).
+                    {order.razorpayPaymentId ||
+                    order.paymentMethod === 'cod' ||
+                    order.paymentStatusLabel === 'Gift Card Settled — Zero Balance Due'
+                      ? '(indicative courier estimate).'
+                      : '(indicative only — preview order).'}
                   </p>
 
                   <div className="mt-7 space-y-3">
@@ -304,7 +355,7 @@ export function OrderConfirmationPage({
                       onClick={onOpenAccountOrders}
                       className="inline-flex h-11 w-full items-center justify-center border border-[#111111]/28 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
                     >
-                      View Reservations
+                      Track This Order
                     </button>
                   </div>
                 </div>

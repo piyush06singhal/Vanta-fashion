@@ -15,7 +15,8 @@ interface HeaderProps {
     | 'checkout'
     | 'order-confirmation'
     | 'account'
-    | 'auth';
+    | 'auth'
+    | 'legal';
   bagCount: number;
   wishlistCount: number;
   activeSegment: AudienceSegment;
@@ -93,8 +94,6 @@ export function Header({
   };
 
   const isCollectionsActive = currentView === 'collection' && activeSegment === 'all';
-  const isMenActive = currentView === 'collection' && activeSegment === 'men';
-  const isWomenActive = currentView === 'collection' && activeSegment === 'women';
   const isLookbookActive = currentView === 'campaigns' || currentView === 'campaign';
   const isStylistActive = currentView === 'stylist';
   const isAccountActive = currentView === 'account' || currentView === 'auth';

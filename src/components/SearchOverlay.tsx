@@ -318,31 +318,39 @@ export function SearchOverlay({
               )}
 
               {aiResult && (
-                <div className="mt-5 flex flex-col justify-between gap-3 border border-[#F2F0EB]/30 bg-[#161615] px-5 py-4 sm:flex-row sm:items-center">
-                  <div className="text-xs leading-relaxed text-[#DDD9D0]">
-                    <span className="mr-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[#F2F0EB]">
-                      AI Interpretation:
-                    </span>
-                    {aiResult.interpretation}
-                  </div>
-                  {aiResult.refinements.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {aiResult.refinements.map((ref) => (
-                        <button
-                          key={ref}
-                          type="button"
-                          onClick={() => {
-                            const next = `${query.trim()} ${ref}`.trim();
-                            setQuery(next);
-                            void handleRunAiSearch(next);
-                          }}
-                          className="border border-[#F2F0EB]/30 bg-[#1F1F1E] px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F2F0EB] whitespace-nowrap hover:bg-[#F2F0EB] hover:text-[#080808]"
-                        >
-                          + {ref}
-                        </button>
-                      ))}
+                <div className="mt-5 space-y-2.5 border border-[#F2F0EB]/30 bg-[#161615] px-5 py-4">
+                  {aiResult.fallbackUsed && aiResult.notice && (
+                    <div className="flex items-start gap-2.5 border border-[#D7B36A]/45 bg-[#D7B36A]/10 px-3.5 py-2.5 text-[11px] text-[#F2F0EB]">
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D7B36A]" />
+                      <span className="leading-relaxed">{aiResult.notice}</span>
                     </div>
                   )}
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                    <div className="text-xs leading-relaxed text-[#DDD9D0]">
+                      <span className="mr-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[#F2F0EB]">
+                        {aiResult.fallbackUsed ? 'Catalog Match:' : 'Gemini AI Interpretation:'}
+                      </span>
+                      {aiResult.interpretation}
+                    </div>
+                    {aiResult.refinements.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {aiResult.refinements.map((ref) => (
+                          <button
+                            key={ref}
+                            type="button"
+                            onClick={() => {
+                              const next = `${query.trim()} ${ref}`.trim();
+                              setQuery(next);
+                              void handleRunAiSearch(next);
+                            }}
+                            className="border border-[#F2F0EB]/30 bg-[#1F1F1E] px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F2F0EB] whitespace-nowrap hover:bg-[#F2F0EB] hover:text-[#080808]"
+                          >
+                            + {ref}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 

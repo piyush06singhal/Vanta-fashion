@@ -20,7 +20,7 @@
     },
     "CustomerOrder": {
       "title": "CustomerOrder",
-      "description": "Order record stored under owning customer; readable and fulfillable by verified admins.",
+      "description": "Order record stored under owning customer; readable and fulfillable by verified admins. Includes optional Razorpay order/payment/refund references plus gift-card and loyalty redemption metadata validated by rules.",
       "type": "object",
       "required": ["orderRef", "userId", "createdDateDisplay", "itemsCount", "subtotalInr", "shippingInr", "discountInr", "totalInr", "status", "deliveryMethod", "deliveryLabel", "deliveryEstimate", "paymentMethod", "paymentLabel", "paymentStatusLabel", "customerName", "email", "phone", "shippingAddress", "items", "createdAt", "updatedAt"]
     },
@@ -56,7 +56,7 @@
     },
     "StoreSettings": {
       "title": "StoreSettings",
-      "description": "Public storefront configuration (currency, shipping rates/threshold, tax display, low stock threshold).",
+      "description": "Public storefront configuration (currency, shipping rates/threshold, tax display, low stock threshold, and optional verified legal/compliance/contact details).",
       "type": "object",
       "required": ["storeName", "tagline", "supportEmail", "headquarters", "currency", "freeShippingThresholdInr", "standardShippingInr", "expressShippingInr", "taxRatePercent", "taxInclusive", "lowStockDefaultThreshold", "updatedAt"]
     },
@@ -149,6 +149,12 @@
       "description": "Admin-configured abandoned cart recovery campaign rules.",
       "type": "object",
       "required": ["id", "name", "inactiveAfterHours", "reminderLimit", "active", "updatedAt"]
+    },
+    "NewsletterSubscriber": {
+      "title": "NewsletterSubscriber",
+      "description": "Private newsletter signup record keyed by deterministic SHA-256 hash ID (sub_<24hex>) so email addresses are never stored in document IDs. Public create only; reads/updates/deletes restricted to verified admins.",
+      "type": "object",
+      "required": ["id", "email", "status", "source", "consent", "subscribedAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -176,6 +182,7 @@
     "/referral_codes/{code}": { "schema": { "$ref": "#/entities/ReferralCode" } },
     "/referrals/{refId}": { "schema": { "$ref": "#/entities/Referral" } },
     "/abandoned_carts/{cartId}": { "schema": { "$ref": "#/entities/AbandonedCart" } },
-    "/cart_recovery_campaigns/{campaignId}": { "schema": { "$ref": "#/entities/CartRecoveryCampaign" } }
+    "/cart_recovery_campaigns/{campaignId}": { "schema": { "$ref": "#/entities/CartRecoveryCampaign" } },
+    "/newsletter_subscribers/{subscriberId}": { "schema": { "$ref": "#/entities/NewsletterSubscriber" } }
   }
 }

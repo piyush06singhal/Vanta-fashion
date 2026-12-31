@@ -1,72 +1,94 @@
-# VANTA — Contemporary Architecture & Streetwear Commerce
+# VANTA — Contemporary Architectural Streetwear Storefront
 
-> **Tagline:** *WEAR YOUR IDENTITY.* — Dark editorial e-commerce platform (`#080808` / `#F2F0EB`) built with React 19, Vite, Tailwind CSS v4, Express, Gemini Interactions API, and Firebase (Auth + Firestore).
-
----
-
-## Architecture Overview
-
-- **Frontend (`src/`):** React 19 + TypeScript SPA on Vite using hash-based routing (`src/utils/collectionRouting.ts`), bundled catalog fallback (`src/data/catalog.ts`), live Firestore overlays (`src/lib/adminStore.ts`, `src/lib/customerStore.ts`, `src/lib/growthStore.ts`), and responsive dark editorial components (`src/components/`).
-- **Backend (`server.ts`, `server/tryOnService.ts`):** Express server listening on `0.0.0.0:${PORT:-3000}` serving Vite middleware in development (`tsx server.ts`) and bundled static assets (`dist/` + `server.js`) in production (`node server.js`).
-- **Database & Auth (`firestore.rules`, `firebase-blueprint.json`):** Firebase Authentication + Cloud Firestore (`ai-studio-vanta-f0df5229-66c4-4f3e-b7c8-391d228757ca`) enforcing role-based access control (`/admins/{uid}`) and owner-scoped customer data.
-- **Automated Tests (`tests/vanta-core.test.ts`):** Unit and regression suite using Node's built-in `node:test` runner via `tsx` covering bag totals/shipping rules, promo validation, checkout validation, hash routing, variant stock rules, and virtual try-on image/category safety checks.
+> *Wear Your Identity.* — Editorial Indian menswear & womenswear e-commerce platform built with **React 19**, **Vite**, **Tailwind CSS v4**, **Express**, **Cloud Firestore & Firebase Auth**, **Razorpay**, **Shiprocket / Delhivery / Blue Dart**, **Resend**, and **Gemini Interactions API**.
 
 ---
 
-## Directory Structure
+## Core Capabilities
+
+### Storefront & Discovery
+- **Editorial Architecture:** Dual monochrome palette (`#080808` / `#F2F0EB`) with clean History API navigation (`/`, `/collections`, `/collection/:slug`, `/product/:id`, `/campaign/:slug`, `/lookbook`, `/stylist`, `/bag`, `/checkout`, `/account/*`, `/legal/*`, `/admin`) while remaining backward-compatible with hash links.
+- **17-SKU Baseline Archive (`Archive 04`):** Outerwear, heavyweight hoodies (up to 520 GSM), tees, wide-leg trousers, sculpted footwear, and utility accessories with verified size charts, fit guidance, and stock indicators.
+- **360° Studio Turntable & Editorial Zoom:** Interactive 8-angle turntable viewer (`storm-flap-shell-coat`) plus high-resolution multi-plate galleries, cursor-tracked magnifier loupe, and fullscreen zoom/pan lightbox across the catalog.
+- **AI Stylist & Smart Search (`gemini-3.5-flash-lite`):** Grounded personal outfit builder, multi-attribute natural-language catalog search, and PDP fit Q&A routed strictly through server-side Express proxy endpoints (`/api/ai/*`).
+- **Ephemeral Virtual Try-On (`/api/tryon/*`):** Strict image magic-byte/dimension inspection, explicit consent gate, zero local disk retention, `hf-free` (`yisol/IDM-VTON` tops & `levihsu/OOTDiffusion` bottoms) with automatic optional `GENLOOK_API_KEY` fallback, plus honest dimension previews for footwear/accessories.
+
+### Commerce, Payments & Fulfillment
+- **Server-Authoritative Pricing & Reservations:** `POST /api/payments/quote` recomputes INR subtotals, tiered courier shipping, promo rules, loyalty discounts, and gift card deductions from live Firestore/catalog records, backed by a 20-minute stock/balance hold engine (`server/inventoryReservation.ts`).
+- **Razorpay Test & Live Checkout:** `POST /api/payments/create-order`, HMAC-SHA256 `POST /api/payments/verify`, timing-safe raw-body webhook listener (`POST /api/payments/webhook`), and admin refunds (`POST /api/payments/refund`), alongside Cash on Delivery (COD) and full Gift Card settlement.
+- **Multi-Carrier Logistics:** Live waybill tracking (`POST /api/shipping/track`) across Shiprocket, Delhivery, and Blue Dart, plus admin one-click Shiprocket AWB & shipment creation (`POST /api/shipping/create-shipment`).
+- **Customer Lifecycle & Compliance:** Verified email/Google accounts, saved addresses, persistent bag sync, wishlist, loyalty ledger, gift cards, referral rewards, newsletter opt-in, order tracking timeline, and dedicated `/legal/privacy`, `/legal/terms`, `/legal/cancellations-refunds`, and `/legal/cookies` views.
+
+### Operations & Security
+- **Role-Gated Admin Console (`#admin`):** Analytics dashboard, live Firestore product/collection/campaign CRUD, variant stock ledger, order fulfillment & refund controls, promo/loyalty/gift-card management, Resend notification dispatch, and one-click baseline catalog seeding.
+- **Hardened Security Model:** Cryptographic Firebase RS256 ID token verification in Express (`server.ts`), fail-closed CSRF same-origin enforcement on mutations, rate limiting backed by Upstash Redis REST (`server/kvStore.ts`) or in-memory fallback, and schema-validated Cloud Firestore rules (`firestore.rules`).
+
+---
+
+## Project Structure
 
 ```text
-├── server.ts                  # Express server, security middleware, SEO & API routes
-├── server/tryOnService.ts     # Ephemeral Virtual Try-On validation & provider routing
+├── server.ts                         # Express entry point, security headers, SEO, and /api/* routes
+├── server/
+│   ├── paymentService.ts             # Authoritative INR quotes, Razorpay orders/HMAC/webhooks/refunds
+│   ├── inventoryReservation.ts       # 20-min stock, gift-card, and loyalty hold engine
+│   ├── shippingService.ts            # Shiprocket, Delhivery & Blue Dart integration
+│   ├── emailService.ts               # Resend transactional emails & signed unsubscribe links
+│   ├── tryOnService.ts               # Virtual Try-On validation & provider routing
+│   ├── firestorePublic.ts            # Authenticated/public Firestore REST helpers for server quotes
+│   ├── firebaseAuth.ts               # RS256 Firebase ID token verification & admin allowlist
+│   └── kvStore.ts                    # Upstash Redis REST client with automatic memory fallback
 ├── src/
-│   ├── App.tsx                # Root storefront shell, auth, bag, wishlist & route state
-│   ├── components/            # Storefront views, drawers, AI modals, Try-On, Turntable
-│   ├── components/admin/      # Role-gated Admin Console workspace
-│   ├── data/                  # Bundled fallback catalog (11 SKUs), campaigns, defaults
-│   ├── lib/                   # Firebase SDK & Firestore stores + shared storeHelpers
-│   └── utils/                 # Commerce math, hash routing, styling & stock utilities
-├── tests/vanta-core.test.ts   # Regression test suite
-├── firestore.rules            # Firestore RBAC & field-validation security rules
-├── firebase-blueprint.json    # Firestore collection/schema blueprint
-└── PRODUCTION_READINESS.md    # Staging-to-production launch & operations guide
+│   ├── App.tsx                       # Root application shell, History API router & global commerce state
+│   ├── components/                   # Storefront views, Checkout, Account, Try-On, Turntable, LegalPage
+│   ├── components/admin/             # Super-admin & staff Operations Console
+│   ├── contexts/AuthContext.tsx      # Firebase Auth state & verified owner Firestore synchronization
+│   ├── data/                         # Bundled 17-SKU fallback catalog, campaigns & lookbook metadata
+│   ├── lib/                          # Firestore stores (customerStore, adminStore, growthStore, paymentClient)
+│   └── utils/                        # Commerce calculations, routing, sizing & stock helpers
+├── tests/                            # Node test runner regression suite
+├── firestore.rules                   # Hardened Firestore RBAC & field-level schema validation
+├── firebase-blueprint.json           # Canonical Firestore schema specification
+├── DEPLOYMENT_GUIDE.md               # Step-by-step public & custom-domain deployment guide
+└── PRODUCTION_READINESS.md           # Environment, security, billing-tier & launch checklist
 ```
 
 ---
 
-## Scripts
+## Commands
 
 | Command | Purpose |
 |---|---|
-| `npm run dev` | Start Express + Vite middleware dev server on port `3000` |
-| `npm run build` | Build frontend (`dist/`) and bundle backend (`server.js`) |
-| `npm start` | Start production server (`node server.js`) |
-| `npm run lint` | Run TypeScript typecheck (`tsc --noEmit`) |
-| `npm test` | Run unit & regression tests (`tsx --test tests/*.test.ts`) |
+| `npm run dev` | Start Express + Vite dev server on `http://localhost:3000` |
+| `npm run build` | Build client bundle (`dist/`) and server bundle (`server.js`) |
+| `npm start` | Serve production build (`node server.js` on port `3000`) |
+| `npm run lint` | Run TypeScript typechecking (`tsc --noEmit`) |
+| `npm test` | Run automated unit & regression tests (`tsx --test tests/*.test.ts`) |
+| `npx eslint firestore.rules` | Validate Firestore security rules syntax & hardening constraints |
 
 ---
 
-## Server API Endpoints
+## Server API Surface
 
-- `GET /api/health` — Readiness flags (`ai`, `email`, `paymentGateway`, `scheduler`, `firebaseAuthCheck`, `virtualTryOn`, `cartRecoverySecretPersistent`).
-- `GET /api/ai/status` · `POST /api/ai/stylist` · `POST /api/ai/search` · `POST /api/ai/outfit-suggest` · `POST /api/ai/product-assist` — Server-side Gemini discovery and styling routes.
-- `GET /api/tryon/status` · `POST /api/tryon/generate` — Ephemeral Virtual Try-On for `outerwear`, `hoodies`, `tees`, and `trousers` (zero local disk storage; explicit user consent enforced).
-- `GET /api/growth/status` · `POST /api/cart/recover-token` (admin) · `POST /api/cart/recover-verify` · `POST /api/notifications/email` (admin) — Growth & Resend transactional email routes.
-- `GET /robots.txt` · `GET /sitemap.xml` · `POST /api/observability/error` — Crawl metadata and client error logging.
+| Domain | Endpoints |
+|---|---|
+| **Health & SEO** | `GET /api/health`, `GET /robots.txt`, `GET /sitemap.xml`, `POST /api/observability/error` |
+| **AI Discovery** | `GET /api/ai/status`, `POST /api/ai/stylist`, `POST /api/ai/search`, `POST /api/ai/outfit-suggest`, `POST /api/ai/product-assist` |
+| **Virtual Try-On** | `GET /api/tryon/status`, `POST /api/tryon/generate` |
+| **Payments & Stock** | `GET /api/payments/status`, `POST /api/payments/quote`, `POST /api/orders/reserve-stock`, `POST /api/orders/release-stock`, `POST /api/payments/create-order`, `POST /api/payments/verify`, `POST /api/payments/webhook`, `POST /api/payments/refund` *(admin)* |
+| **Shipping** | `GET /api/shipping/status`, `POST /api/shipping/create-shipment` *(admin)*, `POST /api/shipping/track` |
+| **Growth, Email & Cron** | `GET /api/growth/status`, `POST /api/cart/recover-token` *(admin)*, `POST /api/cart/recover-verify`, `POST /api/notifications/email` *(admin)*, `GET/POST /api/notifications/unsubscribe`, `GET /api/scheduler/status`, `POST /api/scheduler/abandoned-carts` *(`x-cron-secret` / admin)* |
 
 ---
 
 ## Environment Configuration
 
-Copy `.env.example` to `.env` for local development or configure secrets in your hosting platform's secret manager. Never prefix server credentials with `VITE_` or commit `.env` files.
+Copy `.env.example` to `.env` for local runs or configure secrets in your hosting environment. Never expose private keys with a `VITE_` prefix.
 
-- **Core:** `NODE_ENV`, `PORT`, `APP_URL`, `GEMINI_API_KEY`, `CART_RECOVERY_SECRET`, `ADMIN_EMAILS`, `FIREBASE_PROJECT_ID`
-- **Virtual Try-On (no paid key required by default):** Defaults to `VTON_PROVIDER="hf-free"` (`yisol/IDM-VTON` for tops, `levihsu/OOTDiffusion` for bottoms). Optional `HF_TOKEN` improves queue priority; optional `GENLOOK_API_KEY` acts strictly as an automatic fallback when free queues fail; `VTON_PROVIDER="none"` disables live try-on.
-- **Optional Email:** `RESEND_API_KEY` and `RESEND_FROM_EMAIL` (returns `status: "not-configured"` until set).
+- **Core Runtime & Security:** `NODE_ENV`, `PORT`, `APP_URL`, `FIREBASE_PROJECT_ID`, `ADMIN_EMAILS`, `CART_RECOVERY_SECRET`
+- **AI & Try-On:** `GEMINI_API_KEY`, `VTON_PROVIDER` (`hf-free` | `genlook` | `none`), optional `HF_TOKEN`, optional `GENLOOK_API_KEY`
+- **Payments (Razorpay):** `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`
+- **Shipping:** `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD`, `SHIPROCKET_PICKUP_LOCATION`, `DELHIVERY_API_TOKEN`, `BLUEDART_*`
+- **Email, KV & Scheduler:** `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `CRON_SECRET`
 
----
-
-## Integration & Launch Notes
-
-- **Demonstration Checkout:** Payment gateway credentials (`RAZORPAY_*`) are intentionally unwired (`paymentGateway: false`). Checkout generates clearly labelled preview/demonstration orders only.
-- **360° Studio Turntable:** Activates automatically on products supplying `>= 8` multi-angle studio frames (`turntableFrames`), including `Storm-Flap Architectural Coat` (`storm-flap-shell-coat`).
-- **Security Rules Check:** Run `npx eslint firestore.rules` whenever editing `firestore.rules`. See `PRODUCTION_READINESS.md` for full domain, backup (PITR), and compliance checklists.
+> **Firebase Tier Note:** Designed to run cleanly on Firebase Starter Tier without billing upgrades; database writes are gated via Firebase Auth + `firestore.rules`. For commercial real-money launch with server-side `firebase-admin` webhook writes and automated PITR/GCS exports, see [`PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md) and [`DEPLOYMENT_GUIDE.md`](./DEPLOYMENT_GUIDE.md).

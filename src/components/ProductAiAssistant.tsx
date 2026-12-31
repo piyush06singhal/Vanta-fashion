@@ -173,8 +173,15 @@ export function ProductAiAssistant({
           <div className="space-y-6 lg:col-span-7">
             <div>
               <div className="text-[10px] uppercase tracking-[0.2em] text-[#B8B2A8]">
-                Editorial Direction
+                {response.fallbackUsed
+                  ? 'Spec-Based Guidance (Gemini Unavailable)'
+                  : 'Editorial Direction · Gemini AI'}
               </div>
+              {response.fallbackUsed && response.notice && (
+                <p className="mt-2 border border-[#D7B36A]/45 bg-[#D7B36A]/10 px-3 py-2 text-[11px] leading-relaxed text-[#F2F0EB]">
+                  {response.notice}
+                </p>
+              )}
               <p className="mt-2 text-sm leading-relaxed text-[#F2F0EB]">
                 {response.answer}
               </p>

@@ -3,12 +3,37 @@ import {
   GoogleAuthProvider,
   getAuth,
 } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  Firestore,
+  doc,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+} from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+function createFirestoreClient(): Firestore {
+  const databaseId = firebaseConfig.firestoreDatabaseId;
+  try {
+    // Auto-detect long polling so sandboxed preview iframes, VPNs, or proxies that stall
+    // persistent WebChannel streams fall back cleanly instead of timing out after 10 seconds.
+    return initializeFirestore(
+      app,
+      {
+        experimentalAutoDetectLongPolling: true,
+        experimentalLongPollingOptions: { timeoutSeconds: 15 },
+        ignoreUndefinedProperties: true,
+      },
+      databaseId
+    );
+  } catch {
+    return getFirestore(app, databaseId);
+  }
+}
+
+export const db = createFirestoreClient();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -80,12 +105,30 @@ export function handleFirestoreError(
   throw new Error('Unable to complete this database request right now. Please try again.');
 }
 
+let connectionTestStarted = false;
+
 export async function testConnection(): Promise<void> {
+  if (connectionTestStarted) return;
+  connectionTestStarted = true;
+
+  const probe = () => getDocFromServer(doc(db, 'store_settings', 'public'));
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    await probe();
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('the client is offline')) {
+      // Wait briefly and retry once in case transport negotiation switched to long-polling
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      try {
+        await probe();
+      } catch (retryError) {
+        const retryMsg = retryError instanceof Error ? retryError.message : String(retryError);
+        if (retryMsg.includes('the client is offline')) {
+          console.warn(
+            'Unable to reach Cloud Firestore from this browser session. The database is configured, so check network/proxy access to firestore.googleapis.com.'
+          );
+        }
+      }
     }
   }
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { PRODUCTS } from '../src/data/catalog';
 import {
+  generateOrderReference,
   computeBagSummary,
   DEFAULT_CHECKOUT_DRAFT,
   getEffectivePromotionStatus,
@@ -30,6 +31,10 @@ import {
   getSimilarProducts,
   getVariantStockCount,
 } from '../src/utils/recommendations';
+import {
+  mapOrderDoc,
+  resolveOrderPaymentStatusLabel,
+} from '../src/lib/customerStore';
 import {
   getTryOnStatus,
   PRODUCT_CATEGORY_TO_TRYON,
@@ -314,5 +319,84 @@ test('expanded Archive 04 catalog enforces unique IDs, SKUs, distinct primary ph
     skus.add(product.sku);
     primaryImages.add(product.primaryImage);
   }
+});
+
+test('customerStore preserves Razorpay, COD, Gift Card, promo, and loyalty fields across order create & read mapping', () => {
+  const ref = generateOrderReference();
+  assert.match(ref, /^VN-[A-Z0-9]{2,4}-\d{6}$/);
+
+  assert.equal(
+    resolveOrderPaymentStatusLabel(
+      {
+        paymentMethod: 'upi',
+        razorpayOrderId: 'order_Test123456',
+        razorpayPaymentId: 'pay_Test987654',
+      },
+      14900
+    ),
+    'Razorpay Verified (pay_Test987654)'
+  );
+
+  assert.equal(
+    resolveOrderPaymentStatusLabel({ paymentMethod: 'cod' }, 14900),
+    'Cash on Delivery — Pending Collection'
+  );
+
+  assert.equal(
+    resolveOrderPaymentStatusLabel(
+      {
+        paymentMethod: 'upi',
+        giftCardCode: 'VANTA-GIFT-5000',
+        giftCardAppliedInr: 4900,
+        paymentStatusLabel: 'Gift Card Settled — Zero Balance Due',
+      },
+      4900
+    ),
+    'Gift Card Settled — Zero Balance Due'
+  );
+
+  const mappedPaid = mapOrderDoc(
+    ref,
+    {
+      orderRef: ref,
+      userId: 'user_abc123',
+      createdDateDisplay: '31 Dec 2026',
+      itemsCount: 2,
+      subtotalInr: 15000,
+      shippingInr: 0,
+      discountInr: 1500,
+      promoCode: 'ARCHIVE10',
+      totalInr: 13500,
+      status: 'confirmed',
+      deliveryMethod: 'standard',
+      deliveryLabel: 'Standard Courier',
+      deliveryEstimate: '4–6 business days',
+      paymentMethod: 'card',
+      paymentLabel: 'Credit / Debit Card · Razorpay (pay_Test987654)',
+      paymentStatusLabel: 'Razorpay Verified (pay_Test987654)',
+      razorpayOrderId: 'order_Test123456',
+      razorpayPaymentId: 'pay_Test987654',
+      giftCardCode: 'VANTA-GIFT-5000',
+      giftCardAppliedInr: 2000,
+      loyaltyPointsApplied: 500,
+      loyaltyDiscountInr: 500,
+      customerName: 'Piyush Singhal',
+      email: 'piyush.singhal.2004@gmail.com',
+      phone: '+919820011223',
+      items: [],
+    },
+    'user_abc123'
+  );
+
+  assert.equal(mappedPaid.orderStatus, 'confirmed');
+  assert.equal(mappedPaid.status, 'Payment Verified · Placed');
+  assert.equal(mappedPaid.razorpayOrderId, 'order_Test123456');
+  assert.equal(mappedPaid.razorpayPaymentId, 'pay_Test987654');
+  assert.equal(mappedPaid.promoCode, 'ARCHIVE10');
+  assert.equal(mappedPaid.giftCardCode, 'VANTA-GIFT-5000');
+  assert.equal(mappedPaid.giftCardAppliedInr, 2000);
+  assert.equal(mappedPaid.loyaltyPointsApplied, 500);
+  assert.equal(mappedPaid.loyaltyDiscountInr, 500);
+  assert.equal(mappedPaid.paymentStatusLabel, 'Razorpay Verified (pay_Test987654)');
 });
 

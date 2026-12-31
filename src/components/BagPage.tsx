@@ -19,6 +19,7 @@ interface BagPageProps {
   settings?: StoreSettings;
   appliedPromo?: PromotionRecord | null;
   isNewCustomer?: boolean;
+  isSignedIn?: boolean;
   recoveryNotice?: string | null;
   onApplyPromo?: (promo: PromotionRecord | null) => void;
   onUpdateQty: (key: string, delta: number) => void;
@@ -36,6 +37,7 @@ export function BagPage({
   settings,
   appliedPromo = null,
   isNewCustomer = true,
+  isSignedIn = false,
   recoveryNotice = null,
   onApplyPromo,
   onUpdateQty,
@@ -150,7 +152,10 @@ export function BagPage({
               Your uniform is currently empty.
             </h2>
             <p className="mt-4 max-w-md text-sm leading-relaxed text-[#595651]">
-              Explore Archive 04 outerwear, 520 GSM fleece, essential jersey, wide-leg trousers, footwear, and accessories. Pieces added to your bag remain saved on this device.
+              Explore Archive 04 outerwear, 520 GSM fleece, essential jersey, wide-leg trousers, footwear, and accessories.{' '}
+              {isSignedIn
+                ? 'Pieces added to your bag sync securely to your VANTA account.'
+                : 'Pieces added to your bag remain saved on this device until you sign in.'}
             </p>
             <button
               type="button"

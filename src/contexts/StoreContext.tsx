@@ -82,7 +82,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
 
       if (liveSettings) {
-        setSettings(liveSettings);
+        setSettings({
+          ...liveSettings,
+          supportEmail:
+            !liveSettings.supportEmail || liveSettings.supportEmail === 'concierge@vanta-archive.in'
+              ? DEFAULT_STORE_SETTINGS.supportEmail
+              : liveSettings.supportEmail,
+          headquarters:
+            !liveSettings.headquarters || liveSettings.headquarters === 'Mumbai, Maharashtra, India'
+              ? DEFAULT_STORE_SETTINGS.headquarters
+              : liveSettings.headquarters,
+        });
       } else {
         setSettings(DEFAULT_STORE_SETTINGS);
       }

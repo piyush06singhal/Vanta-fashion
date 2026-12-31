@@ -179,6 +179,9 @@ service cloud.firestore {
           'subtotalInr', 'shippingInr', 'discountInr', 'promoCode', 'totalInr',
           'status', 'deliveryMethod', 'deliveryLabel', 'deliveryEstimate',
           'paymentMethod', 'paymentLabel', 'paymentStatusLabel',
+          'razorpayOrderId', 'razorpayPaymentId', 'refundId',
+          'giftCardCode', 'giftCardAppliedInr',
+          'loyaltyPointsApplied', 'loyaltyDiscountInr',
           'customerName', 'email', 'phone', 'shippingAddress', 'items',
           'notes', 'adminNotes', 'trackingCarrier', 'trackingNumber', 'createdAt', 'updatedAt'
         ]) &&
@@ -202,6 +205,13 @@ service cloud.firestore {
         data.paymentMethod in ['upi', 'card', 'cod'] &&
         data.paymentLabel is string && data.paymentLabel.size() <= 80 &&
         data.paymentStatusLabel is string && data.paymentStatusLabel.size() <= 120 &&
+        (!('razorpayOrderId' in data) || (data.razorpayOrderId is string && data.razorpayOrderId.size() >= 1 && data.razorpayOrderId.size() <= 64)) &&
+        (!('razorpayPaymentId' in data) || (data.razorpayPaymentId is string && data.razorpayPaymentId.size() >= 1 && data.razorpayPaymentId.size() <= 64)) &&
+        (!('refundId' in data) || (data.refundId is string && data.refundId.size() >= 1 && data.refundId.size() <= 64)) &&
+        (!('giftCardCode' in data) || (data.giftCardCode is string && data.giftCardCode.size() >= 4 && data.giftCardCode.size() <= 40 && isValidId(data.giftCardCode))) &&
+        (!('giftCardAppliedInr' in data) || (data.giftCardAppliedInr is number && data.giftCardAppliedInr >= 0 && data.giftCardAppliedInr <= 1000000)) &&
+        (!('loyaltyPointsApplied' in data) || (data.loyaltyPointsApplied is int && data.loyaltyPointsApplied >= 0 && data.loyaltyPointsApplied <= 1000000)) &&
+        (!('loyaltyDiscountInr' in data) || (data.loyaltyDiscountInr is number && data.loyaltyDiscountInr >= 0 && data.loyaltyDiscountInr <= data.subtotalInr)) &&
         data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100 &&
         isValidEmail(data.email) &&
         data.phone is string && data.phone.size() >= 10 && data.phone.size() <= 24 &&
@@ -398,7 +408,9 @@ service cloud.firestore {
         data.keys().hasOnly([
           'storeName', 'tagline', 'supportEmail', 'headquarters', 'currency',
           'freeShippingThresholdInr', 'standardShippingInr', 'expressShippingInr',
-          'taxRatePercent', 'taxInclusive', 'lowStockDefaultThreshold', 'updatedAt'
+          'taxRatePercent', 'taxInclusive', 'lowStockDefaultThreshold',
+          'legalEntityName', 'gstin', 'grievanceOfficerName', 'grievanceOfficerEmail',
+          'supportPhone', 'businessHours', 'instagramUrl', 'returnWindowDays', 'updatedAt'
         ]) &&
         data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 80 &&
         data.tagline is string && data.tagline.size() <= 140 &&
@@ -411,6 +423,31 @@ service cloud.firestore {
         data.taxRatePercent is number && data.taxRatePercent >= 0 && data.taxRatePercent <= 40 &&
         data.taxInclusive is bool &&
         data.lowStockDefaultThreshold is number && data.lowStockDefaultThreshold >= 0 && data.lowStockDefaultThreshold <= 500 &&
+        (!('legalEntityName' in data) || (data.legalEntityName is string && data.legalEntityName.size() <= 140)) &&
+        (!('gstin' in data) || (data.gstin is string && data.gstin.size() <= 20)) &&
+        (!('grievanceOfficerName' in data) || (data.grievanceOfficerName is string && data.grievanceOfficerName.size() <= 100)) &&
+        (!('grievanceOfficerEmail' in data) || isValidEmail(data.grievanceOfficerEmail)) &&
+        (!('supportPhone' in data) || (data.supportPhone is string && data.supportPhone.size() <= 30)) &&
+        (!('businessHours' in data) || (data.businessHours is string && data.businessHours.size() <= 120)) &&
+        (!('instagramUrl' in data) || (data.instagramUrl is string && data.instagramUrl.size() <= 200 && data.instagramUrl.matches('^https://.+$'))) &&
+        (!('returnWindowDays' in data) || (data.returnWindowDays is number && data.returnWindowDays >= 0 && data.returnWindowDays <= 90)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNewsletterSubscriber(data) {
+      return data.keys().hasAll([
+          'id', 'email', 'status', 'source', 'consent', 'subscribedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'email', 'status', 'source', 'consent', 'subscribedAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id.matches('^sub_[a-f0-9]{24}$') &&
+        isValidEmail(data.email) &&
+        data.status in ['subscribed', 'unsubscribed'] &&
+        data.source in ['homepage', 'footer', 'account'] &&
+        data.consent is bool &&
+        data.subscribedAt is timestamp &&
         data.updatedAt is timestamp;
     }
 
@@ -578,10 +615,23 @@ service cloud.firestore {
           isValidId(orderId) &&
           isValidOrder(incoming(), userId, orderId) &&
           incoming().status == 'placed' &&
-          incoming().paymentStatusLabel == 'Demonstration / Unpaid — No Real Payment Processed' &&
+          (
+            incoming().paymentStatusLabel == 'Demonstration / Unpaid — No Real Payment Processed' ||
+            (incoming().paymentMethod == 'cod' && incoming().paymentStatusLabel == 'Cash on Delivery — Pending Collection') ||
+            ('giftCardCode' in incoming() &&
+              'giftCardAppliedInr' in incoming() &&
+              incoming().giftCardAppliedInr >= incoming().totalInr &&
+              incoming().paymentStatusLabel == 'Gift Card Settled — Zero Balance Due') ||
+            ('razorpayOrderId' in incoming() &&
+              'razorpayPaymentId' in incoming() &&
+              incoming().razorpayOrderId.matches('^order_[a-zA-Z0-9]+$') &&
+              incoming().razorpayPaymentId.matches('^pay_[a-zA-Z0-9]+$') &&
+              incoming().paymentStatusLabel.matches('^Razorpay Verified \\(pay_[a-zA-Z0-9]+\\)$'))
+          ) &&
           !('trackingCarrier' in incoming()) &&
           !('trackingNumber' in incoming()) &&
           !('adminNotes' in incoming()) &&
+          !('refundId' in incoming()) &&
           (incoming().discountInr == 0 || (
             'promoCode' in incoming() &&
             isValidId(incoming().promoCode) &&
@@ -589,6 +639,23 @@ service cloud.firestore {
             get(/databases/$(database)/documents/promotions/$(incoming().promoCode)).data.active == true &&
             (!('campaignStatus' in get(/databases/$(database)/documents/promotions/$(incoming().promoCode)).data) ||
               get(/databases/$(database)/documents/promotions/$(incoming().promoCode)).data.campaignStatus == 'active')
+          ) || (
+            'loyaltyPointsApplied' in incoming() &&
+            incoming().loyaltyPointsApplied > 0 &&
+            'loyaltyDiscountInr' in incoming() &&
+            incoming().loyaltyDiscountInr > 0 &&
+            incoming().discountInr == incoming().loyaltyDiscountInr
+          )) &&
+          (!('loyaltyPointsApplied' in incoming()) || incoming().loyaltyPointsApplied == 0 || (
+            exists(/databases/$(database)/documents/loyalty_accounts/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/loyalty_accounts/$(request.auth.uid)).data.pointsBalance >= incoming().loyaltyPointsApplied
+          )) &&
+          (!('giftCardAppliedInr' in incoming()) || incoming().giftCardAppliedInr == 0 || (
+            'giftCardCode' in incoming() &&
+            isValidId(incoming().giftCardCode) &&
+            exists(/databases/$(database)/documents/gift_cards/$(incoming().giftCardCode)) &&
+            get(/databases/$(database)/documents/gift_cards/$(incoming().giftCardCode)).data.status == 'active' &&
+            get(/databases/$(database)/documents/gift_cards/$(incoming().giftCardCode)).data.currentBalanceInr >= incoming().giftCardAppliedInr
           )) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time;
@@ -614,7 +681,8 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'status', 'trackingCarrier', 'trackingNumber', 'adminNotes', 'updatedAt'
+            'status', 'trackingCarrier', 'trackingNumber', 'adminNotes',
+            'paymentStatusLabel', 'refundId', 'updatedAt'
           ])
         );
         allow delete: if false;
@@ -1009,6 +1077,29 @@ service cloud.firestore {
 
     match /cart_recovery_campaigns/{campaignId} {
       allow get, list, create, update, delete: if isAdmin() && isValidId(campaignId);
+    }
+
+    // === Newsletter Subscribers (deterministic SHA-256 doc ID; zero PII exposure) ===
+    match /newsletter_subscribers/{subscriberId} {
+      allow get: if isAdmin() && isValidId(subscriberId);
+      allow list: if isAdmin();
+      allow create: if isValidId(subscriberId) &&
+        subscriberId.matches('^sub_[a-f0-9]{24}$') &&
+        isValidNewsletterSubscriber(incoming()) &&
+        incoming().id == subscriberId &&
+        incoming().status == 'subscribed' &&
+        incoming().consent == true &&
+        incoming().subscribedAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(subscriberId) &&
+        isValidNewsletterSubscriber(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().email == existing().email &&
+        incoming().subscribedAt == existing().subscribedAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(subscriberId);
     }
   }
 }

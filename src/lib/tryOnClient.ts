@@ -1,12 +1,11 @@
 import { Product, ProductCategory } from '../types';
+import { auth } from './firebase';
 
 export const TRYON_SUPPORTED_CATEGORIES: ReadonlySet<ProductCategory> = new Set([
   'outerwear',
   'hoodies',
   'tees',
   'trousers',
-  'footwear',
-  'accessories',
 ]);
 
 export const TRYON_MAX_FILE_BYTES = 6 * 1024 * 1024; // 6 MB
@@ -29,6 +28,7 @@ export interface TryOnStatusResponse {
   minDimension: number;
   maxDimension: number;
   requiresPaidKey: boolean;
+  commercialReady?: boolean;
   storagePolicy: string;
   licenseNotice: string;
   usage: {
@@ -76,8 +76,16 @@ export class TryOnClientError extends Error {
   }
 }
 
+export function isGarmentTryOnSupported(category: ProductCategory): boolean {
+  return TRYON_SUPPORTED_CATEGORIES.has(category);
+}
+
 export function isTryOnEligible(product: Product): boolean {
-  return Boolean(product && (product.status ?? 'published') === 'published');
+  return Boolean(
+    product &&
+      (product.status ?? 'published') === 'published' &&
+      TRYON_SUPPORTED_CATEGORIES.has(product.category)
+  );
 }
 
 export function getTryOnPhotoGuidance(category: ProductCategory): {
@@ -226,9 +234,22 @@ export async function requestVirtualTryOn(params: {
   const dedicatedVariantImg = params.product.colorImages?.[color.id];
   const garmentAssetPath = dedicatedVariantImg || params.product.primaryImage;
 
+  const user = auth.currentUser;
+  if (!user) {
+    throw new TryOnClientError(
+      'Please sign in with a verified account to generate a Virtual Try-On preview.',
+      401,
+      'AUTH_REQUIRED'
+    );
+  }
+  const idToken = await user.getIdToken();
+
   const resp = await fetch('/api/tryon/generate', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`,
+    },
     signal: params.signal,
     body: JSON.stringify({
       personImageDataUrl: params.personImageDataUrl,

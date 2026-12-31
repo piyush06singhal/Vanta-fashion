@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, LogOut, RefreshCw } from 'lucide-react';
 import { GarmentSize, Product, StylePreferences } from '../types';
-import { AccountSection } from '../utils/collectionRouting';
+import { AccountSection, hashToCleanPath } from '../utils/collectionRouting';
 import { useAuth } from '../contexts/AuthContext';
 import { EMAIL_REGEX } from '../lib/customerStore';
 import { formatInr } from '../data/catalog';
@@ -33,6 +33,7 @@ interface AccountPageProps {
   onAddToBag: (product: Product, colorId: string, size: GarmentSize) => void;
   onContinueShopping: () => void;
   onSignedOut: () => void;
+  onOpenAdmin?: () => void;
 }
 
 const NAV_GROUPS: {
@@ -85,6 +86,7 @@ export function AccountPage({
   onAddToBag,
   onContinueShopping,
   onSignedOut,
+  onOpenAdmin,
 }: AccountPageProps) {
   const {
     user,
@@ -212,14 +214,26 @@ export function AccountPage({
             <span className="font-mono-tabular text-[11px] uppercase tracking-[0.18em] text-[#B6B0A7]">
               Private Client Space · {user?.email}
             </span>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.18em] text-[#B6B0A7] transition-colors hover:text-[#F2F0EB]"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span>Sign Out</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-5">
+              {onOpenAdmin && (
+                <button
+                  type="button"
+                  onClick={onOpenAdmin}
+                  className="inline-flex items-center gap-2 border border-[#F2F0EB]/35 px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#F2F0EB] transition-colors hover:bg-[#F2F0EB] hover:text-[#080808]"
+                >
+                  <span>Admin Console</span>
+                  <ArrowRight className="h-3 w-3" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.18em] text-[#B6B0A7] transition-colors hover:text-[#F2F0EB]"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Sign Out</span>
+              </button>
+            </div>
           </div>
 
           <motion.div
@@ -362,6 +376,17 @@ export function AccountPage({
                   })}
                 </div>
               ))}
+
+              {onOpenAdmin && (
+                <button
+                  type="button"
+                  onClick={onOpenAdmin}
+                  className="flex w-full items-center justify-between border border-[#111111]/25 bg-[#EAE6DE] px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.16em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
+                >
+                  <span>Admin Console</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              )}
 
               <button
                 type="button"
@@ -741,7 +766,9 @@ export function AccountPage({
             {section === 'notifications' && (
               <MyNotificationsSection
                 onOpenLink={(hash) => {
-                  window.location.hash = hash;
+                  const nextPath = hash.startsWith('/') ? hash : hashToCleanPath(hash);
+                  window.history.pushState({}, '', nextPath);
+                  window.dispatchEvent(new PopStateEvent('popstate'));
                 }}
               />
             )}

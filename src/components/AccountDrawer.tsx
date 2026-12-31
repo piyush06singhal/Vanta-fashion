@@ -16,6 +16,7 @@ interface AccountDrawerProps {
   onSignOut: () => void;
   onOpenAuth: (mode: 'login' | 'register') => void;
   onOpenAccountPage: (section?: 'overview' | 'orders' | 'wishlist') => void;
+  onOpenAdmin?: () => void;
   onClose: () => void;
   onRemoveWishlist: (productId: string) => void;
   onOpenProduct: (product: Product) => void;
@@ -34,6 +35,7 @@ export function AccountDrawer({
   onSignOut,
   onOpenAuth,
   onOpenAccountPage,
+  onOpenAdmin,
   onClose,
   onRemoveWishlist,
   onOpenProduct,
@@ -133,6 +135,19 @@ export function AccountDrawer({
                     <span>Open Account Dashboard</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
+                  {onOpenAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenAdmin();
+                      }}
+                      className="inline-flex h-10 w-full items-center justify-center gap-2 border border-[#111111]/35 bg-[#F2F0EB] text-[10px] font-semibold uppercase tracking-[0.18em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#F2F0EB]"
+                    >
+                      <span>Open Admin Console</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -262,40 +277,55 @@ export function AccountDrawer({
                 </div>
               ) : (
                 <div className="divide-y divide-[#111111]/12">
-                  {orders.map((order) => (
-                    <div key={order.orderRef} className="space-y-1.5 py-4 first:pt-0">
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono-tabular text-xs font-semibold text-[#111111]">
-                          {order.orderRef}
-                        </span>
-                        <span className="text-[10px] uppercase tracking-[0.16em] text-[#595651]">
-                          {order.paymentStatusLabel ? 'Demo · Unpaid' : 'Preview Saved'}
-                        </span>
+                  {orders.map((order) => {
+                    const statusLabel = (order.orderStatus ?? 'placed').replace(/_/g, ' ');
+                    const badgeClass =
+                      order.orderStatus === 'cancelled'
+                        ? 'text-[#7F1D1D]'
+                        : order.orderStatus === 'delivered'
+                          ? 'text-[#14532D]'
+                          : 'text-[#595651]';
+                    return (
+                      <div key={order.orderRef} className="space-y-1.5 py-4 first:pt-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono-tabular text-xs font-semibold text-[#111111]">
+                            {order.orderRef}
+                          </span>
+                          <span className={`text-[10px] font-medium uppercase tracking-[0.16em] ${badgeClass}`}>
+                            {statusLabel}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-xs text-[#595651]">
+                          <span>
+                            {order.createdAt} · {order.itemsCount}{' '}
+                            {order.itemsCount === 1 ? 'piece' : 'pieces'}
+                          </span>
+                          <span className="font-mono-tabular font-medium text-[#111111]">
+                            {formatInr(order.totalInr)}
+                          </span>
+                        </div>
+                        {order.trackingNumber && (
+                          <p className="font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-[#595651]">
+                            {order.trackingCarrier ? `${order.trackingCarrier} · ` : ''}
+                            {order.trackingNumber}
+                          </p>
+                        )}
+                        {onOpenOrder && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose();
+                              onOpenOrder(order.orderRef);
+                            }}
+                            className="mt-1 inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.16em] text-[#111111] underline underline-offset-4 hover:opacity-65"
+                          >
+                            <span>Track Order</span>
+                            <ArrowRight className="h-3 w-3" />
+                          </button>
+                        )}
                       </div>
-                      <div className="flex items-center justify-between text-xs text-[#595651]">
-                        <span>
-                          {order.createdAt} · {order.itemsCount}{' '}
-                          {order.itemsCount === 1 ? 'piece' : 'pieces'}
-                        </span>
-                        <span className="font-mono-tabular font-medium text-[#111111]">
-                          {formatInr(order.totalInr)}
-                        </span>
-                      </div>
-                      {onOpenOrder && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onClose();
-                            onOpenOrder(order.orderRef);
-                          }}
-                          className="mt-1 inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.16em] text-[#111111] underline underline-offset-4 hover:opacity-65"
-                        >
-                          <span>View Confirmation</span>
-                          <ArrowRight className="h-3 w-3" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

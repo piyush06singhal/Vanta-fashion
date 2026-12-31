@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { LOOKBOOK_PLATES } from './data/catalog';
@@ -19,6 +19,7 @@ import {
   AuthMode,
   CollectionFilterState,
   DEFAULT_COLLECTION_FILTERS,
+  LegalDocumentId,
   StylistTab,
   buildAccountHash,
   buildAdminHash,
@@ -27,16 +28,19 @@ import {
   buildCampaignHash,
   buildCheckoutHash,
   buildCollectionHash,
+  buildLegalHash,
   buildOrderConfirmationHash,
   buildProductHash,
   buildStylistHash,
-  parseHashRoute,
+  hashToCleanPath,
+  parseLocationRoute,
 } from './utils/collectionRouting';
 import { DEFAULT_CHECKOUT_DRAFT } from './utils/commerce';
 import { EMPTY_STYLE_PREFERENCES, getVariantStockCount } from './utils/recommendations';
 import { updateDocumentMeta } from './utils/seo';
 import { useAuth } from './contexts/AuthContext';
 import { useStore } from './contexts/StoreContext';
+import { checkIsAdmin } from './lib/adminStore';
 import { createNotificationRecord, syncAuthenticatedCart } from './lib/growthStore';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
@@ -85,6 +89,9 @@ const AccountPage = lazy(() =>
 const AuthPage = lazy(() =>
   import('./components/AuthPage').then((m) => ({ default: m.AuthPage }))
 );
+const LegalPage = lazy(() =>
+  import('./components/LegalPage').then((m) => ({ default: m.LegalPage }))
+);
 
 function RouteLoadingFallback() {
   return (
@@ -101,7 +108,6 @@ function RouteLoadingFallback() {
 const STORAGE_KEYS = {
   bag: 'vanta_bag_v1',
   wishlist: 'vanta_wishlist_v1',
-  orders: 'vanta_orders_v1',
   newsletter: 'vanta_newsletter_v1',
   checkoutDraft: 'vanta_checkout_draft_v1',
   stylePrefs: 'vanta_style_prefs_v1',
@@ -120,6 +126,7 @@ type AppView =
   | 'order-confirmation'
   | 'account'
   | 'auth'
+  | 'legal'
   | 'admin';
 
 function loadJson<T>(key: string, fallback: T): T {
@@ -147,13 +154,20 @@ export default function App() {
     persistOrder,
   } = useAuth();
 
+  const authStateRef = useRef({ user, isVerified, authReady });
+  authStateRef.current = { user, isVerified, authReady };
+
   const {
     products: PRODUCTS,
     campaigns: CAMPAIGNS,
     settings: storeSettings,
   } = useStore();
 
-  const initialRoute = parseHashRoute(typeof window !== 'undefined' ? window.location.hash : '');
+  const initialRoute = parseLocationRoute(
+    typeof window !== 'undefined' ? window.location.pathname : '/',
+    typeof window !== 'undefined' ? window.location.search : '',
+    typeof window !== 'undefined' ? window.location.hash : ''
+  );
 
   const [currentView, setCurrentView] = useState<AppView>(() => initialRoute.view);
   const [collectionFilters, setCollectionFilters] = useState<CollectionFilterState>(
@@ -183,6 +197,9 @@ export default function App() {
   const [activeAuthMode, setActiveAuthMode] = useState<AuthMode>(
     initialRoute.authMode ?? 'login'
   );
+  const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocumentId>(
+    initialRoute.legalDocument ?? 'privacy'
+  );
   const [activeAdminSection, setActiveAdminSection] = useState<AdminSection>(
     initialRoute.adminSection ?? 'overview'
   );
@@ -202,9 +219,6 @@ export default function App() {
   const [bag, setBag] = useState<BagItem[]>(() => loadJson<BagItem[]>(STORAGE_KEYS.bag, []));
   const [localWishlistIds, setLocalWishlistIds] = useState<string[]>(() =>
     loadJson<string[]>(STORAGE_KEYS.wishlist, [])
-  );
-  const [localOrders, setLocalOrders] = useState<PreviewOrder[]>(() =>
-    loadJson<PreviewOrder[]>(STORAGE_KEYS.orders, [])
   );
   const [localStylePrefs, setLocalStylePrefs] = useState<StylePreferences>(() => ({
     ...EMPTY_STYLE_PREFERENCES,
@@ -235,6 +249,25 @@ export default function App() {
   }>({ open: false, plateIndex: 0 });
   const [infoNotice, setInfoNotice] = useState<FooterInfoNotice | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isAdminUser, setIsAdminUser] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!authReady || !user || !isVerified) {
+      setIsAdminUser(false);
+      return;
+    }
+    void checkIsAdmin(user.uid, user.email, user.emailVerified)
+      .then((res) => {
+        if (!cancelled) setIsAdminUser(res.isAdmin);
+      })
+      .catch(() => {
+        if (!cancelled) setIsAdminUser(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user, isVerified]);
 
   // Single unified wishlist, orders, and style preference sources of truth
   const wishlistIds = user && isVerified
@@ -243,7 +276,7 @@ export default function App() {
   const wishlistColorPrefs: Record<string, string | undefined> = user && isVerified
     ? Object.fromEntries(wishlistEntries.map((e) => [e.productId, e.colorId]))
     : {};
-  const orders = user && isVerified ? cloudOrders : localOrders;
+  const orders = user && isVerified ? cloudOrders : [];
   const orderedProductIds = Array.from(
     new Set(orders.flatMap((o) => (o.items ?? []).map((it) => it.productId)))
   );
@@ -304,7 +337,7 @@ export default function App() {
           if (validItems.length > 0) {
             setBag(validItems);
             setBagRecoveryNotice('Your saved bag was restored from the recovery link.');
-            window.history.replaceState(null, '', '#bag');
+            window.history.replaceState(null, '', hashToCleanPath(buildBagHash()));
           } else {
             setBagRecoveryNotice('Recovered items are no longer available in the catalog.');
           }
@@ -351,14 +384,6 @@ export default function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(localOrders));
-    } catch {
-      // ignore
-    }
-  }, [localOrders]);
-
-  useEffect(() => {
-    try {
       window.localStorage.setItem(STORAGE_KEYS.newsletter, JSON.stringify(subscribedEmail));
     } catch {
       // ignore
@@ -389,10 +414,19 @@ export default function App() {
     }
   }, [dismissedRecIds]);
 
-  // Synchronize with browser back/forward and direct hash navigation
+  // Synchronize with browser back/forward, clean History API paths, and legacy hash links
   useEffect(() => {
     const syncFromHash = () => {
-      const parsed = parseHashRoute(window.location.hash);
+      const parsed = parseLocationRoute(
+        window.location.pathname,
+        window.location.search,
+        window.location.hash
+      );
+      // Seamlessly upgrade legacy #route URLs to clean History API paths (preserving bare home section anchors)
+      if (window.location.hash && parsed.view !== 'home') {
+        const clean = hashToCleanPath(window.location.hash);
+        window.history.replaceState(null, '', clean);
+      }
 
       if (parsed.view === 'admin') {
         setCurrentView('admin');
@@ -436,6 +470,13 @@ export default function App() {
         return;
       }
 
+      if (parsed.view === 'legal') {
+        setCurrentView('legal');
+        setActiveLegalDoc(parsed.legalDocument ?? 'privacy');
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        return;
+      }
+
       if (parsed.view === 'account') {
         const nextSection = parsed.accountSection ?? 'overview';
         setCurrentView('account');
@@ -454,9 +495,12 @@ export default function App() {
       }
 
       if (parsed.view === 'checkout') {
-        if (!user || !isVerified) {
-          showToast('Please sign in to access checkout and place payments.');
-          window.location.hash = '#login';
+        const currentAuth = authStateRef.current;
+        if (currentAuth.authReady && (!currentAuth.user || !currentAuth.isVerified)) {
+          showToast('Please sign in and verify your account to access checkout.');
+          setCurrentView('auth');
+          setActiveAuthMode('login');
+          window.history.replaceState(null, '', hashToCleanPath(buildAuthHash('login')));
           return;
         }
         setCurrentView('checkout');
@@ -525,26 +569,31 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
 
+  const pushCleanRoute = useCallback((hash: string, replace = false) => {
+    const target = hashToCleanPath(hash);
+    const current = `${window.location.pathname}${window.location.search}`;
+    if (current !== target || window.location.hash) {
+      if (replace) {
+        window.history.replaceState(null, '', target);
+      } else {
+        window.history.pushState(null, '', target);
+      }
+    }
+  }, []);
+
   const navigateToCollection = useCallback(
     (nextFilters: CollectionFilterState, replace = false) => {
       const hash = buildCollectionHash(nextFilters);
       const wasDifferent = currentView !== 'collection';
       setCurrentView('collection');
       setCollectionFilters(nextFilters);
-
-      if (window.location.hash !== hash) {
-        if (replace) {
-          window.history.replaceState(null, '', hash);
-        } else {
-          window.history.pushState(null, '', hash);
-        }
-      }
+      pushCleanRoute(hash, replace);
 
       if (wasDifferent) {
         window.scrollTo({ top: 0, behavior: 'auto' });
       }
     },
-    [currentView]
+    [currentView, pushCleanRoute]
   );
 
   const navigateToProduct = useCallback((product: Product, colorId?: string) => {
@@ -552,71 +601,58 @@ export default function App() {
     setSelectedQuickView(null);
     setCurrentView('product');
     setActiveProductRoute({ productId: product.id, colorId });
-
-    if (window.location.hash !== hash) {
-      window.history.pushState(null, '', hash);
-    }
+    pushCleanRoute(hash);
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  }, [pushCleanRoute]);
 
   const navigateToCampaignArchive = useCallback(() => {
     const hash = buildCampaignHash();
     setLookbookState((prev) => ({ ...prev, open: false }));
     setCurrentView('campaigns');
-    if (window.location.hash !== hash) {
-      window.history.pushState(null, '', hash);
-    }
+    pushCleanRoute(hash);
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  }, [pushCleanRoute]);
 
   const navigateToCampaignDetail = useCallback((slug: string) => {
     const hash = buildCampaignHash(slug);
     setLookbookState((prev) => ({ ...prev, open: false }));
     setCurrentView('campaign');
     setActiveCampaignSlug(slug);
-    if (window.location.hash !== hash) {
-      window.history.pushState(null, '', hash);
-    }
+    pushCleanRoute(hash);
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  }, [pushCleanRoute]);
 
   const navigateToBag = useCallback(() => {
     const hash = buildBagHash();
     setBagOpen(false);
     setCurrentView('bag');
-    if (window.location.hash !== hash) {
-      window.history.pushState(null, '', hash);
-    }
+    pushCleanRoute(hash);
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  }, [pushCleanRoute]);
 
   const navigateToCheckout = useCallback(() => {
     if (!user || !isVerified) {
       showToast('Please sign in or create an account to proceed to checkout and make payments.');
       setActiveAuthMode('login');
       setCurrentView('auth');
-      window.location.hash = '#login';
+      pushCleanRoute('#login');
       return;
     }
     const hash = buildCheckoutHash();
     setBagOpen(false);
     setCurrentView('checkout');
-    if (window.location.hash !== hash) {
-      window.history.pushState(null, '', hash);
-    }
+    pushCleanRoute(hash);
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [user, isVerified, showToast]);
+  }, [user, isVerified, showToast, pushCleanRoute]);
 
   const navigateToOrderConfirmation = useCallback((orderRef?: string) => {
     const hash = buildOrderConfirmationHash(orderRef);
     setBagOpen(false);
     setActiveOrderRef(orderRef);
     setCurrentView('order-confirmation');
-    if (window.location.hash !== hash) {
-      window.history.pushState(null, '', hash);
-    }
+    pushCleanRoute(hash);
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  }, [pushCleanRoute]);
 
   const navigateToAccount = useCallback((section: AccountSection = 'overview', orderRef?: string) => {
     const hash = buildAccountHash(section, orderRef);
@@ -627,43 +663,44 @@ export default function App() {
     }
     setPendingAccountTarget(section);
     setCurrentView('account');
-    if (window.location.hash !== hash) {
-      window.history.pushState(null, '', hash);
-    }
+    pushCleanRoute(hash);
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  }, [pushCleanRoute]);
 
   const navigateToAuth = useCallback((mode: AuthMode = 'login') => {
     const hash = buildAuthHash(mode);
     setAccountOpen(false);
     setActiveAuthMode(mode);
     setCurrentView('auth');
-    if (window.location.hash !== hash) {
-      window.history.pushState(null, '', hash);
-    }
+    pushCleanRoute(hash);
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  }, [pushCleanRoute]);
+
+  const navigateToLegal = useCallback((docId: LegalDocumentId = 'privacy') => {
+    const hash = buildLegalHash(docId);
+    setInfoNotice(null);
+    setActiveLegalDoc(docId);
+    setCurrentView('legal');
+    pushCleanRoute(hash);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [pushCleanRoute]);
 
   const navigateToAdminSection = useCallback((section: AdminSection = 'overview') => {
     const hash = buildAdminHash(section);
     setActiveAdminSection(section);
     setCurrentView('admin');
-    if (window.location.hash !== hash) {
-      window.history.pushState(null, '', hash);
-    }
+    pushCleanRoute(hash);
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  }, [pushCleanRoute]);
 
   const navigateToStylist = useCallback((tab: StylistTab = 'stylist', prompt?: string) => {
     const hash = buildStylistHash(tab, prompt);
     setActiveStylistTab(tab);
     setActiveStylistPrompt(prompt);
     setCurrentView('stylist');
-    if (window.location.hash !== hash) {
-      window.history.pushState(null, '', hash);
-    }
+    pushCleanRoute(hash);
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  }, [pushCleanRoute]);
 
   const handleSaveStylePreferences = useCallback(
     async (next: StylePreferences) => {
@@ -705,8 +742,8 @@ export default function App() {
   const handleReturnHome = useCallback(() => {
     setCurrentView('home');
     setHomeSegment('all');
-    if (window.location.hash && window.location.hash !== '#') {
-      window.history.pushState(null, '', window.location.pathname + window.location.search);
+    if (window.location.pathname !== '/' || window.location.search || window.location.hash) {
+      window.history.pushState(null, '', '/');
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
@@ -715,7 +752,7 @@ export default function App() {
     (id: string) => {
       if (currentView !== 'home') {
         setCurrentView('home');
-        window.history.pushState(null, '', `#${id}`);
+        window.history.pushState(null, '', `/#${id}`);
         window.setTimeout(() => {
           const el = document.getElementById(id);
           if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -864,47 +901,40 @@ export default function App() {
   };
 
   const handleCompleteCheckoutOrder = async (order: PreviewOrder): Promise<void> => {
-    if (user && isVerified) {
-      const saved = await persistOrder(order);
-      void syncAuthenticatedCart({
-        userId: user.uid,
-        customerEmail: profile?.email ?? user.email ?? undefined,
-        customerName: profile?.fullName ?? user.displayName ?? undefined,
-        items: [],
-        subtotalInr: 0,
-        marketingConsent: Boolean(profile?.marketingConsent),
-        converted: true,
-        convertedOrderRef: saved.orderRef,
-      });
-      void createNotificationRecord({
-        userId: user.uid,
-        category: 'order',
-        title: `Order Received · ${saved.orderRef}`,
-        message: `Preview order ${saved.orderRef} (${saved.itemsCount} item${saved.itemsCount === 1 ? '' : 's'}) recorded. Payment status: unpaid demonstration.`,
-        linkHash: `#account/orders/${saved.orderRef}`,
-        channel: 'in-app',
-        emailDeliveryStatus: 'not-applicable',
-      }).catch(() => undefined);
-      setBag([]);
-      setAppliedPromo(null);
-      showToast(`Order ${saved.orderRef} saved to your account`);
-      navigateToOrderConfirmation(saved.orderRef);
-      return;
+    if (!user || !isVerified) {
+      throw new Error('Please sign in with a verified email address to complete your order.');
     }
 
-    setLocalOrders((prev) => {
-      const next = [order, ...prev];
-      try {
-        window.localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(next));
-      } catch {
-        // ignore storage quota errors
-      }
-      return next;
+    const saved = await persistOrder(order);
+    void syncAuthenticatedCart({
+      userId: user.uid,
+      customerEmail: profile?.email ?? user.email ?? undefined,
+      customerName: profile?.fullName ?? user.displayName ?? undefined,
+      items: [],
+      subtotalInr: 0,
+      marketingConsent: Boolean(profile?.marketingConsent),
+      converted: true,
+      convertedOrderRef: saved.orderRef,
     });
+    void createNotificationRecord({
+      userId: user.uid,
+      category: 'order',
+      title: `Order Received · ${saved.orderRef}`,
+      message: saved.razorpayPaymentId
+        ? `Order ${saved.orderRef} (${saved.itemsCount} item${saved.itemsCount === 1 ? '' : 's'}) confirmed via Razorpay (${saved.razorpayPaymentId}).`
+        : saved.paymentStatusLabel === 'Gift Card Settled — Zero Balance Due'
+          ? `Order ${saved.orderRef} (${saved.itemsCount} item${saved.itemsCount === 1 ? '' : 's'}) settled with gift card credit.`
+          : saved.paymentMethod === 'cod'
+            ? `COD order ${saved.orderRef} (${saved.itemsCount} item${saved.itemsCount === 1 ? '' : 's'}) recorded. Payment due on delivery.`
+            : `Preview order ${saved.orderRef} (${saved.itemsCount} item${saved.itemsCount === 1 ? '' : 's'}) recorded (${saved.paymentStatusLabel ?? 'unpaid demonstration'}).`,
+      linkHash: `#account/orders/${saved.orderRef}`,
+      channel: 'in-app',
+      emailDeliveryStatus: 'not-applicable',
+    }).catch(() => undefined);
     setBag([]);
     setAppliedPromo(null);
-    showToast(`Preview order ${order.orderRef} recorded`);
-    navigateToOrderConfirmation(order.orderRef);
+    showToast(`Order ${saved.orderRef} saved to your account`);
+    navigateToOrderConfirmation(saved.orderRef);
   };
 
   const openAccountWithTab = (tab: 'wishlist' | 'orders') => {
@@ -956,7 +986,7 @@ export default function App() {
             product: activeProduct,
             breadcrumbs: [
               { name: 'Home', url: '' },
-              { name: 'Collections', url: '#collection' },
+              { name: 'Collections', url: '/collections' },
               { name: activeProduct.name, url: buildProductHash(activeProduct.id) },
             ],
           });
@@ -975,7 +1005,7 @@ export default function App() {
           description: 'Explore seasonal VANTA visual campaigns, lookbook plates, and editorial garment studies.',
           breadcrumbs: [
             { name: 'Home', url: '' },
-            { name: 'Campaigns', url: '#campaigns' },
+            { name: 'Campaigns', url: '/lookbook' },
           ],
         });
         break;
@@ -988,7 +1018,7 @@ export default function App() {
             image: activeCampaign.heroImage,
             breadcrumbs: [
               { name: 'Home', url: '' },
-              { name: 'Campaigns', url: '#campaigns' },
+              { name: 'Campaigns', url: '/lookbook' },
               { name: activeCampaign.title, url: buildCampaignHash(activeCampaign.slug) },
             ],
           });
@@ -1068,6 +1098,29 @@ export default function App() {
         });
         break;
       }
+      case 'legal': {
+        const legalTitles: Record<LegalDocumentId, string> = {
+          privacy: 'Privacy Policy — VANTA',
+          terms: 'Terms & Conditions — VANTA',
+          'cancellations-refunds': 'Cancellation & Refunds — VANTA',
+          cookies: 'Cookies & Storage — VANTA',
+        };
+        const legalDescriptions: Record<LegalDocumentId, string> = {
+          privacy: 'Read the VANTA Privacy Policy covering account, checkout, AI stylist, and virtual try-on data practices.',
+          terms: 'Review VANTA Terms & Conditions for storefront access, verified orders, and AI fit guidance.',
+          'cancellations-refunds': 'Read VANTA pre-dispatch cancellation, 14-day return, exchange, and Razorpay refund policies.',
+          cookies: 'Details on essential browser storage, Firebase authentication tokens, and zero ad tracking at VANTA.',
+        };
+        updateDocumentMeta({
+          title: legalTitles[activeLegalDoc],
+          description: legalDescriptions[activeLegalDoc],
+          breadcrumbs: [
+            { name: 'Home', url: '' },
+            { name: legalTitles[activeLegalDoc].replace(' — VANTA', ''), url: buildLegalHash(activeLegalDoc) },
+          ],
+        });
+        break;
+      }
       case 'admin': {
         updateDocumentMeta({
           title: 'Admin Console — VANTA Operations',
@@ -1092,6 +1145,7 @@ export default function App() {
     activeOrderRef,
     activeAccountSection,
     activeAuthMode,
+    activeLegalDoc,
   ]);
 
   if (currentView === 'admin') {
@@ -1198,6 +1252,7 @@ export default function App() {
                 onAddToBag={handleAddToBag}
                 onContinueShopping={() => openCollectionBySegment('all', 'all')}
                 onSignedOut={handleReturnHome}
+                onOpenAdmin={isAdminUser ? () => navigateToAdminSection('overview') : undefined}
               />
             )
           ) : currentView === 'stylist' ? (
@@ -1226,6 +1281,7 @@ export default function App() {
               settings={storeSettings}
               appliedPromo={appliedPromo}
               isNewCustomer={orders.filter((o) => o.orderStatus !== 'cancelled').length === 0}
+              isSignedIn={Boolean(user && isVerified)}
               recoveryNotice={bagRecoveryNotice}
               onApplyPromo={setAppliedPromo}
               onUpdateQty={handleUpdateQty}
@@ -1236,28 +1292,53 @@ export default function App() {
               onContinueShopping={() => openCollectionBySegment('all', 'all')}
             />
           ) : currentView === 'checkout' ? (
-            <CheckoutPage
-              items={bag}
-              products={PRODUCTS}
-              draft={checkoutDraft}
-              profile={user ? profile : null}
-              savedAddresses={user ? addresses : []}
-              settings={storeSettings}
-              appliedPromo={appliedPromo}
-              isNewCustomer={orders.filter((o) => o.orderStatus !== 'cancelled').length === 0}
-              onChangeDraft={setCheckoutDraft}
-              onBackToBag={navigateToBag}
-              onContinueShopping={() => openCollectionBySegment('all', 'all')}
-              onCompleteOrder={handleCompleteCheckoutOrder}
-            />
+            !authReady ? (
+              <div className="flex min-h-[70vh] items-center justify-center bg-[#F2F0EB] text-xs uppercase tracking-[0.2em] text-[#595651]">
+                Checking session…
+              </div>
+            ) : !user || !isVerified ? (
+              <AuthPage
+                mode={activeAuthMode}
+                onChangeMode={navigateToAuth}
+                notice={
+                  !user
+                    ? 'Please sign in or create an account to access checkout and place orders.'
+                    : 'Please verify your email address before proceeding to checkout.'
+                }
+                onAuthenticated={navigateToCheckout}
+                onReturnHome={handleReturnHome}
+              />
+            ) : (
+              <CheckoutPage
+                items={bag}
+                products={PRODUCTS}
+                draft={checkoutDraft}
+                profile={profile}
+                savedAddresses={addresses}
+                settings={storeSettings}
+                appliedPromo={appliedPromo}
+                isNewCustomer={orders.filter((o) => o.orderStatus !== 'cancelled').length === 0}
+                onChangeDraft={setCheckoutDraft}
+                onBackToBag={navigateToBag}
+                onContinueShopping={() => openCollectionBySegment('all', 'all')}
+                onCompleteOrder={handleCompleteCheckoutOrder}
+              />
+            )
           ) : currentView === 'order-confirmation' ? (
             <OrderConfirmationPage
               order={activeOrder}
               orderRef={activeOrderRef}
               onContinueShopping={() => openCollectionBySegment('all', 'all')}
-              onOpenAccountOrders={() =>
-                user ? navigateToAccount('orders') : openAccountWithTab('orders')
-              }
+              onOpenAccountOrders={() => {
+                const ref = activeOrder?.orderRef ?? activeOrderRef;
+                if (user && ref) {
+                  navigateToAccount('order-detail', ref);
+                } else if (user) {
+                  navigateToAccount('orders');
+                } else {
+                  openAccountWithTab('orders');
+                }
+              }}
             />
           ) : currentView === 'campaign' && activeCampaign ? (
             <CampaignDetailPage
@@ -1359,6 +1440,16 @@ export default function App() {
                 </div>
               </div>
             </section>
+          ) : currentView === 'legal' ? (
+            <LegalPage
+              documentId={activeLegalDoc}
+              settings={storeSettings}
+              onSelectDocument={navigateToLegal}
+              onReturnHome={handleReturnHome}
+              onOpenAccountOrders={() =>
+                user ? navigateToAccount('orders') : navigateToAuth('login')
+              }
+            />
           ) : currentView === 'collection' ? (
             <CollectionPage
               products={PRODUCTS}
@@ -1415,9 +1506,13 @@ export default function App() {
 
               <NewsletterSection
                 subscribedEmail={subscribedEmail}
-                onSubscribe={(email) => {
+                onSubscribe={(email, status) => {
                   setSubscribedEmail(email);
-                  showToast('Subscribed to VANTA early access');
+                  showToast(
+                    status === 'already-subscribed'
+                      ? 'This email is already on the VANTA list'
+                      : 'Saved to VANTA early access list'
+                  );
                 }}
                 onResetSubscription={() => setSubscribedEmail(null)}
               />
@@ -1431,11 +1526,16 @@ export default function App() {
         <Footer
           supportEmail={storeSettings.supportEmail}
           headquarters={storeSettings.headquarters}
+          settings={storeSettings}
           onOpenArchive={(seg) => openCollectionBySegment(seg ?? 'all', 'all')}
           onOpenLookbook={navigateToCampaignArchive}
           onOpenStylist={() => navigateToStylist('stylist')}
           onOpenBag={() => setBagOpen(true)}
           onOpenAccount={() => setAccountOpen(true)}
+          onTrackOrder={() =>
+            user ? navigateToAccount('orders') : openAccountWithTab('orders')
+          }
+          onOpenLegal={navigateToLegal}
           onScrollToSection={handleScrollToSection}
           onShowInfoNotice={(notice) => setInfoNotice(notice)}
         />
@@ -1492,6 +1592,7 @@ export default function App() {
           }}
           onOpenAuth={(mode) => navigateToAuth(mode)}
           onOpenAccountPage={(section) => navigateToAccount(section ?? 'overview')}
+          onOpenAdmin={isAdminUser ? () => navigateToAdminSection('overview') : undefined}
           onClose={() => setAccountOpen(false)}
           onRemoveWishlist={handleToggleWishlist}
           onOpenProduct={(product) => navigateToProduct(product)}

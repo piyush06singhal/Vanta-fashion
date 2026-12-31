@@ -10,9 +10,11 @@ import {
   ValidatedUploadPhoto,
   fetchTryOnStatus,
   getTryOnPhotoGuidance,
+  isGarmentTryOnSupported,
   requestVirtualTryOn,
   validateAndPreparePhoto,
 } from '../lib/tryOnClient';
+import { formatMeasurementCm, getActiveSizeChartColumns } from '../utils/sizeChart';
 import { EditorialImage } from './EditorialImage';
 import { TryOnComparison } from './TryOnComparison';
 
@@ -101,6 +103,8 @@ export function VirtualTryOnModal({
   const referenceImageSrc = dedicatedVariantImg || product.primaryImage;
   const guidance = getTryOnPhotoGuidance(product.category);
   const isAvailable = (product.status ?? 'published') === 'published';
+  const garmentVtonSupported = isGarmentTryOnSupported(product.category);
+  const sizeChartColumns = getActiveSizeChartColumns(product.sizeChart);
 
   const processFile = async (file: File | undefined) => {
     if (!file) return;
@@ -148,7 +152,7 @@ export function VirtualTryOnModal({
   };
 
   const handleGenerate = async () => {
-    if (!photo || !consentAccepted || !status?.configured || !isAvailable) return;
+    if (!garmentVtonSupported || !photo || !consentAccepted || !status?.configured || !isAvailable) return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -208,7 +212,7 @@ export function VirtualTryOnModal({
             <div className="sticky top-0 z-20 flex items-start justify-between gap-4 border-b border-[#F2F0EB]/14 bg-[#080808]/95 px-5 py-4 backdrop-blur-sm md:px-8 md:py-5">
               <div>
                 <p className="font-mono-tabular text-[10px] uppercase tracking-[0.22em] text-[#B6B0A7]">
-                  Virtual Try-On · {product.sku}
+                  {garmentVtonSupported ? 'Virtual Try-On' : 'Fit & Dimension Preview'} · {product.sku}
                 </p>
                 <h2 className="mt-1 font-display text-2xl font-bold uppercase leading-none sm:text-3xl">
                   {product.name}
@@ -226,14 +230,14 @@ export function VirtualTryOnModal({
 
             <div className="space-y-6 p-5 md:p-8">
               {/* Honest Provider Readiness Banner */}
-              {statusError && (
+              {garmentVtonSupported && statusError && (
                 <div className="flex items-start gap-3 border border-[#7A2E2A] bg-[#241211] p-4 text-xs text-[#F2F0EB]">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#E6A29E]" />
                   <p>{statusError}</p>
                 </div>
               )}
 
-              {status && !status.configured && (
+              {garmentVtonSupported && status && !status.configured && (
                 <div className="flex items-start gap-3 border border-[#F2F0EB]/25 bg-[#141414] p-4 text-xs leading-relaxed text-[#CFC9BF]">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#F2F0EB]" />
                   <div className="space-y-1">
@@ -247,15 +251,117 @@ export function VirtualTryOnModal({
                 </div>
               )}
 
-              {status && status.configured && isFreeProvider && (
+              {!garmentVtonSupported ? (
+                <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+                  <div className="space-y-4 lg:col-span-5">
+                    <div className="aspect-[3/4] w-full overflow-hidden border border-[#F2F0EB]/16 bg-[#141414]">
+                      <EditorialImage
+                        src={referenceImageSrc}
+                        alt={`${product.name} — ${activeColor.name}`}
+                        objectPosition={product.primaryObjectPosition}
+                        filterClass={dedicatedVariantImg ? undefined : activeColor.filterClass}
+                        className="h-full w-full"
+                      />
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {product.colors.map((c) => {
+                        const selected = c.id === activeColor.id;
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => handleColorSwitch(c.id)}
+                            className={`inline-flex h-9 items-center gap-2 border px-3 text-[10px] uppercase tracking-[0.14em] transition-colors ${
+                              selected
+                                ? 'border-[#F2F0EB] bg-[#F2F0EB] text-[#080808]'
+                                : 'border-[#F2F0EB]/22 text-[#CFC9BF] hover:border-[#F2F0EB]/60'
+                            }`}
+                          >
+                            <span
+                              className="h-3 w-3 border border-black/20"
+                              style={{ backgroundColor: c.hex }}
+                            />
+                            <span>{c.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="space-y-5 lg:col-span-7">
+                    <div className="flex items-start gap-3 border border-[#F2F0EB]/24 bg-[#141414] p-4 text-xs leading-relaxed text-[#CFC9BF]">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#F2F0EB]" />
+                      <div className="space-y-1">
+                        <p className="font-semibold uppercase tracking-[0.14em] text-[#F2F0EB]">
+                          Torso AI Try-On Not Applicable for {product.category}
+                        </p>
+                        <p>
+                          Image-based garment replacement models (IDM-VTON / OOTDiffusion) are trained strictly for tops and trousers. To avoid inaccurate overlays on your photo, VANTA blocks {product.category} from garment-replacement try-on and provides exact dimensional specs below.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="border border-[#F2F0EB]/18 bg-[#121211] p-5">
+                      <p className="font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-[#B6B0A7]">
+                        Fit &amp; Material Notes
+                      </p>
+                      <p className="mt-2 text-sm text-[#F2F0EB]">{product.fit}</p>
+                      <p className="mt-1 text-xs text-[#B6B0A7]">
+                        {product.gsm} — {product.fabric}
+                      </p>
+                      {product.measurementNote && (
+                        <p className="mt-2 text-xs text-[#CFC9BF]">{product.measurementNote}</p>
+                      )}
+                    </div>
+
+                    {product.sizeChart && product.sizeChart.length > 0 && sizeChartColumns.length > 0 && (
+                      <div className="overflow-x-auto border border-[#F2F0EB]/18">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b border-[#F2F0EB]/14 bg-[#141414] font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[#B6B0A7]">
+                            <tr>
+                              <th className="px-4 py-2.5">Size</th>
+                              {sizeChartColumns.map((col) => (
+                                <th key={col.key} className="px-4 py-2.5">
+                                  {col.label}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#F2F0EB]/10">
+                            {product.sizeChart.map((row) => (
+                              <tr key={row.size}>
+                                <td className="px-4 py-2.5 font-mono-tabular font-semibold text-[#F2F0EB]">
+                                  {row.size}
+                                </td>
+                                {sizeChartColumns.map((col) => (
+                                  <td key={col.key} className="px-4 py-2.5 font-mono-tabular text-[#CFC9BF]">
+                                    {formatMeasurementCm(row[col.key])}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="h-11 w-full bg-[#F2F0EB] px-6 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#080808] hover:bg-[#D5CFC6]"
+                    >
+                      Return to Product
+                    </button>
+                  </div>
+                </div>
+              ) : status && status.configured && isFreeProvider && (
                 <div className="flex items-start gap-3 border border-[#F2F0EB]/20 bg-[#131312] p-4 text-xs leading-relaxed text-[#CFC9BF]">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#F2F0EB]" />
                   <div className="space-y-1">
                     <p className="font-semibold uppercase tracking-[0.14em] text-[#F2F0EB]">
-                      Free Open-Source Model Active · {activeModelLabel}
+                      Research Preview Mode · {activeModelLabel} (Non-Commercial License)
                     </p>
                     <p>
-                      Powered by public Hugging Face ZeroGPU Spaces with no paid API key required (~20–60s). Shared GPU queues can occasionally be busy—if a queue timeout occurs, retry in a moment.
+                      Powered by public Hugging Face ZeroGPU Spaces (CC-BY-NC-SA-4.0, ~20–60s). Shared GPU queues can occasionally time out. For commercial production traffic, configure a licensed provider (<span className="font-mono-tabular text-[#F2F0EB]">fashn</span>, <span className="font-mono-tabular text-[#F2F0EB]">genlook</span>, or <span className="font-mono-tabular text-[#F2F0EB]">custom</span>) via server environment variables.
                       {product.category === 'trousers'
                         ? ' Bottom-garment previews use levihsu/OOTDiffusion, which experiences higher anonymous queue wait times.'
                         : ''}
@@ -267,7 +373,7 @@ export function VirtualTryOnModal({
                 </div>
               )}
 
-              {result && photo ? (
+              {garmentVtonSupported && (result && photo ? (
                 <div className="space-y-6">
                   <TryOnComparison
                     originalPhotoUrl={photo.dataUrl}
@@ -537,7 +643,7 @@ export function VirtualTryOnModal({
                     </div>
                   </div>
                 </div>
-              )}
+              ))}
             </div>
           </motion.div>
         </motion.div>
