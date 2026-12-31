@@ -16,13 +16,15 @@ interface HeaderProps {
     | 'order-confirmation'
     | 'account'
     | 'auth'
-    | 'legal';
+    | 'legal'
+    | 'contact';
   bagCount: number;
   wishlistCount: number;
   activeSegment: AudienceSegment;
   onNavigateCollection: (segment: AudienceSegment) => void;
   onNavigateLookbook: () => void;
   onNavigateStylist: () => void;
+  onNavigateContact: () => void;
   onNavigateSection: (sectionId: string) => void;
   onOpenSearch: () => void;
   onOpenAccount: () => void;
@@ -38,6 +40,7 @@ export function Header({
   onNavigateCollection,
   onNavigateLookbook,
   onNavigateStylist,
+  onNavigateContact,
   onNavigateSection,
   onOpenSearch,
   onOpenAccount,
@@ -96,6 +99,7 @@ export function Header({
   const isCollectionsActive = currentView === 'collection' && activeSegment === 'all';
   const isLookbookActive = currentView === 'campaigns' || currentView === 'campaign';
   const isStylistActive = currentView === 'stylist';
+  const isContactActive = currentView === 'contact';
   const isAccountActive = currentView === 'account' || currentView === 'auth';
 
   return (
@@ -149,6 +153,15 @@ export function Header({
                 onClick: () => {
                   setMobileOpen(false);
                   onNavigateStylist();
+                },
+              },
+              {
+                id: 'contact',
+                label: 'Contact',
+                active: isContactActive,
+                onClick: () => {
+                  setMobileOpen(false);
+                  onNavigateContact();
                 },
               },
             ].map((item) => (
@@ -293,6 +306,13 @@ export function Header({
                   action: () => {
                     setMobileOpen(false);
                     onNavigateStylist();
+                  },
+                },
+                {
+                  label: 'Contact & Help',
+                  action: () => {
+                    setMobileOpen(false);
+                    onNavigateContact();
                   },
                 },
                 { label: 'New Arrivals', action: () => handleSectionLink('new-arrivals') },

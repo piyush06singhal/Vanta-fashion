@@ -770,7 +770,10 @@ function mapAdminOrderDoc(id: string, data: Record<string, unknown>): PreviewOrd
     orderRef: String(data.orderRef ?? id),
     userId: String(data.userId ?? ''),
     createdAt: String(data.createdDateDisplay ?? createdTs.label),
-    createdAtMs: createdTs.ms,
+    createdAtMs:
+      typeof data.createdAtMs === 'number' && Number.isFinite(data.createdAtMs)
+        ? data.createdAtMs
+        : createdTs.ms,
     updatedAt: updatedTs.label,
     itemsCount: Number(data.itemsCount ?? 0),
     totalInr: Number(data.totalInr ?? 0),

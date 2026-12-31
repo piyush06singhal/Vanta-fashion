@@ -400,7 +400,8 @@ export interface ActivityLogEntry {
     | 'gift-card'
     | 'referral'
     | 'abandoned-cart'
-    | 'notification';
+    | 'notification'
+    | 'support';
   entityId: string;
   summary: string;
   actorUid: string;
@@ -586,7 +587,8 @@ export type NotificationCategory =
   | 'loyalty'
   | 'referral'
   | 'review'
-  | 'promotion';
+  | 'promotion'
+  | 'support';
 
 export interface NotificationRecord {
   id: string;
@@ -601,5 +603,39 @@ export interface NotificationRecord {
   createdAt: string;
   createdAtMs?: number;
 }
+
+export type SupportTicketCategory =
+  | 'order-issue'
+  | 'payment-billing'
+  | 'sizing-exchange'
+  | 'damaged-item'
+  | 'website-bug'
+  | 'general';
+
+export type SupportTicketStatus = 'open' | 'in-progress' | 'resolved' | 'closed';
+
+export type SupportTicketPriority = 'low' | 'normal' | 'high' | 'urgent';
+
+export interface SupportTicket {
+  id: string;
+  ticketRef: string;
+  userId: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone?: string;
+  orderRef?: string;
+  pageUrl?: string;
+  category: SupportTicketCategory;
+  priority: SupportTicketPriority;
+  subject: string;
+  message: string;
+  status: SupportTicketStatus;
+  adminReply?: string;
+  resolvedByEmail?: string;
+  createdAt: string;
+  createdAtMs?: number;
+  updatedAt?: string;
+}
+
 
 

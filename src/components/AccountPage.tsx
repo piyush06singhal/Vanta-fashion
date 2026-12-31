@@ -34,6 +34,7 @@ interface AccountPageProps {
   onContinueShopping: () => void;
   onSignedOut: () => void;
   onOpenAdmin?: () => void;
+  onReportOrderIssue?: (orderRef: string) => void;
 }
 
 const NAV_GROUPS: {
@@ -87,6 +88,7 @@ export function AccountPage({
   onContinueShopping,
   onSignedOut,
   onOpenAdmin,
+  onReportOrderIssue,
 }: AccountPageProps) {
   const {
     user,
@@ -730,6 +732,7 @@ export function AccountPage({
                 isVerified={isVerified}
                 onBackToOrders={() => onNavigateSection('orders')}
                 onCancelOrder={cancelOrder}
+                onReportIssue={onReportOrderIssue}
               />
             )}
 

@@ -155,6 +155,12 @@
       "description": "Private newsletter signup record keyed by deterministic SHA-256 hash ID (sub_<24hex>) so email addresses are never stored in document IDs. Public create only; reads/updates/deletes restricted to verified admins.",
       "type": "object",
       "required": ["id", "email", "status", "source", "consent", "subscribedAt", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Customer support inquiry or issue report (order, billing, sizing, defect, or site bug) readable by the verified creator or admins and manageable by verified admins.",
+      "type": "object",
+      "required": ["id", "ticketRef", "userId", "customerName", "customerEmail", "category", "priority", "subject", "message", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -183,6 +189,7 @@
     "/referrals/{refId}": { "schema": { "$ref": "#/entities/Referral" } },
     "/abandoned_carts/{cartId}": { "schema": { "$ref": "#/entities/AbandonedCart" } },
     "/cart_recovery_campaigns/{campaignId}": { "schema": { "$ref": "#/entities/CartRecoveryCampaign" } },
-    "/newsletter_subscribers/{subscriberId}": { "schema": { "$ref": "#/entities/NewsletterSubscriber" } }
+    "/newsletter_subscribers/{subscriberId}": { "schema": { "$ref": "#/entities/NewsletterSubscriber" } },
+    "/support_tickets/{ticketId}": { "schema": { "$ref": "#/entities/SupportTicket" } }
   }
 }

@@ -1,3 +1,4 @@
+import { cleanEnv } from './env';
 import { kvDelete, kvGetJson, kvSetJson } from './kvStore';
 
 export type ShippingProviderId = 'shiprocket' | 'delhivery' | 'bluedart';
@@ -106,24 +107,24 @@ let cachedShiprocketToken: { token: string; expiresAt: number } | null = null;
 
 function isShiprocketConfigured(): boolean {
   return Boolean(
-    process.env.SHIPROCKET_EMAIL?.trim() &&
-      process.env.SHIPROCKET_PASSWORD?.trim()
+    cleanEnv(process.env.SHIPROCKET_EMAIL) &&
+      cleanEnv(process.env.SHIPROCKET_PASSWORD)
   );
 }
 
 function isDelhiveryConfigured(): boolean {
-  return Boolean(process.env.DELHIVERY_API_TOKEN?.trim());
+  return Boolean(cleanEnv(process.env.DELHIVERY_API_TOKEN));
 }
 
 function isBlueDartConfigured(): boolean {
   return Boolean(
-    process.env.BLUEDART_API_KEY?.trim() &&
-      process.env.BLUEDART_LICENCE_KEY?.trim()
+    cleanEnv(process.env.BLUEDART_API_KEY) &&
+      cleanEnv(process.env.BLUEDART_LICENCE_KEY)
   );
 }
 
 function getSafeBlueDartUrl(): string {
-  const override = (process.env.BLUEDART_API_URL ?? '').trim();
+  const override = cleanEnv(process.env.BLUEDART_API_URL);
   if (!override) return BLUEDART_DEFAULT_TRACK_URL;
   try {
     const parsed = new URL(override);
@@ -153,7 +154,7 @@ export function getShippingStatus(): ShippingConfigStatus {
     providers: {
       shiprocket: {
         configured: sr,
-        pickupLocation: (process.env.SHIPROCKET_PICKUP_LOCATION ?? '').trim() || 'Primary',
+        pickupLocation: cleanEnv(process.env.SHIPROCKET_PICKUP_LOCATION) || 'Primary',
         supportsShipmentCreation: true,
         supportsLiveTracking: true,
       },
@@ -220,8 +221,8 @@ async function getShiprocketToken(forceRefresh = false): Promise<string> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      email: process.env.SHIPROCKET_EMAIL!.trim(),
-      password: process.env.SHIPROCKET_PASSWORD!.trim(),
+      email: cleanEnv(process.env.SHIPROCKET_EMAIL),
+      password: cleanEnv(process.env.SHIPROCKET_PASSWORD),
     }),
   });
   const data = (await resp.json().catch(() => ({}))) as { token?: string; message?: string };
@@ -335,7 +336,7 @@ export async function createShiprocketShipment(
   validateCreateShipmentInput(input);
 
   const { firstName, lastName } = splitName(input.customerName);
-  const pickupLocation = (process.env.SHIPROCKET_PICKUP_LOCATION ?? '').trim() || 'Primary';
+  const pickupLocation = cleanEnv(process.env.SHIPROCKET_PICKUP_LOCATION) || 'Primary';
   const orderDate = (input.orderDateIso ? new Date(input.orderDateIso) : new Date())
     .toISOString()
     .slice(0, 16)
@@ -529,7 +530,7 @@ export async function trackShipment(params: {
     const resp = await fetchWithTimeout(url, {
       method: 'GET',
       headers: {
-        Authorization: `Token ${process.env.DELHIVERY_API_TOKEN!.trim()}`,
+        Authorization: `Token ${cleanEnv(process.env.DELHIVERY_API_TOKEN)}`,
       },
     });
     const data = (await resp.json().catch(() => ({}))) as {
@@ -586,8 +587,8 @@ export async function trackShipment(params: {
   const bdUrl = new URL(getSafeBlueDartUrl());
   bdUrl.searchParams.set('handler', 'tnt');
   bdUrl.searchParams.set('action', 'custawbquery');
-  bdUrl.searchParams.set('loginid', (process.env.BLUEDART_LOGIN_ID ?? '').trim());
-  bdUrl.searchParams.set('lickey', process.env.BLUEDART_LICENCE_KEY!.trim());
+  bdUrl.searchParams.set('loginid', cleanEnv(process.env.BLUEDART_LOGIN_ID));
+  bdUrl.searchParams.set('lickey', cleanEnv(process.env.BLUEDART_LICENCE_KEY));
   bdUrl.searchParams.set('verno', '1.3');
   bdUrl.searchParams.set('scan', '1');
   bdUrl.searchParams.set('awb', 'awb');
@@ -597,7 +598,7 @@ export async function trackShipment(params: {
   const resp = await fetchWithTimeout(bdUrl.toString(), {
     method: 'GET',
     headers: {
-      APIKey: process.env.BLUEDART_API_KEY!.trim(),
+      APIKey: cleanEnv(process.env.BLUEDART_API_KEY),
     },
   });
   const bdData = (await resp.json().catch(() => ({}))) as {

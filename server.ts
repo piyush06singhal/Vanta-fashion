@@ -42,6 +42,8 @@ import {
   sendNewsletterWelcomeEmail,
   sendOrderConfirmationEmail,
   sendResendEmail,
+  sendSupportTeamAlertEmail,
+  sendSupportTicketReceiptEmail,
   verifyUnsubscribeToken,
 } from './server/emailService';
 import {
@@ -56,6 +58,7 @@ import {
   kvIncrementRateLimit,
   suppressNewsletterEmail,
 } from './server/kvStore';
+import { cleanEnv } from './server/env';
 import { PRODUCTS as BUNDLED_PRODUCTS } from './src/data/catalog';
 import { CAMPAIGNS as BUNDLED_CAMPAIGNS } from './src/data/campaigns';
 
@@ -70,7 +73,7 @@ const RATE_LIMIT_MAX = 25;
 
 // Load public Firebase project ID for cryptographic ID-token verification (zero IAM required)
 function readFirebaseProjectId(): string {
-  const fromEnv = (process.env.FIREBASE_PROJECT_ID ?? '').trim();
+  const fromEnv = cleanEnv(process.env.FIREBASE_PROJECT_ID);
   if (fromEnv) return fromEnv;
   try {
     const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
@@ -87,7 +90,7 @@ function readFirebaseProjectId(): string {
 const FIREBASE_PROJECT_ID = readFirebaseProjectId();
 const DEFAULT_BOOTSTRAP_ADMIN = 'piyush.singhal.2004@gmail.com';
 function getAllowedAdminEmails(): Set<string> {
-  const raw = (process.env.ADMIN_EMAILS ?? '').trim();
+  const raw = cleanEnv(process.env.ADMIN_EMAILS);
   const list = raw
     ? raw.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
     : [DEFAULT_BOOTSTRAP_ADMIN];
@@ -376,9 +379,10 @@ function getAllowedHosts(req: Request): Set<string> {
   };
   addHost(req.get('x-forwarded-host'));
   addHost(req.get('host'));
-  if (process.env.APP_URL) {
+  const appUrlEnv = cleanEnv(process.env.APP_URL);
+  if (appUrlEnv) {
     try {
-      hosts.add(new URL(process.env.APP_URL).hostname.toLowerCase());
+      hosts.add(new URL(appUrlEnv).hostname.toLowerCase());
     } catch {
       // ignore invalid APP_URL
     }
@@ -419,7 +423,7 @@ function enforceSameOriginOnMutations(req: Request, res: Response, next: NextFun
 }
 
 function resolveBaseUrl(req: Request): string {
-  const envUrl = process.env.APP_URL?.trim().replace(/\/+$/, '');
+  const envUrl = cleanEnv(process.env.APP_URL).replace(/\/+$/, '');
   if (envUrl && /^https?:\/\//i.test(envUrl)) {
     return envUrl;
   }
@@ -446,7 +450,7 @@ function logEvent(level: 'info' | 'warn' | 'error', event: string, meta?: Record
 
 // === Gemini API Helpers ===
 function isGeminiConfigured(): boolean {
-  const key = (process.env.GEMINI_API_KEY ?? '').trim();
+  const key = cleanEnv(process.env.GEMINI_API_KEY);
   return key.length > 10 && key !== 'MY_GEMINI_API_KEY';
 }
 
@@ -454,7 +458,7 @@ let cachedClient: GoogleGenAI | null = null;
 let cachedKey = '';
 
 function getGeminiClient(): GoogleGenAI {
-  const key = (process.env.GEMINI_API_KEY ?? '').trim();
+  const key = cleanEnv(process.env.GEMINI_API_KEY);
   if (!isGeminiConfigured()) {
     const err = new Error(
       'AI styling is not configured on this server (missing GEMINI_API_KEY).'
@@ -1116,6 +1120,7 @@ async function startServer(): Promise<void> {
       { loc: '/collections', changefreq: 'daily', priority: '0.9' },
       { loc: '/lookbook', changefreq: 'weekly', priority: '0.8' },
       { loc: '/stylist', changefreq: 'weekly', priority: '0.8' },
+      { loc: '/contact', changefreq: 'monthly', priority: '0.7' },
       { loc: '/collection/outerwear', changefreq: 'weekly', priority: '0.8' },
       { loc: '/collection/hoodies', changefreq: 'weekly', priority: '0.8' },
       { loc: '/collection/essential-tees', changefreq: 'weekly', priority: '0.8' },
@@ -1164,10 +1169,8 @@ ${urlNodes}
   // === Health & AI capability status (never exposes secrets) ===
   app.get('/api/health', (_req, res) => {
     const isProd = process.env.NODE_ENV === 'production';
-    const emailReady = Boolean(process.env.RESEND_API_KEY?.trim() && process.env.RESEND_FROM_EMAIL?.trim());
-    const recoverySecretPersistent = Boolean(
-      process.env.CART_RECOVERY_SECRET && process.env.CART_RECOVERY_SECRET.trim().length >= 16
-    );
+    const emailReady = isEmailServiceConfigured();
+    const recoverySecretPersistent = cleanEnv(process.env.CART_RECOVERY_SECRET).length >= 16;
     const kvStatus = getKvStoreStatus();
     res.json({
       status: 'ok',
@@ -1730,8 +1733,8 @@ ${urlNodes}
   // === Phase 5: Growth Provider Readiness (never exposes secrets) ===
   const ephemeralRecoverySecret = crypto.randomBytes(32).toString('hex');
   function getRecoverySecret(): string {
-    const envSecret = process.env.CART_RECOVERY_SECRET?.trim();
-    return envSecret && envSecret.length >= 16 ? envSecret : ephemeralRecoverySecret;
+    const envSecret = cleanEnv(process.env.CART_RECOVERY_SECRET);
+    return envSecret.length >= 16 ? envSecret : ephemeralRecoverySecret;
   }
 
   function isEmailConfigured(): boolean {
@@ -1755,9 +1758,7 @@ ${urlNodes}
       schedulerNote: schedStatus.configured
         ? 'Abandoned cart recovery scheduler is ready (authenticated via CRON_SECRET).'
         : 'Set CRON_SECRET (>= 16 chars) plus Resend email keys to activate automated abandoned cart recovery.',
-      cartRecoverySecretPersistent: Boolean(
-        process.env.CART_RECOVERY_SECRET && process.env.CART_RECOVERY_SECRET.trim().length >= 16
-      ),
+      cartRecoverySecretPersistent: cleanEnv(process.env.CART_RECOVERY_SECRET).length >= 16,
     });
   });
 
@@ -1976,6 +1977,105 @@ ${urlNodes}
     res.status(200).json(result);
   });
 
+  // === Client Support & Issue Resolution Notification ===
+  app.post('/api/support/notify', emailRateLimit, async (req, res) => {
+    const ticketRef = clipStr(req.body?.ticketRef, 40);
+    const customerName = clipStr(req.body?.customerName, 100);
+    const customerEmail = clipStr(req.body?.customerEmail, 160).toLowerCase();
+    const customerPhone = clipStr(req.body?.customerPhone, 24) || undefined;
+    const categoryLabel = clipStr(req.body?.categoryLabel, 80) || 'Client Inquiry';
+    const orderRef = clipStr(req.body?.orderRef, 64) || undefined;
+    const pageUrl = clipStr(req.body?.pageUrl, 200) || undefined;
+    const subjectText = clipStr(req.body?.subject, 140);
+    const messageText = clipStr(req.body?.message, 2000);
+
+    if (
+      !ticketRef ||
+      customerName.length < 2 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(customerEmail) ||
+      subjectText.length < 3 ||
+      messageText.length < 10
+    ) {
+      res.status(400).json({
+        adminAlertDelivered: false,
+        customerReceiptDelivered: false,
+        error: 'Valid ticket reference, name, email, subject, and message are required.',
+      });
+      return;
+    }
+
+    if (!isEmailConfigured()) {
+      res.status(200).json({
+        status: 'not-configured',
+        adminAlertDelivered: false,
+        customerReceiptDelivered: false,
+      });
+      return;
+    }
+
+    const baseUrl = resolveBaseUrl(req);
+    const adminRecipient = Array.from(getAllowedAdminEmails())[0] || '';
+    const promises: Promise<unknown>[] = [];
+
+    let adminAlertDelivered = false;
+    let customerReceiptDelivered = false;
+    let providerError: string | undefined;
+
+    if (adminRecipient && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(adminRecipient)) {
+      promises.push(
+        sendSupportTeamAlertEmail({
+          to: adminRecipient,
+          ticketRef,
+          customerName,
+          customerEmail,
+          customerPhone,
+          categoryLabel,
+          orderRef,
+          pageUrl,
+          subjectText,
+          messageText,
+          baseUrl,
+        }).then((r) => {
+          adminAlertDelivered = r.delivered;
+          if (!r.delivered && r.error) providerError = r.error;
+        })
+      );
+    }
+
+    promises.push(
+      sendSupportTicketReceiptEmail({
+        to: customerEmail,
+        customerName,
+        ticketRef,
+        categoryLabel,
+        orderRef,
+        subjectText,
+        messageText,
+        baseUrl,
+      }).then((r) => {
+        customerReceiptDelivered = r.delivered;
+        if (!r.delivered && r.error && !providerError) providerError = r.error;
+      })
+    );
+
+    await Promise.race([
+      Promise.allSettled(promises),
+      new Promise<void>((resolve) => setTimeout(resolve, 4500)),
+    ]);
+
+    logEvent('info', 'support_ticket_notified', {
+      ticketRef,
+      adminAlertDelivered,
+      customerReceiptDelivered,
+    });
+
+    res.status(200).json({
+      adminAlertDelivered,
+      customerReceiptDelivered,
+      ...(providerError ? { error: providerError } : {}),
+    });
+  });
+
   // === Scheduler Endpoints (Abandoned Cart Automation) ===
   app.get('/api/scheduler/status', (_req, res) => {
     res.json({
@@ -1988,17 +2088,21 @@ ${urlNodes}
     const cronHeader = req.get('x-cron-secret');
     let authorized = verifyCronSecretHeader(cronHeader);
     if (!authorized) {
-      // Allow verified admin bearer token fallback for manual admin runs
+      // Allow either Authorization: Bearer <CRON_SECRET> or verified admin Firebase bearer token
       const authHeader = req.get('authorization') || '';
       const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
       if (match) {
-        try {
-          const claims = await verifyFirebaseIdToken(match[1]);
-          if (claims.email_verified && getAllowedAdminEmails().has(claims.email)) {
-            authorized = true;
+        if (verifyCronSecretHeader(match[1])) {
+          authorized = true;
+        } else {
+          try {
+            const claims = await verifyFirebaseIdToken(match[1]);
+            if (claims.email_verified && getAllowedAdminEmails().has(claims.email)) {
+              authorized = true;
+            }
+          } catch {
+            authorized = false;
           }
-        } catch {
-          authorized = false;
         }
       }
     }
@@ -2224,25 +2328,41 @@ ${urlNodes}
         amountPaise: intent.amountPaise,
       });
 
-      // Best-effort confirmation email if Resend is configured
+      // Best-effort confirmation email if Resend is configured (bounded wait so serverless containers don't freeze request)
+      let emailDelivered = false;
       if (isEmailServiceConfigured() && intent.userEmail) {
-        void sendOrderConfirmationEmail({
-          to: intent.userEmail,
-          customerName: clipStr(req.body?.customerName, 120) || 'Client',
-          orderRef: intent.orderRef,
-          totalInr: intent.orderTotalInr,
-          paymentStatusLabel: `Paid via Razorpay (${razorpayPaymentId})`,
-          items: Array.isArray(req.body?.items)
-            ? (req.body.items as Record<string, unknown>[]).slice(0, 20).map((it) => ({
-                name: clipStr(it?.name, 120),
-                colorName: clipStr(it?.colorName, 60),
-                size: clipStr(it?.size, 16),
-                quantity: Math.max(1, Number(it?.quantity ?? 1)),
-                unitPriceInr: Math.max(0, Number(it?.unitPriceInr ?? 0)),
-              }))
-            : [],
-          baseUrl: resolveBaseUrl(req),
-        });
+        try {
+          const emailRes = await Promise.race([
+            sendOrderConfirmationEmail({
+              to: intent.userEmail,
+              customerName: clipStr(req.body?.customerName, 120) || 'Client',
+              orderRef: intent.orderRef,
+              totalInr: intent.orderTotalInr,
+              paymentStatusLabel: `Paid via Razorpay (${razorpayPaymentId})`,
+              items: Array.isArray(req.body?.items)
+                ? (req.body.items as Record<string, unknown>[]).slice(0, 20).map((it) => ({
+                    name: clipStr(it?.name, 120),
+                    colorName: clipStr(it?.colorName, 60),
+                    size: clipStr(it?.size, 16),
+                    quantity: Math.max(1, Number(it?.quantity ?? 1)),
+                    unitPriceInr: Math.max(0, Number(it?.unitPriceInr ?? 0)),
+                  }))
+                : [],
+              baseUrl: resolveBaseUrl(req),
+            }),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 4500)),
+          ]);
+          emailDelivered = Boolean(emailRes?.delivered);
+          if (emailRes && !emailRes.delivered) {
+            logEvent('warn', 'order_email_not_delivered', {
+              orderRef: intent.orderRef,
+              status: emailRes.status,
+              error: emailRes.error || emailRes.message || 'unknown',
+            });
+          }
+        } catch {
+          // Non-blocking
+        }
       }
 
       res.json({
@@ -2253,6 +2373,7 @@ ${urlNodes}
         amountPaise: intent.amountPaise,
         payableInr: intent.payableInr,
         status: intent.status,
+        emailDelivered,
         receiptToken,
       });
     } catch (err) {
@@ -2513,13 +2634,10 @@ ${urlNodes}
   }
 
   // Startup environment readiness audit (never logs secret values)
-  const recoverySecretPersistent = Boolean(
-    process.env.CART_RECOVERY_SECRET && process.env.CART_RECOVERY_SECRET.trim().length >= 16
-  );
-  const emailConfigured = Boolean(
-    process.env.RESEND_API_KEY?.trim() && process.env.RESEND_FROM_EMAIL?.trim()
-  );
-  const appUrlConfigured = Boolean(process.env.APP_URL?.trim() && process.env.APP_URL.trim() !== 'MY_APP_URL');
+  const recoverySecretPersistent = cleanEnv(process.env.CART_RECOVERY_SECRET).length >= 16;
+  const emailConfigured = isEmailServiceConfigured();
+  const appUrlClean = cleanEnv(process.env.APP_URL);
+  const appUrlConfigured = Boolean(appUrlClean && appUrlClean !== 'MY_APP_URL');
   logEvent('info', 'startup_env_audit', {
     mode: isProd ? 'production' : 'development',
     port: PORT,

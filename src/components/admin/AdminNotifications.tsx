@@ -65,6 +65,7 @@ export function AdminNotifications({ customers, onChanged }: AdminNotificationsP
             setFeedback('Administrator sign-in expired. Please sign in again before sending email.');
             return;
           }
+          let lastError = '';
           for (const rec of recipients) {
             const resp = await fetch('/api/notifications/email', {
               method: 'POST',
@@ -74,12 +75,19 @@ export function AdminNotifications({ customers, onChanged }: AdminNotificationsP
               },
               body: JSON.stringify({ to: rec.email, subject: title, message }),
             });
-            const d = (await resp.json().catch(() => ({}))) as { delivered?: boolean };
+            const d = (await resp.json().catch(() => ({}))) as {
+              delivered?: boolean;
+              error?: string;
+              message?: string;
+            };
             if (resp.ok && d.delivered) sent += 1;
-            else failed += 1;
+            else {
+              failed += 1;
+              if (d.error || d.message) lastError = d.error || d.message || '';
+            }
           }
           emailDeliveryStatus = sent > 0 && failed === 0 ? 'sent' : 'failed';
-          emailStatusNote = ` Email: ${sent} sent, ${failed} failed.`;
+          emailStatusNote = ` Email: ${sent} sent, ${failed} failed.${lastError ? ` (${lastError})` : ''}`;
         }
       }
 
@@ -119,11 +127,15 @@ export function AdminNotifications({ customers, onChanged }: AdminNotificationsP
         </div>
         <div className="bg-[#F2F0EB] p-4">
           <p className="font-mono-tabular text-[10px] uppercase text-[#595651]">Payment Gateway</p>
-          <p className="mt-2 font-display text-2xl font-bold uppercase">Not Configured</p>
+          <p className="mt-2 font-display text-2xl font-bold uppercase">
+            {status?.paymentGatewayConfigured ? 'Ready (Razorpay)' : 'Not Configured'}
+          </p>
         </div>
         <div className="bg-[#F2F0EB] p-4">
           <p className="font-mono-tabular text-[10px] uppercase text-[#595651]">Cron Scheduler</p>
-          <p className="mt-2 font-display text-2xl font-bold uppercase">Not Configured</p>
+          <p className="mt-2 font-display text-2xl font-bold uppercase">
+            {status?.schedulerConfigured ? 'Active' : 'Not Configured'}
+          </p>
         </div>
         <div className="bg-[#F2F0EB] p-4">
           <p className="font-mono-tabular text-[10px] uppercase text-[#595651]">Marketing Opt-Ins</p>

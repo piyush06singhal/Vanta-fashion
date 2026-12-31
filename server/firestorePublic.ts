@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cleanEnv } from './env';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,8 +15,8 @@ let cachedConfig: FirestoreConfigPublic | null = null;
 
 export function getPublicFirestoreConfig(): FirestoreConfigPublic {
   if (cachedConfig) return cachedConfig;
-  const envProject = (process.env.FIREBASE_PROJECT_ID ?? '').trim();
-  const envDb = (process.env.FIRESTORE_DATABASE_ID ?? '').trim();
+  const envProject = cleanEnv(process.env.FIREBASE_PROJECT_ID);
+  const envDb = cleanEnv(process.env.FIRESTORE_DATABASE_ID);
   let projectId = envProject;
   let databaseId = envDb;
 

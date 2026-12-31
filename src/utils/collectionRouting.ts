@@ -210,6 +210,7 @@ export type AdminSection =
   | 'referrals'
   | 'abandoned-carts'
   | 'notifications'
+  | 'support'
   | 'analytics'
   | 'media'
   | 'settings'
@@ -229,6 +230,7 @@ export interface ParsedRoute {
     | 'account'
     | 'auth'
     | 'legal'
+    | 'contact'
     | 'admin';
   filters: CollectionFilterState;
   section?: string;
@@ -291,6 +293,11 @@ export function buildLegalHash(doc: LegalDocumentId = 'privacy'): string {
   return `#legal/${doc}`;
 }
 
+export function buildContactHash(orderRef?: string): string {
+  if (!orderRef) return '#contact';
+  return `#contact?order=${encodeURIComponent(orderRef)}`;
+}
+
 export function buildStylistHash(tab: StylistTab = 'stylist', prompt?: string): string {
   const base = tab === 'stylist' ? '#stylist' : tab === 'builder' ? '#stylist/outfit-builder' : '#stylist/profile';
   if (!prompt) return base;
@@ -325,6 +332,7 @@ export function parseHashRoute(hash: string): ParsedRoute {
       'referrals',
       'abandoned-carts',
       'notifications',
+      'support',
       'analytics',
       'media',
       'settings',
@@ -374,6 +382,20 @@ export function parseHashRoute(hash: string): ParsedRoute {
     return {
       view: 'legal',
       legalDocument,
+      filters: { ...DEFAULT_COLLECTION_FILTERS },
+    };
+  }
+
+  if (
+    path === 'contact' ||
+    path === 'contact-us' ||
+    path === 'support' ||
+    path === 'help' ||
+    path === 'issues'
+  ) {
+    return {
+      view: 'contact',
+      orderRef: params.get('order') ?? undefined,
       filters: { ...DEFAULT_COLLECTION_FILTERS },
     };
   }

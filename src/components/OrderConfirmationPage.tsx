@@ -9,6 +9,7 @@ interface OrderConfirmationPageProps {
   orderRef?: string;
   onContinueShopping: () => void;
   onOpenAccountOrders: () => void;
+  onReportIssue?: (orderRef: string) => void;
 }
 
 export function OrderConfirmationPage({
@@ -16,6 +17,7 @@ export function OrderConfirmationPage({
   orderRef,
   onContinueShopping,
   onOpenAccountOrders,
+  onReportIssue,
 }: OrderConfirmationPageProps) {
   return (
     <div className="min-h-screen bg-[#F2F0EB] text-[#111111]">
@@ -357,6 +359,15 @@ export function OrderConfirmationPage({
                     >
                       Track This Order
                     </button>
+                    {onReportIssue && (
+                      <button
+                        type="button"
+                        onClick={() => onReportIssue(order.orderRef)}
+                        className="inline-flex h-10 w-full items-center justify-center text-[11px] font-medium uppercase tracking-[0.18em] text-[#595651] underline underline-offset-4 transition-colors hover:text-[#111111]"
+                      >
+                        Need Help With This Order?
+                      </button>
+                    )}
                   </div>
                 </div>
               </aside>

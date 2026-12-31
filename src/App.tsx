@@ -28,6 +28,7 @@ import {
   buildCampaignHash,
   buildCheckoutHash,
   buildCollectionHash,
+  buildContactHash,
   buildLegalHash,
   buildOrderConfirmationHash,
   buildProductHash,
@@ -92,6 +93,9 @@ const AuthPage = lazy(() =>
 const LegalPage = lazy(() =>
   import('./components/LegalPage').then((m) => ({ default: m.LegalPage }))
 );
+const ContactPage = lazy(() =>
+  import('./components/ContactPage').then((m) => ({ default: m.ContactPage }))
+);
 
 function RouteLoadingFallback() {
   return (
@@ -127,6 +131,7 @@ type AppView =
   | 'account'
   | 'auth'
   | 'legal'
+  | 'contact'
   | 'admin';
 
 function loadJson<T>(key: string, fallback: T): T {
@@ -199,6 +204,9 @@ export default function App() {
   );
   const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocumentId>(
     initialRoute.legalDocument ?? 'privacy'
+  );
+  const [supportOrderRef, setSupportOrderRef] = useState<string | undefined>(
+    initialRoute.view === 'contact' ? initialRoute.orderRef : undefined
   );
   const [activeAdminSection, setActiveAdminSection] = useState<AdminSection>(
     initialRoute.adminSection ?? 'overview'
@@ -315,39 +323,41 @@ export default function App() {
   }, []);
 
   // Verify signed abandoned-cart recovery token when opening #bag?recover=...
-  useEffect(() => {
-    const token = initialRoute.recoverToken;
-    if (!token) return;
-    void (async () => {
-      try {
-        const resp = await fetch('/api/cart/recover-verify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token }),
-        });
-        const data = (await resp.json()) as { valid?: boolean; items?: BagItem[]; error?: string };
-        if (data.valid && Array.isArray(data.items) && data.items.length > 0) {
-          const validItems = data.items.filter(
-            (it) =>
-              it &&
-              typeof it.quantity === 'number' &&
-              it.quantity > 0 &&
-              PRODUCTS.some((p) => p.id === it.productId)
-          );
-          if (validItems.length > 0) {
-            setBag(validItems);
-            setBagRecoveryNotice('Your saved bag was restored from the recovery link.');
-            window.history.replaceState(null, '', hashToCleanPath(buildBagHash()));
-          } else {
-            setBagRecoveryNotice('Recovered items are no longer available in the catalog.');
-          }
+  const verifyRecoveryToken = useCallback(async (token: string) => {
+    try {
+      const resp = await fetch('/api/cart/recover-verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      });
+      const data = (await resp.json()) as { valid?: boolean; items?: BagItem[]; error?: string };
+      if (data.valid && Array.isArray(data.items) && data.items.length > 0) {
+        const validItems = data.items.filter(
+          (it) =>
+            it &&
+            typeof it.quantity === 'number' &&
+            it.quantity > 0 &&
+            PRODUCTS.some((p) => p.id === it.productId)
+        );
+        if (validItems.length > 0) {
+          setBag(validItems);
+          setBagRecoveryNotice('Your saved bag was restored from the recovery link.');
+          window.history.replaceState(null, '', hashToCleanPath(buildBagHash()));
         } else {
-          setBagRecoveryNotice(data.error || 'This cart recovery link is invalid or expired.');
+          setBagRecoveryNotice('Recovered items are no longer available in the catalog.');
         }
-      } catch {
-        setBagRecoveryNotice('Unable to verify recovery link right now.');
+      } else {
+        setBagRecoveryNotice(data.error || 'This cart recovery link is invalid or expired.');
       }
-    })();
+    } catch {
+      setBagRecoveryNotice('Unable to verify recovery link right now.');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (initialRoute.recoverToken) {
+      void verifyRecoveryToken(initialRoute.recoverToken);
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -477,6 +487,13 @@ export default function App() {
         return;
       }
 
+      if (parsed.view === 'contact') {
+        setCurrentView('contact');
+        setSupportOrderRef(parsed.orderRef);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        return;
+      }
+
       if (parsed.view === 'account') {
         const nextSection = parsed.accountSection ?? 'overview';
         setCurrentView('account');
@@ -490,6 +507,9 @@ export default function App() {
 
       if (parsed.view === 'bag') {
         setCurrentView('bag');
+        if (parsed.recoverToken) {
+          void verifyRecoveryToken(parsed.recoverToken);
+        }
         window.scrollTo({ top: 0, behavior: 'auto' });
         return;
       }
@@ -681,6 +701,15 @@ export default function App() {
     setInfoNotice(null);
     setActiveLegalDoc(docId);
     setCurrentView('legal');
+    pushCleanRoute(hash);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [pushCleanRoute]);
+
+  const navigateToContact = useCallback((orderRef?: string) => {
+    const hash = buildContactHash(orderRef);
+    setInfoNotice(null);
+    setSupportOrderRef(orderRef);
+    setCurrentView('contact');
     pushCleanRoute(hash);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [pushCleanRoute]);
@@ -1050,7 +1079,7 @@ export default function App() {
       case 'order-confirmation': {
         updateDocumentMeta({
           title: activeOrderRef ? `Order ${activeOrderRef} — VANTA` : 'Order Summary — VANTA',
-          description: 'Review your VANTA demonstration order confirmation and dispatch summary.',
+          description: 'Review your VANTA order confirmation and dispatch summary.',
           noIndex: true,
         });
         break;
@@ -1117,6 +1146,17 @@ export default function App() {
           breadcrumbs: [
             { name: 'Home', url: '' },
             { name: legalTitles[activeLegalDoc].replace(' — VANTA', ''), url: buildLegalHash(activeLegalDoc) },
+          ],
+        });
+        break;
+      }
+      case 'contact': {
+        updateDocumentMeta({
+          title: 'Contact & Client Support — VANTA',
+          description: 'Reach VANTA Client Concierge regarding orders, payments, exchanges, garment fit, or website issues.',
+          breadcrumbs: [
+            { name: 'Home', url: '' },
+            { name: 'Contact & Support', url: '/contact' },
           ],
         });
         break;
@@ -1195,6 +1235,7 @@ export default function App() {
           onNavigateCollection={(seg) => openCollectionBySegment(seg, 'all')}
           onNavigateLookbook={navigateToCampaignArchive}
           onNavigateStylist={() => navigateToStylist('stylist')}
+          onNavigateContact={() => navigateToContact()}
           onNavigateSection={handleScrollToSection}
           onOpenSearch={() => setSearchOpen(true)}
           onOpenAccount={() => openAccountWithTab('wishlist')}
@@ -1253,6 +1294,7 @@ export default function App() {
                 onContinueShopping={() => openCollectionBySegment('all', 'all')}
                 onSignedOut={handleReturnHome}
                 onOpenAdmin={isAdminUser ? () => navigateToAdminSection('overview') : undefined}
+                onReportOrderIssue={(ref) => navigateToContact(ref)}
               />
             )
           ) : currentView === 'stylist' ? (
@@ -1339,6 +1381,7 @@ export default function App() {
                   openAccountWithTab('orders');
                 }
               }}
+              onReportIssue={(ref) => navigateToContact(ref)}
             />
           ) : currentView === 'campaign' && activeCampaign ? (
             <CampaignDetailPage
@@ -1450,6 +1493,22 @@ export default function App() {
                 user ? navigateToAccount('orders') : navigateToAuth('login')
               }
             />
+          ) : currentView === 'contact' ? (
+            <ContactPage
+              settings={storeSettings}
+              userId={user?.uid}
+              isVerified={isVerified}
+              profile={profile}
+              orders={orders}
+              initialOrderRef={supportOrderRef}
+              onReturnHome={handleReturnHome}
+              onOpenOrders={() =>
+                user ? navigateToAccount('orders') : navigateToAuth('login')
+              }
+              onOpenStylist={() => navigateToStylist('stylist')}
+              onOpenRefundPolicy={() => navigateToLegal('cancellations-refunds')}
+              onOpenAuth={() => navigateToAuth('login')}
+            />
           ) : currentView === 'collection' ? (
             <CollectionPage
               products={PRODUCTS}
@@ -1535,6 +1594,7 @@ export default function App() {
           onTrackOrder={() =>
             user ? navigateToAccount('orders') : openAccountWithTab('orders')
           }
+          onOpenContact={() => navigateToContact()}
           onOpenLegal={navigateToLegal}
           onScrollToSection={handleScrollToSection}
           onShowInfoNotice={(notice) => setInfoNotice(notice)}

@@ -5,7 +5,6 @@ import {
   getDoc,
   getDocs,
   limit,
-  orderBy,
   query,
   runTransaction,
   serverTimestamp,
@@ -24,7 +23,7 @@ import {
   WishlistEntry,
 } from '../types';
 import { OperationType, db, handleFirestoreError } from './firebase';
-import { EMAIL_REGEX, VALID_ID_REGEX, clip } from './storeHelpers';
+import { EMAIL_REGEX, VALID_ID_REGEX, clip, formatStoreTimestamp } from './storeHelpers';
 
 export { EMAIL_REGEX, VALID_ID_REGEX, clip };
 
@@ -211,27 +210,33 @@ export async function fetchCustomerAddresses(uid: string): Promise<CustomerAddre
     const q = query(
       collection(db, 'users', uid, 'addresses'),
       where('userId', '==', uid),
-      orderBy('updatedAt', 'desc'),
       limit(25)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: String(data.id ?? d.id),
-        userId: String(data.userId ?? uid),
-        label: typeof data.label === 'string' ? data.label : '',
-        fullName: String(data.fullName ?? ''),
-        phone: String(data.phone ?? ''),
-        line1: String(data.line1 ?? ''),
-        line2: typeof data.line2 === 'string' ? data.line2 : '',
-        city: String(data.city ?? ''),
-        state: String(data.state ?? ''),
-        postalCode: String(data.postalCode ?? ''),
-        country: String(data.country ?? 'India'),
-        isDefault: Boolean(data.isDefault),
-      };
-    });
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        const updatedMs = formatStoreTimestamp(data.updatedAt).ms;
+        return {
+          address: {
+            id: String(data.id ?? d.id),
+            userId: String(data.userId ?? uid),
+            label: typeof data.label === 'string' ? data.label : '',
+            fullName: String(data.fullName ?? ''),
+            phone: String(data.phone ?? ''),
+            line1: String(data.line1 ?? ''),
+            line2: typeof data.line2 === 'string' ? data.line2 : '',
+            city: String(data.city ?? ''),
+            state: String(data.state ?? ''),
+            postalCode: String(data.postalCode ?? ''),
+            country: String(data.country ?? 'India'),
+            isDefault: Boolean(data.isDefault),
+          },
+          updatedMs,
+        };
+      })
+      .sort((a, b) => Number(b.address.isDefault) - Number(a.address.isDefault) || b.updatedMs - a.updatedMs)
+      .map((entry) => entry.address);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -373,18 +378,23 @@ export async function fetchCustomerWishlist(uid: string): Promise<WishlistEntry[
     const q = query(
       collection(db, 'users', uid, 'wishlist'),
       where('userId', '==', uid),
-      orderBy('addedAt', 'desc'),
       limit(100)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        productId: String(data.productId ?? d.id),
-        userId: String(data.userId ?? uid),
-        colorId: typeof data.colorId === 'string' ? data.colorId : undefined,
-      };
-    });
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          entry: {
+            productId: String(data.productId ?? d.id),
+            userId: String(data.userId ?? uid),
+            colorId: typeof data.colorId === 'string' ? data.colorId : undefined,
+          },
+          addedAtMs: formatStoreTimestamp(data.addedAt).ms,
+        };
+      })
+      .sort((a, b) => b.addedAtMs - a.addedAtMs)
+      .map((wrapped) => wrapped.entry);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -480,17 +490,13 @@ export function mapOrderDoc(id: string, data: Record<string, unknown>, uid: stri
       ? data.paymentMethod
       : 'upi';
 
-  const rawUpdated = data.updatedAt as { toDate?: () => Date } | undefined;
-  const updatedAt =
-    rawUpdated && typeof rawUpdated.toDate === 'function'
-      ? rawUpdated.toDate().toLocaleDateString('en-IN', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-        })
-      : typeof data.updatedAt === 'string'
-        ? data.updatedAt
-        : undefined;
+  const createdTs = formatStoreTimestamp(data.createdAt);
+  const createdAtMs =
+    typeof data.createdAtMs === 'number' && Number.isFinite(data.createdAtMs)
+      ? data.createdAtMs
+      : createdTs.ms;
+  const updatedTs = formatStoreTimestamp(data.updatedAt);
+  const updatedAt = updatedTs.label || undefined;
 
   let displayStatus = 'Preview Order Recorded';
   if (orderStatus === 'cancelled') {
@@ -504,7 +510,8 @@ export function mapOrderDoc(id: string, data: Record<string, unknown>, uid: stri
   return {
     orderRef: String(data.orderRef ?? id),
     userId: String(data.userId ?? uid),
-    createdAt: String(data.createdDateDisplay ?? ''),
+    createdAt: String(data.createdDateDisplay || createdTs.label || ''),
+    createdAtMs,
     updatedAt,
     itemsCount: Number(data.itemsCount ?? 0),
     totalInr: Number(data.totalInr ?? 0),
@@ -556,11 +563,12 @@ export async function fetchCustomerOrders(uid: string): Promise<PreviewOrder[]> 
     const q = query(
       collection(db, 'users', uid, 'orders'),
       where('userId', '==', uid),
-      orderBy('createdAt', 'desc'),
       limit(50)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => mapOrderDoc(d.id, d.data(), uid));
+    return snap.docs
+      .map((d) => mapOrderDoc(d.id, d.data(), uid))
+      .sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }

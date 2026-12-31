@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { cleanEnv } from './env';
 
 export interface KvStoreStatus {
   configured: boolean;
@@ -11,8 +12,8 @@ const MEMORY_MAX_ENTRIES = 2000;
 const KV_TIMEOUT_MS = 2500;
 
 function getUpstashConfig(): { url: string; token: string } | null {
-  const url = (process.env.UPSTASH_REDIS_REST_URL ?? '').trim().replace(/\/+$/, '');
-  const token = (process.env.UPSTASH_REDIS_REST_TOKEN ?? '').trim();
+  const url = cleanEnv(process.env.UPSTASH_REDIS_REST_URL).replace(/\/+$/, '');
+  const token = cleanEnv(process.env.UPSTASH_REDIS_REST_TOKEN);
   if (!url || !token || !/^https:\/\//i.test(url)) return null;
   return { url, token };
 }

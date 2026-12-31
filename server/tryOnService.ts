@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { cleanEnv } from './env';
 import { kvGetJson, kvSetJson } from './kvStore';
 
 export type TryOnProviderId = 'hf-free' | 'genlook' | 'fashn' | 'custom' | 'none';
@@ -134,12 +135,12 @@ function getProviderConfig(): {
   hfToken: string;
   genlookApiKey: string;
 } {
-  const rawProvider = (process.env.VTON_PROVIDER ?? '').trim().toLowerCase();
-  const apiKey = (process.env.VTON_API_KEY ?? '').trim();
-  const apiUrl = (process.env.VTON_API_URL ?? '').trim();
-  const model = (process.env.VTON_MODEL ?? '').trim();
-  const hfToken = (process.env.HF_TOKEN ?? '').trim();
-  const genlookApiKey = (process.env.GENLOOK_API_KEY ?? '').trim();
+  const rawProvider = cleanEnv(process.env.VTON_PROVIDER).toLowerCase();
+  const apiKey = cleanEnv(process.env.VTON_API_KEY);
+  const apiUrl = cleanEnv(process.env.VTON_API_URL);
+  const model = cleanEnv(process.env.VTON_MODEL);
+  const hfToken = cleanEnv(process.env.HF_TOKEN);
+  const genlookApiKey = cleanEnv(process.env.GENLOOK_API_KEY);
 
   if (rawProvider === 'fashn' && apiKey.length >= 8) {
     return {

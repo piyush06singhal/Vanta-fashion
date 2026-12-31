@@ -40,6 +40,7 @@ import {
   fetchReferralRules,
 } from '../../lib/growthStore';
 import { fetchNewsletterSubscribersAdmin } from '../../lib/newsletterStore';
+import { fetchAllSupportTicketsAdmin } from '../../lib/supportStore';
 import {
   AbandonedCartRecord,
   ActivityLogEntry,
@@ -62,6 +63,7 @@ import {
   ReferralRuleConfig,
   StoreCollection,
   StoreSettings,
+  SupportTicket,
   UserProfile,
 } from '../../types';
 import { AdminSection } from '../../utils/collectionRouting';
@@ -86,6 +88,7 @@ import { AdminReferrals } from './AdminReferrals';
 import { AdminAbandonedCarts } from './AdminAbandonedCarts';
 import { AdminNotifications } from './AdminNotifications';
 import { AdminEngagement } from './AdminEngagement';
+import { AdminSupport } from './AdminSupport';
 
 interface AdminConsoleProps {
   section: AdminSection;
@@ -138,6 +141,7 @@ export function AdminConsole({
   const [referrals, setReferrals] = useState<ReferralRecord[]>([]);
   const [abandonedCarts, setAbandonedCarts] = useState<AbandonedCartRecord[]>([]);
   const [recoveryCampaigns, setRecoveryCampaigns] = useState<CartRecoveryCampaign[]>([]);
+  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
 
   const [refreshing, setRefreshing] = useState(false);
   const [seeding, setSeeding] = useState(false);
@@ -190,6 +194,7 @@ export function AdminConsole({
         liveAbandonedCarts,
         liveRecoveryCampaigns,
         liveSubscribers,
+        liveSupportTickets,
       ] = await Promise.all([
         fetchAllProductsAdmin().catch(() => [] as Product[]),
         fetchAllCollectionsAdmin().catch(() => [] as StoreCollection[]),
@@ -214,6 +219,7 @@ export function AdminConsole({
         fetchAllAbandonedCartsAdmin(),
         fetchCartRecoveryCampaignsAdmin(),
         fetchNewsletterSubscribersAdmin().catch(() => [] as NewsletterSubscriber[]),
+        fetchAllSupportTicketsAdmin().catch(() => [] as SupportTicket[]),
       ]);
 
       if (liveProducts.length > 0) {
@@ -249,6 +255,7 @@ export function AdminConsole({
       setAbandonedCarts(liveAbandonedCarts);
       setRecoveryCampaigns(liveRecoveryCampaigns);
       setSubscribers(liveSubscribers);
+      setSupportTickets(liveSupportTickets);
     } catch (err) {
       setLoadError(
         err instanceof Error ? err.message : 'Unable to load admin operations data.'
@@ -357,6 +364,9 @@ export function AdminConsole({
       o.orderStatus === 'confirmed' ||
       o.orderStatus === 'processing'
   ).length;
+  const openTicketCount = supportTickets.filter(
+    (t) => t.status === 'open' || t.status === 'in-progress'
+  ).length;
 
   return (
     <AdminLayout
@@ -367,6 +377,7 @@ export function AdminConsole({
       refreshing={refreshing}
       lowStockCount={lowStockCount}
       pendingOrderCount={pendingOrderCount}
+      openTicketCount={openTicketCount}
       onSelectSection={onChangeSection}
       onRefresh={() => void loadAllAdminData()}
       onViewStorefront={() => {
@@ -502,6 +513,9 @@ export function AdminConsole({
       )}
       {section === 'notifications' && (
         <AdminNotifications customers={customers} onChanged={handleDataChanged} />
+      )}
+      {section === 'support' && (
+        <AdminSupport tickets={supportTickets} onChanged={handleDataChanged} />
       )}
       {section === 'analytics' && (
         <AdminAnalytics

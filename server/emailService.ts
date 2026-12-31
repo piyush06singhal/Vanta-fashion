@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { cleanEnv } from './env';
 import { isNewsletterEmailSuppressed, kvGetJson, kvSetJson } from './kvStore';
 
 export interface EmailSendResult {
@@ -15,8 +16,8 @@ const welcomeDedupMap = new Map<string, number>();
 const WELCOME_DEDUP_MS = 24 * 60 * 60_000;
 
 export function isEmailServiceConfigured(): boolean {
-  const key = (process.env.RESEND_API_KEY ?? '').trim();
-  const from = (process.env.RESEND_FROM_EMAIL ?? '').trim();
+  const key = cleanEnv(process.env.RESEND_API_KEY);
+  const from = cleanEnv(process.env.RESEND_FROM_EMAIL);
   return Boolean(key && from);
 }
 
@@ -113,11 +114,11 @@ export async function sendResendEmail(params: {
       method: 'POST',
       signal: controller.signal,
       headers: {
-        Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`,
+        Authorization: `Bearer ${cleanEnv(process.env.RESEND_API_KEY)}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: process.env.RESEND_FROM_EMAIL!.trim(),
+        from: cleanEnv(process.env.RESEND_FROM_EMAIL),
         to: [to],
         subject: params.subject.trim().slice(0, 140),
         text: params.text,
@@ -126,11 +127,14 @@ export async function sendResendEmail(params: {
       }),
     });
     if (!resp.ok) {
+      const errBody = (await resp.json().catch(() => ({}))) as { message?: string; name?: string };
+      const reason = errBody.message ? ` (${errBody.message})` : '';
+      console.warn(JSON.stringify({ event: 'resend_rejected', status: resp.status, reason: errBody.message || errBody.name || 'unknown' }));
       return {
         status: 'failed',
         delivered: false,
         provider: 'resend',
-        error: `Email provider rejected request (HTTP ${resp.status}).`,
+        error: `Email provider rejected request (HTTP ${resp.status})${reason}`,
       };
     }
     const data = (await resp.json().catch(() => ({}))) as { id?: string };
@@ -320,4 +324,97 @@ export async function sendAbandonedCartRecoveryEmail(params: {
   );
 
   return sendResendEmail({ to: params.to, subject, text, html, unsubscribeUrl: unsubUrl });
+}
+
+export async function sendSupportTicketReceiptEmail(params: {
+  to: string;
+  customerName: string;
+  ticketRef: string;
+  categoryLabel: string;
+  orderRef?: string;
+  subjectText: string;
+  messageText: string;
+  baseUrl: string;
+}): Promise<EmailSendResult> {
+  const safeRef = params.ticketRef.trim().slice(0, 40);
+  const contactUrl = `${params.baseUrl.replace(/\/+$/, '')}/contact`;
+  const subject = `VANTA Client Care · Request ${safeRef} Received`;
+  const text = [
+    `Hello ${params.customerName || 'Client'},`,
+    '',
+    `We have received your support request (${safeRef}).`,
+    `Topic: ${params.categoryLabel}`,
+    params.orderRef ? `Order Reference: ${params.orderRef}` : '',
+    `Subject: ${params.subjectText}`,
+    '',
+    'Your message:',
+    params.messageText,
+    '',
+    'Our studio concierge reviews every ticket and responds within 24 hours.',
+    `View updates: ${contactUrl}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const html = wrapVantaHtml(
+    `Request ${safeRef}`,
+    `<p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#3B3935;">Hello ${escapeHtml(params.customerName || 'Client')}, thank you for contacting VANTA Client Care. Our concierge team has logged your inquiry and will respond within 24 hours.</p>
+     <p style="margin:0 0 16px;font-size:12px;text-transform:uppercase;letter-spacing:0.14em;color:#595651;">${escapeHtml(params.categoryLabel)}${params.orderRef ? ` · Order ${escapeHtml(params.orderRef)}` : ''}</p>
+     <div style="border:1px solid #11111120;background:#F9F8F5;padding:16px 18px;margin-bottom:20px;">
+       <p style="margin:0 0 8px;font-size:13px;font-weight:600;color:#111111;">${escapeHtml(params.subjectText)}</p>
+       <p style="margin:0;font-size:13px;line-height:1.6;color:#3B3935;white-space:pre-line;">${escapeHtml(params.messageText)}</p>
+     </div>
+     <a href="${escapeHtml(contactUrl)}" style="display:inline-block;background:#111111;color:#F2F0EB;text-decoration:none;padding:12px 24px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;font-weight:600;">View Support Portal</a>`,
+    `Reference ${escapeHtml(safeRef)} · VANTA Client Concierge.`
+  );
+
+  return sendResendEmail({ to: params.to, subject, text, html });
+}
+
+export async function sendSupportTeamAlertEmail(params: {
+  to: string;
+  ticketRef: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone?: string;
+  categoryLabel: string;
+  orderRef?: string;
+  pageUrl?: string;
+  subjectText: string;
+  messageText: string;
+  baseUrl: string;
+}): Promise<EmailSendResult> {
+  const safeRef = params.ticketRef.trim().slice(0, 40);
+  const adminUrl = `${params.baseUrl.replace(/\/+$/, '')}/admin/support`;
+  const subject = `[VANTA Support] ${safeRef} · ${params.categoryLabel}: ${params.subjectText}`.slice(0, 140);
+  const text = [
+    `New customer inquiry received (${safeRef})`,
+    '',
+    `Customer: ${params.customerName} <${params.customerEmail}>`,
+    params.customerPhone ? `Phone: ${params.customerPhone}` : '',
+    `Category: ${params.categoryLabel}`,
+    params.orderRef ? `Order Ref: ${params.orderRef}` : '',
+    params.pageUrl ? `Page: ${params.pageUrl}` : '',
+    `Subject: ${params.subjectText}`,
+    '',
+    params.messageText,
+    '',
+    `Reply & resolve in Admin Console: ${adminUrl}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const html = wrapVantaHtml(
+    `New Issue ${safeRef}`,
+    `<p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#111111;"><strong>${escapeHtml(params.customerName)}</strong> (${escapeHtml(params.customerEmail)}${params.customerPhone ? ` · ${escapeHtml(params.customerPhone)}` : ''}) submitted a support request.</p>
+     <p style="margin:0 0 16px;font-size:12px;text-transform:uppercase;letter-spacing:0.14em;color:#595651;">${escapeHtml(params.categoryLabel)}${params.orderRef ? ` · Order ${escapeHtml(params.orderRef)}` : ''}${params.pageUrl ? ` · ${escapeHtml(params.pageUrl)}` : ''}</p>
+     <div style="border:1px solid #11111120;background:#F9F8F5;padding:16px 18px;margin-bottom:20px;">
+       <p style="margin:0 0 8px;font-size:13px;font-weight:600;color:#111111;">${escapeHtml(params.subjectText)}</p>
+       <p style="margin:0;font-size:13px;line-height:1.6;color:#3B3935;white-space:pre-line;">${escapeHtml(params.messageText)}</p>
+     </div>
+     <a href="${escapeHtml(adminUrl)}" style="display:inline-block;background:#111111;color:#F2F0EB;text-decoration:none;padding:12px 24px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;font-weight:600;">Open Ticket in Admin</a>`,
+    `Internal VANTA Support Alert for ${escapeHtml(safeRef)}.`
+  );
+
+  return sendResendEmail({ to: params.to, subject, text, html });
 }

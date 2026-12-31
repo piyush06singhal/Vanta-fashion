@@ -473,7 +473,7 @@ export function BagPage({
                 </button>
 
                 <p className="mt-3 text-center text-[10px] uppercase tracking-[0.14em] text-[#595651]">
-                  Preview checkout · No real payment is processed
+                  Pricing, stock & promos verified server-side at checkout
                 </p>
               </div>
             </aside>

@@ -132,13 +132,13 @@ export async function fetchApprovedProductReviews(productId: string): Promise<Pr
   try {
     const q = query(
       collection(db, 'product_reviews'),
-      where('productId', '==', productId),
       where('status', '==', 'approved'),
-      limit(100)
+      limit(300)
     );
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => mapReviewDoc(d.id, d.data()))
+      .filter((review) => review.productId === productId)
       .sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0));
   } catch {
     return [];
@@ -1250,7 +1250,7 @@ function mapNotificationDoc(id: string, data: Record<string, unknown>): Notifica
   return {
     id: String(data.id ?? id),
     userId: String(data.userId ?? ''),
-    category: (['order', 'shipping', 'loyalty', 'referral', 'review', 'promotion'].includes(
+    category: (['order', 'shipping', 'loyalty', 'referral', 'review', 'promotion', 'support'].includes(
       String(data.category)
     )
       ? data.category

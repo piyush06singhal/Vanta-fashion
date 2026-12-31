@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { cleanEnv } from './env';
 import {
   fetchAuthoritativeGiftCard,
   fetchAuthoritativeLoyaltyRules,
@@ -138,15 +139,15 @@ const processedWebhookEventIds = new Map<string, number>();
 const WEBHOOK_DEDUP_TTL_MS = 24 * 60 * 60_000;
 
 function getRazorpayKeyId(): string {
-  return (process.env.RAZORPAY_KEY_ID ?? '').trim();
+  return cleanEnv(process.env.RAZORPAY_KEY_ID);
 }
 
 function getRazorpayKeySecret(): string {
-  return (process.env.RAZORPAY_KEY_SECRET ?? '').trim();
+  return cleanEnv(process.env.RAZORPAY_KEY_SECRET);
 }
 
 function getRazorpayWebhookSecret(): string {
-  return (process.env.RAZORPAY_WEBHOOK_SECRET ?? '').trim();
+  return cleanEnv(process.env.RAZORPAY_WEBHOOK_SECRET);
 }
 
 export function isPaymentGatewayConfigured(): boolean {
@@ -204,6 +205,7 @@ export async function computeAuthoritativeOrderQuote(
 
   const quotedItems: QuotedLineItem[] = [];
   const stockLines: StockLineItem[] = [];
+  const productCollectionIds = new Map<string, string[]>();
   let subtotalInr = 0;
   let totalUnits = 0;
 
@@ -217,7 +219,8 @@ export async function computeAuthoritativeOrderQuote(
       throw new PaymentServiceError('Invalid bag item specification.', 400, 'INVALID_ITEM');
     }
 
-    const product = await fetchAuthoritativeProduct(productId, catalogMap.get(productId));
+    const fallbackProduct = catalogMap.get(productId);
+    const product = await fetchAuthoritativeProduct(productId, fallbackProduct);
     if (!product) {
       throw new PaymentServiceError(`Product "${productId}" was not found in the catalog.`, 400, 'PRODUCT_NOT_FOUND');
     }
@@ -248,6 +251,12 @@ export async function computeAuthoritativeOrderQuote(
         'INSUFFICIENT_STOCK'
       );
     }
+
+    const resolvedCollectionIds =
+      product.collectionIds.length > 0
+        ? product.collectionIds
+        : (fallbackProduct?.collectionIds ?? []);
+    productCollectionIds.set(product.id, resolvedCollectionIds);
 
     const lineTotalInr = product.priceInr * quantity;
     subtotalInr += lineTotalInr;
@@ -314,12 +323,11 @@ export async function computeAuthoritativeOrderQuote(
       if (hasProdScope || hasColScope) {
         eligibleSubtotal = 0;
         for (const item of quotedItems) {
-          const fallback = catalogMap.get(item.productId);
+          const itemCollectionIds = productCollectionIds.get(item.productId) ?? [];
           const matchProd = hasProdScope && promo.productIds!.includes(item.productId);
           const matchCol =
             hasColScope &&
-            Array.isArray(fallback?.collectionIds) &&
-            fallback!.collectionIds!.some((cid) => promo.collectionIds!.includes(cid));
+            itemCollectionIds.some((cid) => promo.collectionIds!.includes(cid));
           if (matchProd || matchCol) eligibleSubtotal += item.lineTotalInr;
         }
       }

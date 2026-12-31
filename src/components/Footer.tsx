@@ -21,6 +21,7 @@ interface FooterProps {
   onOpenBag: () => void;
   onOpenAccount: () => void;
   onTrackOrder?: () => void;
+  onOpenContact: () => void;
   onOpenLegal: (docId: LegalDocumentId) => void;
   onScrollToSection: (id: string) => void;
   onShowInfoNotice: (notice: FooterInfoNotice) => void;
@@ -36,6 +37,7 @@ export function Footer({
   onOpenBag,
   onOpenAccount,
   onTrackOrder,
+  onOpenContact,
   onOpenLegal,
   onScrollToSection,
   onShowInfoNotice,
@@ -250,6 +252,15 @@ export function Footer({
                     Account &amp; Wishlist
                   </button>
                 </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={onOpenContact}
+                    className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
+                  >
+                    Report an Issue
+                  </button>
+                </li>
               </ul>
             </div>
 
@@ -299,17 +310,19 @@ export function Footer({
                     Shopping Bag
                   </button>
                 </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={onOpenContact}
+                    className="vanta-link-underline transition-colors hover:text-[#F2F0EB]"
+                  >
+                    Contact &amp; Support
+                  </button>
+                </li>
                 <li className="pt-1">
                   <button
                     type="button"
-                    onClick={() =>
-                      onShowInfoNotice({
-                        title: 'Client Concierge',
-                        body: `Direct client support, styling inquiries, and stock availability requests are handled by our studio team at ${supportEmail} (${headquarters}).`,
-                        copyValue: supportEmail,
-                        copyLabel: 'Copy Email Address',
-                      })
-                    }
+                    onClick={onOpenContact}
                     className="group inline-flex items-center gap-1.5 text-left text-xs tracking-[0.04em] text-[#EAE6DE] transition-colors hover:text-[#B6B0A7]"
                   >
                     <span>{supportEmail}</span>
@@ -387,7 +400,7 @@ export function Footer({
             <span aria-hidden="true" className="text-[#A39D94]">
               ·
             </span>
-            <span>Demonstration Checkout Mode · No Live Debit</span>
+            <span>Razorpay Verified Checkout & COD</span>
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}

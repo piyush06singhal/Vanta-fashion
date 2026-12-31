@@ -391,7 +391,7 @@ service cloud.firestore {
         data.entityType in [
           'product', 'collection', 'campaign', 'inventory', 'order', 'promotion',
           'settings', 'admin', 'seed', 'review', 'loyalty', 'gift-card',
-          'referral', 'abandoned-cart', 'notification'
+          'referral', 'abandoned-cart', 'notification', 'support'
         ] &&
         data.action is string && data.action.size() <= 80 &&
         data.summary is string && data.summary.size() <= 300 &&
@@ -448,6 +448,38 @@ service cloud.firestore {
         data.source in ['homepage', 'footer', 'account'] &&
         data.consent is bool &&
         data.subscribedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSupportTicket(data, ticketId) {
+      return data.keys().hasAll([
+          'id', 'ticketRef', 'userId', 'customerName', 'customerEmail',
+          'category', 'priority', 'subject', 'message', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ticketRef', 'userId', 'customerName', 'customerEmail',
+          'customerPhone', 'orderRef', 'pageUrl', 'category', 'priority',
+          'subject', 'message', 'status', 'adminReply', 'resolvedByEmail',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.id == ticketId &&
+        isValidId(data.id) &&
+        data.ticketRef is string && data.ticketRef.size() >= 6 && data.ticketRef.size() <= 40 && isValidId(data.ticketRef) &&
+        data.userId is string && data.userId.size() >= 3 && data.userId.size() <= 128 && isValidId(data.userId) &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100 &&
+        isValidEmail(data.customerEmail) &&
+        (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 24)) &&
+        (!('orderRef' in data) || (data.orderRef is string && data.orderRef.size() <= 64 && (data.orderRef == '' || isValidId(data.orderRef)))) &&
+        (!('pageUrl' in data) || (data.pageUrl is string && data.pageUrl.size() <= 200)) &&
+        data.category in ['order-issue', 'payment-billing', 'sizing-exchange', 'damaged-item', 'website-bug', 'general'] &&
+        data.priority in ['low', 'normal', 'high', 'urgent'] &&
+        data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 140 &&
+        data.message is string && data.message.size() >= 10 && data.message.size() <= 2000 &&
+        data.status in ['open', 'in-progress', 'resolved', 'closed'] &&
+        (!('adminReply' in data) || (data.adminReply is string && data.adminReply.size() <= 2000)) &&
+        (!('resolvedByEmail' in data) || isValidEmail(data.resolvedByEmail)) &&
+        data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
 
@@ -711,7 +743,7 @@ service cloud.firestore {
           ]) &&
           incoming().id == notifId &&
           incoming().userId == userId &&
-          incoming().category in ['order', 'shipping', 'loyalty', 'referral', 'review', 'promotion'] &&
+          incoming().category in ['order', 'shipping', 'loyalty', 'referral', 'review', 'promotion', 'support'] &&
           incoming().title is string && incoming().title.size() >= 2 && incoming().title.size() <= 120 &&
           incoming().message is string && incoming().message.size() >= 2 && incoming().message.size() <= 500 &&
           (!('linkHash' in incoming()) || (incoming().linkHash is string && incoming().linkHash.size() <= 120)) &&
@@ -1100,6 +1132,60 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(subscriberId);
+    }
+
+    // === Client Support & Issue Resolution Tickets ===
+    match /support_tickets/{ticketId} {
+      allow get: if (
+        isAdmin() ||
+        (isSignedIn() && existing().userId != 'guest' && existing().userId == request.auth.uid)
+      ) && isValidId(ticketId);
+      allow list: if isAdmin() || (
+        isSignedIn() &&
+        resource.data.userId != 'guest' &&
+        resource.data.userId == request.auth.uid
+      );
+      allow create: if isValidId(ticketId) &&
+        isValidSupportTicket(incoming(), ticketId) &&
+        incoming().status == 'open' &&
+        incoming().priority == 'normal' &&
+        !('adminReply' in incoming()) &&
+        !('resolvedByEmail' in incoming()) &&
+        (
+          (isSignedIn() && request.auth.token.email_verified == true && incoming().userId == request.auth.uid) ||
+          incoming().userId == 'guest'
+        ) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if (
+        isAdmin() &&
+        isValidId(ticketId) &&
+        isValidSupportTicket(incoming(), ticketId) &&
+        incoming().id == existing().id &&
+        incoming().ticketRef == existing().ticketRef &&
+        incoming().userId == existing().userId &&
+        incoming().customerEmail == existing().customerEmail &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'priority', 'adminReply', 'resolvedByEmail', 'updatedAt'
+        ])
+      ) || (
+        isVerifiedOwner(existing().userId) &&
+        existing().userId != 'guest' &&
+        isValidId(ticketId) &&
+        isValidSupportTicket(incoming(), ticketId) &&
+        incoming().id == existing().id &&
+        incoming().ticketRef == existing().ticketRef &&
+        incoming().userId == existing().userId &&
+        incoming().customerEmail == existing().customerEmail &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        existing().status != 'closed' &&
+        incoming().status == 'closed' &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+      );
+      allow delete: if isAdmin() && isValidId(ticketId);
     }
   }
 }

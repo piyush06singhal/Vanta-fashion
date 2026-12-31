@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { cleanEnv } from './env';
 import { isEmailServiceConfigured, sendAbandonedCartRecoveryEmail } from './emailService';
 
 export interface SchedulerStatus {
@@ -39,7 +40,7 @@ let lastRunAt: string | null = null;
 let lastRunSummary: SchedulerStatus['lastRunSummary'] = null;
 
 export function isCronSecretConfigured(): boolean {
-  const s = (process.env.CRON_SECRET ?? '').trim();
+  const s = cleanEnv(process.env.CRON_SECRET);
   return s.length >= 16;
 }
 
@@ -48,7 +49,7 @@ export function isSchedulerConfigured(): boolean {
 }
 
 export function verifyCronSecretHeader(provided: string | undefined): boolean {
-  const expected = (process.env.CRON_SECRET ?? '').trim();
+  const expected = cleanEnv(process.env.CRON_SECRET);
   if (expected.length < 16 || !provided) return false;
   const a = Buffer.from(provided.trim(), 'utf8');
   const b = Buffer.from(expected, 'utf8');

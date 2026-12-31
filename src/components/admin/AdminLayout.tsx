@@ -10,6 +10,7 @@ import {
   History,
   Image as ImageIcon,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
   Menu,
   MessageSquare,
@@ -36,6 +37,7 @@ interface AdminLayoutProps {
   refreshing: boolean;
   lowStockCount: number;
   pendingOrderCount: number;
+  openTicketCount: number;
   onSelectSection: (section: AdminSection) => void;
   onRefresh: () => void;
   onViewStorefront: () => void;
@@ -68,6 +70,7 @@ const NAV_GROUPS: {
     label: 'Commerce',
     items: [
       { id: 'orders', label: 'Orders', icon: ShoppingBag },
+      { id: 'support', label: 'Support Tickets', icon: LifeBuoy },
       { id: 'customers', label: 'Customers', icon: Users },
       { id: 'promotions', label: 'Promotions', icon: Tag },
     ],
@@ -109,6 +112,7 @@ const SECTION_TITLES: Record<AdminSection, string> = {
   referrals: 'Referral Programme',
   'abandoned-carts': 'Abandoned Carts',
   notifications: 'Notifications',
+  support: 'Support Tickets',
   analytics: 'Sales & Retention Analytics',
   media: 'Media Library',
   settings: 'Store Settings',
@@ -123,6 +127,7 @@ export function AdminLayout({
   refreshing,
   lowStockCount,
   pendingOrderCount,
+  openTicketCount,
   onSelectSection,
   onRefresh,
   onViewStorefront,
@@ -167,7 +172,9 @@ export function AdminLayout({
                     ? lowStockCount
                     : item.id === 'orders' && pendingOrderCount > 0
                       ? pendingOrderCount
-                      : null;
+                      : item.id === 'support' && openTicketCount > 0
+                        ? openTicketCount
+                        : null;
 
                 return (
                   <button
