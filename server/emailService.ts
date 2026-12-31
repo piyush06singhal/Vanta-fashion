@@ -129,6 +129,12 @@ export async function sendResendEmail(params: {
     if (!resp.ok) {
       const errBody = (await resp.json().catch(() => ({}))) as { message?: string; name?: string };
       const reason = errBody.message ? ` (${errBody.message})` : '';
+      console.error('RESEND_DEBUG:', {
+        from: cleanEnv(process.env.RESEND_FROM_EMAIL),
+        to,
+        status: resp.status,
+        errBody,
+      });
       console.warn(JSON.stringify({ event: 'resend_rejected', status: resp.status, reason: errBody.message || errBody.name || 'unknown' }));
       return {
         status: 'failed',
